@@ -173,6 +173,37 @@ it('exige l\'aller-retour des zones utilisées et applique RG-07 aux prix simple
         ->assertHasNoErrors();
 });
 
+it('explique chaque montant incohérent de la grille, avec la case et la fourchette attendue', function () {
+    $event = draftEvent(['starts_at' => '2026-11-15 18:00', 'ends_at' => '2026-11-15 23:00']);
+    $event->boardingPoints()->create([
+        'commune' => 'Abobo', 'commune_code' => 'ABO', 'place' => 'Gare', 'location' => Point::makeGeodetic(5.418, -4.02),
+        'distance_km' => 10, 'zone' => 1, 'departure_at' => '2026-11-15 15:00', 'return_departure_at' => '2026-11-15 23:30',
+    ]);
+
+    $component = Livewire::test(PricingStep::class, ['event' => $event])
+        ->set('activeOffers', ['standard', 'premium'])
+        ->set('prices.aller_retour.1.standard', '3000')
+        ->set('prices.aller_simple.1.standard', '1500')
+        ->set('prices.retour_simple.1.standard', '3500')
+        ->set('prices.aller_retour.1.premium', '')
+        ->set('prices.aller_simple.2.premium', 'abc')
+        ->set('prices.aller_simple.3.gold', 'ignoré car Gold est désactivé')
+        ->call('save')
+        ->assertHasErrors([
+            'prices.aller_simple.1.standard', 'prices.retour_simple.1.standard', 'prices.aller_retour.1.premium', 'prices.aller_simple.2.premium',
+        ])
+        ->assertHasNoErrors('prices.aller_simple.3.gold')
+        ->assertDispatched('notify')
+        ->assertSee('Grille non enregistrée');
+
+    $errors = $component->errors();
+
+    expect($errors->first('prices.aller_simple.1.standard'))->toBe('Aller simple · Zone 1 · Standard : 1 500 FCFA est trop bas. Il doit dépasser la moitié de l\'aller-retour (3 000 FCFA ÷ 2 = 1 500 FCFA) (RG-07).')
+        ->and($errors->first('prices.retour_simple.1.standard'))->toBe('Retour simple · Zone 1 · Standard : 3 500 FCFA dépasse l\'aller-retour (3 000 FCFA). Un trajet simple ne peut pas coûter plus cher (RG-07).')
+        ->and($errors->first('prices.aller_retour.1.premium'))->toBe('Aller-retour · Zone 1 · Premium : obligatoire, car un point d\'embarquement est en zone 1.')
+        ->and($errors->first('prices.aller_simple.2.premium'))->toBe('Aller simple · Zone 2 · Premium : saisissez un montant entier en FCFA, sans espace ni virgule.');
+});
+
 it('enregistre les canaux, le visuel et les zones de dépose (AD-04)', function () {
     Storage::fake('public');
     $event = draftEvent();

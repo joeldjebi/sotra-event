@@ -6,6 +6,18 @@
                 <p class="text-[13px] text-ink-secondary">Fixée avec la compagnie selon la distance · prix en FCFA, hors frais de paiement ({{ rtrim(rtrim($event->fee_rate, '0'), '.') }} % ajoutés au client).</p>
             </div>
 
+            @if ($errors->any())
+                <x-ui.alert tone="danger">
+                    <p class="font-semibold">Grille non enregistrée : {{ $errors->count() }} {{ $errors->count() > 1 ? 'montants à corriger' : 'montant à corriger' }}.</p>
+                    <ul class="mt-1.5 list-disc space-y-0.5 pl-5">
+                        @foreach ($errors->all() as $message)
+                            <li wire:key="pricing-error-{{ $loop->index }}">{{ $message }}</li>
+                        @endforeach
+                    </ul>
+                    <p class="mt-1.5 text-[13px]">Règle : un aller simple ou un retour simple coûte plus de la moitié de l'aller-retour, sans le dépasser. Laissez la case vide pour ne pas vendre ce type de Pass.</p>
+                </x-ui.alert>
+            @endif
+
             @if ($locked)
                 <x-ui.alert tone="info">Grille verrouillée : l'événement a été proposé à la compagnie. Elle redevient modifiable en cas de négociation.</x-ui.alert>
             @endif

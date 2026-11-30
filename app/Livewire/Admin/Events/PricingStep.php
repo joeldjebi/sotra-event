@@ -68,17 +68,28 @@ class PricingStep extends Component
     {
         abort_unless($this->event->status->isEditable(), 403, 'Événement verrouillé : il a été proposé à la compagnie.');
 
-        $this->validate([
-            'activeOffers' => ['required', 'array', 'min:1'],
-            'activeOffers.*' => ['in:'.implode(',', array_column(Offer::cases(), 'value'))],
-            'prices.*.*.*' => ['nullable', 'integer', 'min:100', 'max:1000000'],
-        ], [
-            'activeOffers.required' => 'Activez au moins une offre.',
-            'prices.*.*.*.integer' => 'Prix invalide (nombre entier de FCFA).',
-            'prices.*.*.*.min' => 'Prix trop bas.',
-        ]);
+        $errors = [];
 
-        $this->checkGrid();
+        try {
+            $this->validate($this->rules(), [
+                'activeOffers.required' => 'Activez au moins une offre.',
+                'prices.*.*.*.integer' => ':attribute : saisissez un montant entier en FCFA, sans espace ni virgule.',
+                'prices.*.*.*.min' => ':attribute : :min FCFA minimum.',
+                'prices.*.*.*.max' => ':attribute : :max FCFA maximum.',
+            ], $this->cellNames());
+        } catch (ValidationException $exception) {
+            $errors = array_map(fn (array $messages): string => $messages[0], $exception->errors());
+        }
+
+        // Toutes les erreurs en une fois : saisie invalide et montants incohérents entre eux.
+        $errors += $this->gridErrors();
+
+        if ($errors !== []) {
+            $count = count($errors);
+            $this->notify("Grille non enregistrée : {$count} montant(s) à corriger, détail en haut de la grille.", 'danger');
+
+            throw ValidationException::withMessages($errors);
+        }
 
         DB::transaction(function (): void {
             $before = $this->snapshot();
@@ -110,40 +121,108 @@ class PricingStep extends Component
     }
 
     /**
-     * AD-06 et RG-07, avec un message par cellule en erreur.
+     * Règles de saisie : seules les cases des offres actives sont contrôlées (les autres sont masquées et ignorées).
+     *
+     * @return array<string, list<string>>
      */
-    private function checkGrid(): void
+    private function rules(): array
+    {
+        $rules = [
+            'activeOffers' => ['required', 'array', 'min:1'],
+            'activeOffers.*' => ['in:'.implode(',', array_column(Offer::cases(), 'value'))],
+        ];
+
+        foreach (PassType::cases() as $type) {
+            foreach (ZoneResolver::zones() as $zone) {
+                foreach ($this->activeOffers as $offer) {
+                    $rules["prices.{$type->value}.{$zone}.{$offer}"] = ['nullable', 'integer', 'min:100', 'max:1000000'];
+                }
+            }
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Nom lisible de chaque case, repris dans les messages : « Aller simple · Zone 1 · Standard ».
+     *
+     * @return array<string, string>
+     */
+    private function cellNames(): array
+    {
+        $names = [];
+
+        foreach (PassType::cases() as $type) {
+            foreach (ZoneResolver::zones() as $zone) {
+                foreach (Offer::cases() as $offer) {
+                    $names["prices.{$type->value}.{$zone}.{$offer->value}"] = $this->cellName($type, $zone, $offer);
+                }
+            }
+        }
+
+        return $names;
+    }
+
+    private function cellName(PassType $type, int $zone, Offer $offer): string
+    {
+        return "{$type->label()} · Zone {$zone} · {$offer->label()}";
+    }
+
+    private function fcfa(int $amount): string
+    {
+        return number_format($amount, 0, ',', ' ').' FCFA';
+    }
+
+    /**
+     * AD-06 et RG-07, avec un message par case en erreur qui donne le montant saisi et la fourchette attendue.
+     * Une case dont la saisie n'est pas un montant est laissée au contrôle de format.
+     *
+     * @return array<string, string>
+     */
+    private function gridErrors(): array
     {
         $errors = [];
         $usedZones = $this->event->boardingPoints()->pluck('zone')->unique()->map(fn ($zone) => (int) $zone)->all();
 
-        foreach ($this->activeOffers as $offer) {
+        foreach ($this->activeOffers as $offerValue) {
+            $offer = Offer::from($offerValue);
+
             foreach (ZoneResolver::zones() as $zone) {
-                $roundTrip = $this->prices[PassType::RoundTrip->value][$zone][$offer] ?? '';
+                $roundTrip = $this->prices[PassType::RoundTrip->value][$zone][$offerValue] ?? '';
 
                 if ($roundTrip === '' && in_array($zone, $usedZones, true)) {
-                    $errors["prices.aller_retour.{$zone}.{$offer}"] = 'Obligatoire : la zone est utilisée par un point.';
+                    $errors["prices.aller_retour.{$zone}.{$offerValue}"] = $this->cellName(PassType::RoundTrip, $zone, $offer)
+                        .' : obligatoire, car un point d\'embarquement est en zone '.$zone.'.';
                 }
 
                 foreach ([PassType::Outbound, PassType::Return] as $simpleType) {
-                    $simple = $this->prices[$simpleType->value][$zone][$offer] ?? '';
+                    $simple = $this->prices[$simpleType->value][$zone][$offerValue] ?? '';
 
-                    if ($simple === '') {
+                    if ($simple === '' || ! ctype_digit($simple) || ($roundTrip !== '' && ! ctype_digit($roundTrip))) {
                         continue;
                     }
 
+                    $cell = $this->cellName($simpleType, $zone, $offer);
+
                     if ($roundTrip === '') {
-                        $errors["prices.{$simpleType->value}.{$zone}.{$offer}"] = 'Renseignez d\'abord l\'aller-retour.';
-                    } elseif ((int) $simple * 2 <= (int) $roundTrip || (int) $simple > (int) $roundTrip) {
-                        $errors["prices.{$simpleType->value}.{$zone}.{$offer}"] = 'Doit être supérieur à la moitié de l\'aller-retour, sans le dépasser (RG-07).';
+                        $errors["prices.{$simpleType->value}.{$zone}.{$offerValue}"] = "{$cell} : renseignez d'abord l'aller-retour de la zone {$zone} en {$offer->label()}, ou laissez cette case vide.";
+
+                        continue;
+                    }
+
+                    $simpleAmount = (int) $simple;
+                    $roundTripAmount = (int) $roundTrip;
+
+                    if ($simpleAmount * 2 <= $roundTripAmount) {
+                        $errors["prices.{$simpleType->value}.{$zone}.{$offerValue}"] = "{$cell} : {$this->fcfa($simpleAmount)} est trop bas. Il doit dépasser la moitié de l'aller-retour ({$this->fcfa($roundTripAmount)} ÷ 2 = {$this->fcfa(intdiv($roundTripAmount, 2))}) (RG-07).";
+                    } elseif ($simpleAmount > $roundTripAmount) {
+                        $errors["prices.{$simpleType->value}.{$zone}.{$offerValue}"] = "{$cell} : {$this->fcfa($simpleAmount)} dépasse l'aller-retour ({$this->fcfa($roundTripAmount)}). Un trajet simple ne peut pas coûter plus cher (RG-07).";
                     }
                 }
             }
         }
 
-        if ($errors !== []) {
-            throw ValidationException::withMessages($errors);
-        }
+        return $errors;
     }
 
     /**
