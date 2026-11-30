@@ -9,6 +9,7 @@ use App\Enums\Role;
 use App\Livewire\Concerns\AuthorizesPermission;
 use App\Models\Company;
 use App\Models\Event;
+use App\Models\EventCategory;
 use App\Models\EventRequest;
 use App\Models\Promoter;
 use App\Models\User;
@@ -35,6 +36,8 @@ class InformationStep extends Component
     public string $name = '';
 
     public string $description = '';
+
+    public ?int $event_category_id = null;
 
     public ?int $venue_id = null;
 
@@ -80,6 +83,7 @@ class InformationStep extends Component
         $this->fill([
             'name' => $event->name,
             'description' => (string) $event->description,
+            'event_category_id' => $event->event_category_id,
             'venue_id' => $event->venue_id,
             'date' => $event->starts_at->toDateString(),
             'start_time' => $event->starts_at->format('H:i'),
@@ -149,6 +153,11 @@ class InformationStep extends Component
         $this->validate([
             'name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string', 'max:2000'],
+            'event_category_id' => [
+                'required',
+                // Une catégorie désactivée reste valable pour un événement qui l'avait déjà.
+                Rule::exists('event_categories', 'id')->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $this->event?->event_category_id)),
+            ],
             'venue_id' => ['required', 'exists:venues,id'],
             'date' => ['required', 'date'],
             'start_time' => ['required', 'date_format:H:i'],
@@ -161,7 +170,7 @@ class InformationStep extends Component
             'commission_rate' => ['required', 'numeric', 'between:0,100'],
             'fee_rate' => ['required', 'numeric', 'between:0,100'],
         ], attributes: [
-            'name' => 'nom', 'venue_id' => 'lieu', 'start_time' => 'heure de début', 'end_time' => 'fin prévue',
+            'name' => 'nom', 'event_category_id' => 'catégorie', 'venue_id' => 'lieu', 'start_time' => 'heure de début', 'end_time' => 'fin prévue',
             'promoter_id' => 'promoteur', 'transport_lead_id' => 'chef de projet transport', 'company_id' => 'compagnie',
             'commission_rate' => 'commission', 'fee_rate' => 'frais de paiement',
         ]);
@@ -180,6 +189,7 @@ class InformationStep extends Component
         $attributes = [
             'name' => $this->name,
             'description' => $this->description ?: null,
+            'event_category_id' => $this->event_category_id,
             'venue_id' => $this->venue_id,
             'starts_at' => $startsAt,
             'ends_at' => $endsAt,
@@ -255,6 +265,9 @@ class InformationStep extends Component
     public function render(): View
     {
         return view('livewire.admin.events.information-step', [
+            'categories' => EventCategory::query()
+                ->where(fn ($query) => $query->where('is_active', true)->orWhere('id', $this->event?->event_category_id))
+                ->orderBy('position')->orderBy('name')->pluck('name', 'id')->all(),
             'venues' => Venue::query()->orderBy('name')->pluck('name', 'id')->all(),
             'promoters' => Promoter::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all(),
             'companies' => Company::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all(),

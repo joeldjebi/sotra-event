@@ -4,6 +4,7 @@ use App\Enums\TokenAbility;
 use App\Http\Controllers\Api\V1\Auth\OtpController;
 use App\Http\Controllers\Api\V1\Auth\PasswordController;
 use App\Http\Controllers\Api\V1\Customer\AccountDeletionController;
+use App\Http\Controllers\Api\V1\Customer\CategoryController;
 use App\Http\Controllers\Api\V1\Customer\EventController;
 use App\Http\Controllers\Api\V1\Customer\FeedbackController;
 use App\Http\Controllers\Api\V1\Customer\OrderController;
@@ -43,6 +44,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     });
 
     // Catalogue public (SP-01 à SP-05)
+    Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');
     Route::get('events', [EventController::class, 'index'])->name('events.index');
     Route::get('events/{event}', [EventController::class, 'show'])->whereNumber('event')->name('events.show');
 

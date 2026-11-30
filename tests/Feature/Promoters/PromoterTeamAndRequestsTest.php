@@ -9,6 +9,7 @@ use App\Livewire\Promoter\EventRequests;
 use App\Livewire\Promoter\TeamTable;
 use App\Models\Company;
 use App\Models\Event;
+use App\Models\EventCategory;
 use App\Models\EventRequest;
 use App\Models\Promoter;
 use App\Models\SmsMessage;
@@ -145,6 +146,7 @@ it('crée l\'événement depuis une demande acceptée, préremplie dans la conso
     $this->get(route('admin.events.create', ['demande' => $request->id]))->assertOk()->assertSee('Demande de '.$this->promoter->name);
 
     Livewire::test(InformationStep::class, ['eventRequestId' => $request->id])
+        ->set('event_category_id', EventCategory::query()->where('slug', 'festival')->value('id'))
         ->assertSet('name', 'Festival Gbairai')
         ->assertSet('promoter_id', $this->promoter->id)
         ->assertSet('venue_id', $venue->id)

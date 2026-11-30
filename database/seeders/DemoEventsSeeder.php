@@ -9,6 +9,7 @@ use App\Enums\Offer;
 use App\Enums\PassType;
 use App\Models\Company;
 use App\Models\Event;
+use App\Models\EventCategory;
 use App\Models\EventNegotiation;
 use App\Models\Promoter;
 use App\Models\User;
@@ -69,6 +70,8 @@ class DemoEventsSeeder extends Seeder
     {
         return Event::query()->withoutGlobalScopes()->updateOrCreate(['name' => $name], [
             'slug' => Str::slug($name).'-'.$startsAt->format('Y-m-d'),
+            'event_category_id' => EventCategory::query()->where('slug', str_contains($name, 'Match') ? 'football' : (str_contains($name, 'BRUNCH') ? 'festival' : 'concert'))->value('id')
+                ?? EventCategory::query()->value('id'),
             'venue_id' => $venue->id,
             'promoter_id' => $promoter->id,
             'transport_lead_id' => $lead?->id,

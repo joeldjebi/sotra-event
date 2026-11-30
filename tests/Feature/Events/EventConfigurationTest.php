@@ -12,6 +12,7 @@ use App\Models\AuditLog;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Event;
+use App\Models\EventCategory;
 use App\Models\Order;
 use App\Models\Promoter;
 use App\Models\Venue;
@@ -40,6 +41,7 @@ it('crée un brouillon et reprend la commission par défaut de la compagnie (AD-
 
     $component = Livewire::test(InformationStep::class)
         ->set('name', 'Concert au stade d\'Ebimpé')
+        ->set('event_category_id', EventCategory::query()->where('slug', 'concert')->value('id'))
         ->set('venue_id', $this->venue->id)
         ->set('date', '2026-11-15')
         ->set('start_time', '18:00')

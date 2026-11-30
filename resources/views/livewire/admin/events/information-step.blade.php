@@ -15,7 +15,11 @@
 
             <section class="space-y-4">
                 <x-ui.section-title title="Événement" />
-                <x-ui.input label="Nom de l'événement" name="name" wire:model="name" placeholder="Concert au stade d'Ebimpé" />
+                <div class="grid gap-4 sm:grid-cols-3">
+                    <div class="sm:col-span-2"><x-ui.input label="Nom de l'événement" name="name" wire:model="name" placeholder="Concert au stade d'Ebimpé" /></div>
+                    <x-ui.select label="Catégorie" name="event_category_id" wire:model="event_category_id" :options="$categories" placeholder="Choisir"
+                                 hint="Absente ? Ajoutez-la dans Catégories." />
+                </div>
                 <x-ui.textarea label="Description (affichée aux spectateurs)" name="description" wire:model="description" />
                 <x-ui.select label="Lieu" name="venue_id" wire:model="venue_id" :options="$venues" placeholder="Choisir un lieu"
                              hint="Absent de la liste ? Ajoutez-le dans Lieux." />

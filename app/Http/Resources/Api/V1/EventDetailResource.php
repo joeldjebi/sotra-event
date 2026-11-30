@@ -32,6 +32,7 @@ class EventDetailResource extends JsonResource
             'slug' => $this->slug,
             'name' => $this->name,
             'description' => $this->description,
+            'category' => ['id' => $this->category->id, 'name' => $this->category->name, 'slug' => $this->category->slug],
             'status' => $this->status->value,
             'status_label' => $this->status->label(),
             'featured' => $this->featured,

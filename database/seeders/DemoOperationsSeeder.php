@@ -33,6 +33,7 @@ use App\Models\Bus;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Event;
+use App\Models\EventCategory;
 use App\Models\Mission;
 use App\Models\Order;
 use App\Models\Pass;
@@ -741,6 +742,8 @@ class DemoOperationsSeeder extends Seeder
             'name' => $name,
             'slug' => Str::slug($name).'-'.$startsAt->format('Y-m-d'),
             'description' => $this->testMode ? 'Données de test ACCES TRANS, à supprimer avec php artisan demo:promoter-test --purge.' : 'Événement de démonstration ACCES TRANS.',
+            'event_category_id' => EventCategory::query()->where('slug', str_contains(mb_strtolower($name), 'festival') ? 'festival' : 'concert')->value('id')
+                ?? EventCategory::query()->value('id'),
             'venue_id' => $venue->id,
             'promoter_id' => $promoter->id,
             'transport_lead_id' => $this->lead?->id,

@@ -94,7 +94,22 @@ Les applications convoyeur et technique envoient, sur **tous** leurs appels, deu
 
 ## Parcours d'achat (app spectateur)
 
-1. `GET /events` puis `GET /events/{event}` : points d'embarquement (zone, heure de convocation), offres, prix par zone (`offers[].prices`), places restantes (`offers[].remaining`), liens des CGV (`terms`).
+1. `GET /categories` pour les onglets ou puces de catégories, puis `GET /events` : chaque événement contient **toutes** ses informations (catégorie, lieu avec coordonnées, organisateur, transporteur, points d'embarquement avec zone et heure de convocation, zones de dépose et de reprise, offres, prix par zone `offers[].prices`, places restantes `offers[].remaining`, liens des CGV `terms`). `GET /events/{event}` renvoie le même contenu pour un seul événement.
+
+   Filtres facultatifs de `GET /events`, combinables :
+
+   | Paramètre | Exemple | Effet |
+   |---|---|---|
+   | `q` | `ebimpé` | Nom de l'événement ou du lieu |
+   | `category` | `concert` ou `3` | Slug ou identifiant d'une catégorie |
+   | `date_from`, `date_to` | `2026-12-01` | Période (jour de l'événement, bornes incluses) |
+   | `commune` | `YOP` | Un point d'embarquement dans cette commune |
+   | `venue_id` | `1` | Lieu de l'événement |
+   | `offer` | `premium` | Offre en vente (`standard`, `premium`, `gold`) |
+   | `max_price` | `3000` | Prix « dès » maximal en FCFA |
+   | `featured` | `1` | Seulement les événements mis en avant |
+
+   Exemple : `GET /events?category=football&commune=ABO&date_from=2026-12-01`.
 2. `POST /orders/quote` à chaque changement de point, d'offre, de type ou de quantité : total frais de paiement compris (2 %).
 3. Connexion si besoin, en gardant la sélection.
 4. `POST /orders` avec `accept_terms: true` (case « J'accepte les CGV et la politique de confidentialité ») : les places sont **bloquées 15 minutes** (`expires_at`) ; afficher le compte à rebours.
@@ -193,5 +208,6 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 
 | Date | Changement |
 |---|---|
+| 30/11/2026 | Catégories d'événements : `GET /categories` et champ `category` des événements. `GET /events` renvoie toutes les informations de chaque événement et accepte des filtres facultatifs (`category`, `date_from`, `date_to`, `commune`, `venue_id`, `offer`, `max_price`, `featured`). |
 | 13/11/2026 | **Obligatoire** : `POST /orders` exige `accept_terms: true` (CGV et politique de confidentialité) ; liens dans `terms` du détail d'un événement. |
 | 13/11/2026 | Annulation et remboursement (`POST /passes/{pass}/cancel`, champs `cancellation` et `refund`), avis et réclamations, API du service technique, réponse 503 `SMS_NOT_SENT`. |

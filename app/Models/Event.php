@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Storage;
  * @property int $id
  * @property string $name
  * @property string $slug
+ * @property int $event_category_id
  * @property string|null $description
  * @property int $venue_id
  * @property int $promoter_id
@@ -46,13 +47,14 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $cancellation_reason
  * @property Carbon|null $postponed_at
  * @property Carbon|null $original_starts_at
+ * @property-read EventCategory $category
  * @property-read Venue $venue
  * @property-read Promoter $promoter
  * @property-read Company $company
  * @property-read User|null $transportLead
  */
 #[Fillable([
-    'name', 'slug', 'description', 'venue_id', 'promoter_id', 'transport_lead_id', 'company_id',
+    'name', 'slug', 'event_category_id', 'description', 'venue_id', 'promoter_id', 'transport_lead_id', 'company_id',
     'starts_at', 'ends_at', 'doors_open_at', 'estimated_passes', 'commission_rate', 'fee_rate',
     'channels', 'status', 'visual_path', 'featured', 'created_by', 'proposed_at', 'accepted_at', 'sale_opened_at', 'cancelled_at', 'cancellation_reason', 'postponed_at', 'original_starts_at',
 ])]
@@ -85,6 +87,14 @@ class Event extends Model
             'accepted_at' => 'datetime',
             'sale_opened_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @return BelongsTo<EventCategory, $this>
+     */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(EventCategory::class, 'event_category_id');
     }
 
     /**

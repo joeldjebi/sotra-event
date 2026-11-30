@@ -5,6 +5,7 @@ namespace Database\Factories;
 use App\Enums\EventStatus;
 use App\Models\Company;
 use App\Models\Event;
+use App\Models\EventCategory;
 use App\Models\Promoter;
 use App\Models\Venue;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -26,6 +27,7 @@ class EventFactory extends Factory
         return [
             'name' => $name,
             'slug' => Str::slug($name).'-'.Str::lower(Str::random(5)),
+            'event_category_id' => EventCategory::factory(),
             'venue_id' => Venue::factory(),
             'promoter_id' => Promoter::factory(),
             'company_id' => Company::factory(),
