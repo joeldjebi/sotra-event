@@ -1716,8 +1716,8 @@
         "/events": {
             "get": {
                 "operationId": "v1.events.index",
-                "description": "**Public — sans jeton.**",
-                "summary": "Événements en vente (mis en avant en premier, puis par date)",
+                "description": "**Public — sans jeton.**\n\nChaque événement a le même contenu que `GET /events/{event}` : l'application peut ouvrir le détail sans\nnouvel appel. Recherche facultative par nom d'événement ou de lieu (`q`).",
+                "summary": "Événements en vente, avec toutes leurs informations (mis en avant en premier, puis par date)",
                 "tags": [
                     "Événements"
                 ],
@@ -1733,7 +1733,7 @@
                                             "type": "array",
                                             "description": "Contenu de la réponse.",
                                             "items": {
-                                                "$ref": "#/components/schemas/EventSummaryResource"
+                                                "$ref": "#/components/schemas/EventDetailResource"
                                             }
                                         }
                                     },
@@ -2654,7 +2654,7 @@
                                                         },
                                                         "status_label": {
                                                             "type": "string",
-                                                            "description": "Libellé du statut, prêt à afficher.",
+                                                            "description": "Statut en clair, à afficher.",
                                                             "enum": [
                                                                 "Planifiée",
                                                                 "Embarquement",
@@ -2662,6 +2662,9 @@
                                                                 "Arrivée",
                                                                 "Panne",
                                                                 "Terminée"
+                                                            ],
+                                                            "examples": [
+                                                                "En vente"
                                                             ]
                                                         },
                                                         "bus": {
@@ -2676,9 +2679,9 @@
                                                                 "number",
                                                                 "null"
                                                             ],
-                                                            "description": "Latitude GPS (WGS 84).",
+                                                            "description": "Latitude (WGS 84), pour la carte.",
                                                             "examples": [
-                                                                5.3446
+                                                                5.3412
                                                             ]
                                                         },
                                                         "longitude": {
@@ -2686,9 +2689,9 @@
                                                                 "number",
                                                                 "null"
                                                             ],
-                                                            "description": "Longitude GPS (WGS 84).",
+                                                            "description": "Longitude (WGS 84), pour la carte.",
                                                             "examples": [
-                                                                -4.0802
+                                                                -4.0812
                                                             ]
                                                         },
                                                         "recorded_at": {
@@ -4153,18 +4156,18 @@
                                             "properties": {
                                                 "latitude": {
                                                     "type": "number",
-                                                    "description": "Latitude GPS (WGS 84).",
+                                                    "description": "Latitude (WGS 84), pour la carte.",
                                                     "examples": [
-                                                        5.3446
+                                                        5.3412
                                                     ],
                                                     "minimum": -90,
                                                     "maximum": 90
                                                 },
                                                 "longitude": {
                                                     "type": "number",
-                                                    "description": "Longitude GPS (WGS 84).",
+                                                    "description": "Longitude (WGS 84), pour la carte.",
                                                     "examples": [
-                                                        -4.0802
+                                                        -4.0812
                                                     ],
                                                     "minimum": -180,
                                                     "maximum": 180
@@ -5413,18 +5416,18 @@
                                 "properties": {
                                     "latitude": {
                                         "type": "number",
-                                        "description": "Latitude GPS (WGS 84).",
+                                        "description": "Latitude (WGS 84), pour la carte.",
                                         "examples": [
-                                            5.3446
+                                            5.3412
                                         ],
                                         "minimum": -90,
                                         "maximum": 90
                                     },
                                     "longitude": {
                                         "type": "number",
-                                        "description": "Longitude GPS (WGS 84).",
+                                        "description": "Longitude (WGS 84), pour la carte.",
                                         "examples": [
-                                            -4.0802
+                                            -4.0812
                                         ],
                                         "minimum": -180,
                                         "maximum": 180
@@ -5656,9 +5659,9 @@
                                                             "number",
                                                             "null"
                                                         ],
-                                                        "description": "Latitude GPS (WGS 84).",
+                                                        "description": "Latitude (WGS 84), pour la carte.",
                                                         "examples": [
-                                                            5.3446
+                                                            5.3412
                                                         ]
                                                     },
                                                     "longitude": {
@@ -5666,9 +5669,9 @@
                                                             "number",
                                                             "null"
                                                         ],
-                                                        "description": "Longitude GPS (WGS 84).",
+                                                        "description": "Longitude (WGS 84), pour la carte.",
                                                         "examples": [
-                                                            -4.0802
+                                                            -4.0812
                                                         ]
                                                     },
                                                     "passengers_on_board": {
@@ -5683,9 +5686,9 @@
                                                             "number",
                                                             "null"
                                                         ],
-                                                        "description": "Distance en kilomètres.",
+                                                        "description": "Distance du point au lieu de l’événement, en km.",
                                                         "examples": [
-                                                            4.2
+                                                            16.4
                                                         ]
                                                     },
                                                     "eta_minutes": {
@@ -6039,9 +6042,9 @@
                                                                 "number",
                                                                 "null"
                                                             ],
-                                                            "description": "Latitude GPS (WGS 84).",
+                                                            "description": "Latitude (WGS 84), pour la carte.",
                                                             "examples": [
-                                                                5.3446
+                                                                5.3412
                                                             ]
                                                         },
                                                         "longitude": {
@@ -6049,9 +6052,9 @@
                                                                 "number",
                                                                 "null"
                                                             ],
-                                                            "description": "Longitude GPS (WGS 84).",
+                                                            "description": "Longitude (WGS 84), pour la carte.",
                                                             "examples": [
-                                                                -4.0802
+                                                                -4.0812
                                                             ]
                                                         },
                                                         "reporter": {
@@ -6232,9 +6235,9 @@
                                                             "number",
                                                             "null"
                                                         ],
-                                                        "description": "Distance en kilomètres.",
+                                                        "description": "Distance du point au lieu de l’événement, en km.",
                                                         "examples": [
-                                                            4.2
+                                                            16.4
                                                         ]
                                                     }
                                                 },
@@ -6503,9 +6506,9 @@
                                                                     "number",
                                                                     "null"
                                                                 ],
-                                                                "description": "Latitude GPS (WGS 84).",
+                                                                "description": "Latitude (WGS 84), pour la carte.",
                                                                 "examples": [
-                                                                    5.3446
+                                                                    5.3412
                                                                 ]
                                                             },
                                                             "longitude": {
@@ -6513,9 +6516,9 @@
                                                                     "number",
                                                                     "null"
                                                                 ],
-                                                                "description": "Longitude GPS (WGS 84).",
+                                                                "description": "Longitude (WGS 84), pour la carte.",
                                                                 "examples": [
-                                                                    -4.0802
+                                                                    -4.0812
                                                                 ]
                                                             },
                                                             "reporter": {
@@ -6828,9 +6831,9 @@
                                                                 "number",
                                                                 "null"
                                                             ],
-                                                            "description": "Latitude GPS (WGS 84).",
+                                                            "description": "Latitude (WGS 84), pour la carte.",
                                                             "examples": [
-                                                                5.3446
+                                                                5.3412
                                                             ]
                                                         },
                                                         "longitude": {
@@ -6838,9 +6841,9 @@
                                                                 "number",
                                                                 "null"
                                                             ],
-                                                            "description": "Longitude GPS (WGS 84).",
+                                                            "description": "Longitude (WGS 84), pour la carte.",
                                                             "examples": [
-                                                                -4.0802
+                                                                -4.0812
                                                             ]
                                                         },
                                                         "reporter": {
@@ -7182,9 +7185,9 @@
                                                                 "number",
                                                                 "null"
                                                             ],
-                                                            "description": "Latitude GPS (WGS 84).",
+                                                            "description": "Latitude (WGS 84), pour la carte.",
                                                             "examples": [
-                                                                5.3446
+                                                                5.3412
                                                             ]
                                                         },
                                                         "longitude": {
@@ -7192,9 +7195,9 @@
                                                                 "number",
                                                                 "null"
                                                             ],
-                                                            "description": "Longitude GPS (WGS 84).",
+                                                            "description": "Longitude (WGS 84), pour la carte.",
                                                             "examples": [
-                                                                -4.0802
+                                                                -4.0812
                                                             ]
                                                         },
                                                         "reporter": {
@@ -7600,9 +7603,9 @@
                                                                 "number",
                                                                 "null"
                                                             ],
-                                                            "description": "Latitude GPS (WGS 84).",
+                                                            "description": "Latitude (WGS 84), pour la carte.",
                                                             "examples": [
-                                                                5.3446
+                                                                5.3412
                                                             ]
                                                         },
                                                         "longitude": {
@@ -7610,9 +7613,9 @@
                                                                 "number",
                                                                 "null"
                                                             ],
-                                                            "description": "Longitude GPS (WGS 84).",
+                                                            "description": "Longitude (WGS 84), pour la carte.",
                                                             "examples": [
-                                                                -4.0802
+                                                                -4.0812
                                                             ]
                                                         },
                                                         "reporter": {
@@ -8184,11 +8187,14 @@
                     },
                     "status_label": {
                         "type": "string",
-                        "description": "Libellé du statut, prêt à afficher.",
+                        "description": "Statut en clair, à afficher.",
                         "enum": [
                             "Ouverte",
                             "En cours",
                             "Traitée"
+                        ],
+                        "examples": [
+                            "En vente"
                         ]
                     },
                     "resolution": {
@@ -8460,6 +8466,47 @@
                         ],
                         "description": "Description."
                     },
+                    "status": {
+                        "type": "string",
+                        "description": "Statut de l’événement : `en_vente` pour les événements listés.",
+                        "enum": [
+                            "brouillon",
+                            "propose",
+                            "en_negociation",
+                            "accepte",
+                            "en_vente",
+                            "termine",
+                            "annule",
+                            "reporte"
+                        ],
+                        "examples": [
+                            "en_vente"
+                        ]
+                    },
+                    "status_label": {
+                        "type": "string",
+                        "description": "Statut en clair, à afficher.",
+                        "enum": [
+                            "Brouillon",
+                            "Proposé à la compagnie",
+                            "En négociation",
+                            "Accepté",
+                            "En vente",
+                            "Terminé",
+                            "Annulé",
+                            "Reporté"
+                        ],
+                        "examples": [
+                            "En vente"
+                        ]
+                    },
+                    "featured": {
+                        "type": "boolean",
+                        "description": "Événement mis en avant (affiché en premier).",
+                        "examples": [
+                            true
+                        ]
+                    },
                     "starts_at": {
                         "type": "string",
                         "description": "Début de l’événement.",
@@ -8482,6 +8529,20 @@
                         "description": "Ouverture des portes.",
                         "examples": [
                             "2026-11-15T17:00:00+00:00"
+                        ]
+                    },
+                    "original_starts_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Date initiale si l’événement a été reporté, sinon `null`."
+                    },
+                    "postponed": {
+                        "type": "boolean",
+                        "description": "`true` si l’événement a été reporté : afficher la nouvelle date et `original_starts_at`.",
+                        "examples": [
+                            false
                         ]
                     },
                     "venue": {
@@ -8508,12 +8569,68 @@
                                 "examples": [
                                     "Plateau"
                                 ]
+                            },
+                            "city": {
+                                "type": "string",
+                                "description": "Ville du lieu.",
+                                "examples": [
+                                    "Abidjan"
+                                ]
+                            },
+                            "latitude": {
+                                "type": "number",
+                                "description": "Latitude (WGS 84), pour la carte.",
+                                "examples": [
+                                    5.3412
+                                ]
+                            },
+                            "longitude": {
+                                "type": "number",
+                                "description": "Longitude (WGS 84), pour la carte.",
+                                "examples": [
+                                    -4.0812
+                                ]
                             }
                         },
                         "required": [
                             "id",
                             "name",
-                            "address"
+                            "address",
+                            "city",
+                            "latitude",
+                            "longitude"
+                        ]
+                    },
+                    "organizer": {
+                        "type": "object",
+                        "description": "Organisateur (promoteur) de l’événement.",
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "description": "Nom de l’organisateur.",
+                                "examples": [
+                                    "Live Events CI"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "name"
+                        ]
+                    },
+                    "transport_company": {
+                        "type": "object",
+                        "description": "Compagnie qui assure le transport.",
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "description": "Nom de la compagnie de transport.",
+                                "examples": [
+                                    "SOTRA"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "name"
                         ]
                     },
                     "visual_url": {
@@ -8522,6 +8639,21 @@
                             "null"
                         ],
                         "description": "Affiche de l’événement."
+                    },
+                    "from_price": {
+                        "type": "string",
+                        "description": "Prix « dès » en FCFA : le plus bas de la grille.",
+                        "examples": [
+                            2000
+                        ]
+                    },
+                    "communes_count": {
+                        "type": "integer",
+                        "description": "Nombre de communes desservies.",
+                        "examples": [
+                            5
+                        ],
+                        "minimum": 0
                     },
                     "fee_rate": {
                         "type": "number",
@@ -8606,16 +8738,33 @@
                                 },
                                 "latitude": {
                                     "type": "number",
-                                    "description": "Latitude GPS (WGS 84).",
+                                    "description": "Latitude (WGS 84), pour la carte.",
                                     "examples": [
-                                        5.3446
+                                        5.3412
                                     ]
                                 },
                                 "longitude": {
                                     "type": "number",
-                                    "description": "Longitude GPS (WGS 84).",
+                                    "description": "Longitude (WGS 84), pour la carte.",
                                     "examples": [
-                                        -4.0802
+                                        -4.0812
+                                    ]
+                                },
+                                "distance_km": {
+                                    "type": "number",
+                                    "description": "Distance du point au lieu de l’événement, en km.",
+                                    "examples": [
+                                        16.4
+                                    ]
+                                },
+                                "travel_minutes": {
+                                    "type": [
+                                        "integer",
+                                        "null"
+                                    ],
+                                    "description": "Durée estimée du trajet aller, en minutes.",
+                                    "examples": [
+                                        45
                                     ]
                                 },
                                 "boarding_call_at": {
@@ -8648,9 +8797,62 @@
                                 "zone",
                                 "latitude",
                                 "longitude",
+                                "distance_km",
+                                "travel_minutes",
                                 "boarding_call_at",
                                 "departure_at",
                                 "return_departure_at"
+                            ]
+                        }
+                    },
+                    "dropoff_zones": {
+                        "type": "array",
+                        "description": "Zones de dépose à l’aller, près du lieu.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {
+                                    "type": "string",
+                                    "description": "Nom."
+                                },
+                                "scheduled_at": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "Heure prévue à la zone (dépose ou reprise).",
+                                    "examples": [
+                                        "2026-11-15T23:30:00+00:00"
+                                    ]
+                                },
+                                "latitude": {
+                                    "type": "number",
+                                    "description": "Latitude (WGS 84), pour la carte.",
+                                    "examples": [
+                                        5.3412
+                                    ]
+                                },
+                                "longitude": {
+                                    "type": "number",
+                                    "description": "Longitude (WGS 84), pour la carte.",
+                                    "examples": [
+                                        -4.0812
+                                    ]
+                                },
+                                "radius_m": {
+                                    "type": "integer",
+                                    "description": "Rayon de la zone en mètres.",
+                                    "examples": [
+                                        150
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "name",
+                                "scheduled_at",
+                                "latitude",
+                                "longitude",
+                                "radius_m"
                             ]
                         }
                     },
@@ -8669,12 +8871,39 @@
                                         "string",
                                         "null"
                                     ],
-                                    "description": "Heure prévue."
+                                    "description": "Heure prévue à la zone (dépose ou reprise).",
+                                    "examples": [
+                                        "2026-11-15T23:30:00+00:00"
+                                    ]
+                                },
+                                "latitude": {
+                                    "type": "number",
+                                    "description": "Latitude (WGS 84), pour la carte.",
+                                    "examples": [
+                                        5.3412
+                                    ]
+                                },
+                                "longitude": {
+                                    "type": "number",
+                                    "description": "Longitude (WGS 84), pour la carte.",
+                                    "examples": [
+                                        -4.0812
+                                    ]
+                                },
+                                "radius_m": {
+                                    "type": "integer",
+                                    "description": "Rayon de la zone en mètres.",
+                                    "examples": [
+                                        150
+                                    ]
                                 }
                             },
                             "required": [
                                 "name",
-                                "scheduled_at"
+                                "scheduled_at",
+                                "latitude",
+                                "longitude",
+                                "radius_m"
                             ]
                         }
                     },
@@ -8689,118 +8918,29 @@
                     "slug",
                     "name",
                     "description",
+                    "status",
+                    "status_label",
+                    "featured",
                     "starts_at",
                     "ends_at",
                     "doors_open_at",
+                    "original_starts_at",
+                    "postponed",
                     "venue",
+                    "organizer",
+                    "transport_company",
                     "visual_url",
+                    "from_price",
+                    "communes_count",
                     "fee_rate",
                     "max_passes_per_order",
                     "terms",
                     "boarding_points",
+                    "dropoff_zones",
                     "pickup_zones",
                     "offers"
                 ],
                 "title": "EventDetailResource"
-            },
-            "EventSummaryResource": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "integer",
-                        "description": "Identifiant.",
-                        "examples": [
-                            15
-                        ]
-                    },
-                    "slug": {
-                        "type": "string",
-                        "description": "Identifiant lisible, stable."
-                    },
-                    "name": {
-                        "type": "string",
-                        "description": "Nom."
-                    },
-                    "starts_at": {
-                        "type": "string",
-                        "description": "Début de l’événement.",
-                        "examples": [
-                            "2026-11-15T18:00:00+00:00"
-                        ]
-                    },
-                    "venue": {
-                        "type": "object",
-                        "description": "Lieu de l’événement.",
-                        "properties": {
-                            "id": {
-                                "type": "integer",
-                                "description": "Identifiant.",
-                                "examples": [
-                                    15
-                                ]
-                            },
-                            "name": {
-                                "type": "string",
-                                "description": "Nom."
-                            },
-                            "city": {
-                                "type": "string",
-                                "description": "Ville.",
-                                "examples": [
-                                    "Abidjan"
-                                ]
-                            }
-                        },
-                        "required": [
-                            "id",
-                            "name",
-                            "city"
-                        ]
-                    },
-                    "featured": {
-                        "type": "boolean",
-                        "description": "Événement mis en avant (affiché en premier).",
-                        "examples": [
-                            true
-                        ]
-                    },
-                    "communes_count": {
-                        "type": "integer",
-                        "description": "Agrégats calculés par EventCatalog::listing() (withCount / withMin).",
-                        "examples": [
-                            5
-                        ]
-                    },
-                    "from_price": {
-                        "type": [
-                            "integer",
-                            "null"
-                        ],
-                        "description": "Prix « dès » en FCFA : le plus bas de la grille.",
-                        "examples": [
-                            2000
-                        ]
-                    },
-                    "visual_url": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "description": "Affiche de l’événement."
-                    }
-                },
-                "required": [
-                    "id",
-                    "slug",
-                    "name",
-                    "starts_at",
-                    "venue",
-                    "featured",
-                    "communes_count",
-                    "from_price",
-                    "visual_url"
-                ],
-                "title": "EventSummaryResource"
             },
             "InterventionResult": {
                 "type": "string",
@@ -8905,7 +9045,7 @@
                     },
                     "status_label": {
                         "type": "string",
-                        "description": "Libellé du statut, prêt à afficher.",
+                        "description": "Statut en clair, à afficher.",
                         "enum": [
                             "Planifiée",
                             "Embarquement",
@@ -8913,6 +9053,9 @@
                             "Arrivée",
                             "Panne",
                             "Terminée"
+                        ],
+                        "examples": [
+                            "En vente"
                         ]
                     },
                     "event": {
@@ -9134,13 +9277,16 @@
                     },
                     "status_label": {
                         "type": "string",
-                        "description": "Libellé du statut, prêt à afficher.",
+                        "description": "Statut en clair, à afficher.",
                         "enum": [
                             "En attente de paiement",
                             "Payée",
                             "Paiement échoué",
                             "Expirée",
                             "À rembourser"
+                        ],
+                        "examples": [
+                            "En vente"
                         ]
                     },
                     "event": {
@@ -9338,7 +9484,7 @@
                     },
                     "status_label": {
                         "type": "string",
-                        "description": "Libellé du statut, prêt à afficher.",
+                        "description": "Statut en clair, à afficher.",
                         "enum": [
                             "En attente de paiement",
                             "Valide",
@@ -9348,6 +9494,9 @@
                             "Annulé",
                             "Remboursé",
                             "Expiré"
+                        ],
+                        "examples": [
+                            "En vente"
                         ]
                     },
                     "offer": {
@@ -9525,11 +9674,14 @@
                             },
                             "status_label": {
                                 "type": "string",
-                                "description": "Libellé du statut, prêt à afficher.",
+                                "description": "Statut en clair, à afficher.",
                                 "enum": [
                                     "À traiter",
                                     "Remboursé",
                                     "Échec"
+                                ],
+                                "examples": [
+                                    "En vente"
                                 ]
                             }
                         },

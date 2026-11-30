@@ -11,6 +11,7 @@ use App\Models\Pass;
 use App\Models\Payment;
 use App\Models\SmsMessage;
 use App\Models\Staff;
+use Clickbar\Magellan\Data\Geometries\Point;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 
@@ -57,6 +58,31 @@ it('liste les événements en vente et leur détail (SP-01 à SP-05)', function 
         ->assertJsonPath('data.offers.0.prices.0', ['zone' => 1, 'pass_type' => 'aller_retour', 'price' => 3000])
         ->assertJsonPath('data.offers.0.remaining.aller_retour', 10)
         ->assertJsonPath('data.pickup_zones.0.name', 'Parking P5 · porte Est');
+});
+
+it('renvoie toutes les informations de chaque événement dans la liste, comme dans le détail', function () {
+    $this->event->boardingPoints()->create([
+        'commune' => 'Abobo', 'commune_code' => 'ABO', 'place' => 'Point annulé', 'location' => Point::makeGeodetic(5.42, -4.02),
+        'distance_km' => 12, 'zone' => 1, 'departure_at' => $this->event->starts_at->copy()->subHours(3), 'return_departure_at' => $this->event->ends_at->copy()->addMinutes(30),
+        'cancelled_at' => now(), 'cancellation_reason' => 'Travaux',
+    ]);
+
+    $list = $this->getJson('/api/v1/events')->assertOk()->json('data.0');
+    $detail = $this->getJson("/api/v1/events/{$this->event->id}")->assertOk()->json('data');
+
+    expect($list)->toBe($detail)
+        ->and(array_keys($list))->toContain(
+            'description', 'status', 'status_label', 'featured', 'ends_at', 'doors_open_at', 'postponed', 'organizer', 'transport_company',
+            'from_price', 'communes_count', 'terms', 'boarding_points', 'dropoff_zones', 'pickup_zones', 'offers',
+        )
+        ->and($list['status'])->toBe('en_vente')
+        ->and($list['organizer']['name'])->toBe($this->event->promoter->name)
+        ->and($list['transport_company']['name'])->toBe($this->event->company->name)
+        ->and(array_keys($list['venue']))->toBe(['id', 'name', 'address', 'city', 'latitude', 'longitude'])
+        ->and($list['boarding_points'])->toHaveCount(1)
+        ->and(array_keys($list['boarding_points'][0]))->toContain('distance_km', 'travel_minutes', 'latitude', 'longitude')
+        ->and(array_keys($list['pickup_zones'][0]))->toBe(['name', 'scheduled_at', 'latitude', 'longitude', 'radius_m'])
+        ->and($list['communes_count'])->toBe(1);
 });
 
 it('calcule un devis sans bloquer de place', function () {
