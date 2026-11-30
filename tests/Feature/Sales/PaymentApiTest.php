@@ -1,11 +1,16 @@
 <?php
 
+use App\Actions\Orders\CreateOrder;
+use App\Actions\Payments\InitiatePayment;
 use App\Contracts\PaymentGateway;
 use App\Enums\Offer;
 use App\Enums\OrderStatus;
 use App\Enums\PassStatus;
 use App\Enums\PassType;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Enums\Role;
+use App\Enums\SalesChannel;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OutboundMessage;
@@ -15,6 +20,7 @@ use App\Models\SmsMessage;
 use App\Models\Staff;
 use App\Services\Sales\CapacityService;
 use Clickbar\Magellan\Data\Geometries\Point;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 
@@ -210,4 +216,23 @@ it('vend une offre dont la capacité n\'est pas encore fixée, sans limite de pl
         ->and(app(CapacityService::class)->remaining($event, Offer::Standard, PassType::RoundTrip))->toBeNull();
 
     $this->getJson("/api/v1/events/{$event->id}")->assertOk()->assertJsonPath('data.offers.0.remaining.aller_retour', null);
+});
+
+it('réserve le simulateur de paiement à l\'équipe ACCES TRANS en production', function () {
+    $event = eventOnSale();
+    $customer = Customer::factory()->create();
+    $order = app(CreateOrder::class)->handle($customer, $event, $event->boardingPoints->first()->id, Offer::Standard, PassType::RoundTrip, 1, SalesChannel::App);
+    $payment = app(InitiatePayment::class)->handle($order, PaymentMethod::Wave, $customer->phone)['payment'];
+    $url = route('payments.simulator', $payment->provider_reference);
+
+    app()->detectEnvironment(fn () => 'production');
+    $this->withoutMiddleware(PreventRequestForgery::class);
+
+    $this->get($url)->assertForbidden();
+    $this->post(route('payments.simulator.respond', $payment->provider_reference), ['outcome' => 'accept'])->assertForbidden();
+    expect($order->fresh()->status)->toBe(OrderStatus::PendingPayment);
+
+    $this->actingAs(userWithRole(Role::SuperAdmin), 'web')->get($url)->assertOk();
+    $this->post(route('payments.simulator.respond', $payment->provider_reference), ['outcome' => 'accept'])->assertRedirect();
+    expect($order->fresh()->status)->toBe(OrderStatus::Paid);
 });

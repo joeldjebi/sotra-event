@@ -35,13 +35,13 @@ class FakeAggregator implements PaymentGateway
 
         if ($payment->method->isMobileMoney()) {
             return new PaymentInstructions(
-                message: "Une demande de confirmation de {$payment->amount} FCFA a été envoyée sur le {$payment->msisdn}. Validez-la sur votre téléphone.",
+                message: "Paiement simulé de {$payment->amount} FCFA ({$payment->msisdn}) : aucune demande n'est envoyée au téléphone. Confirmez-le sur la page de simulation (simulator_url).",
                 simulatorUrl: $simulatorUrl,
             );
         }
 
         return new PaymentInstructions(
-            message: 'Vous allez être redirigé vers la page sécurisée de paiement par carte (3-D Secure).',
+            message: 'Paiement par carte simulé : confirmez-le sur la page de simulation (simulator_url).',
             redirectUrl: $simulatorUrl,
             simulatorUrl: $simulatorUrl,
         );
