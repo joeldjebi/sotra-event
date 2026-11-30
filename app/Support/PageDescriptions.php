@@ -29,6 +29,7 @@ final class PageDescriptions
         'admin.payouts' => 'Relevés de reversement par événement et par compagnie : recalcul tant qu\'ils ne sont pas validés, validation, paiement et justificatif.',
         'admin.venues' => 'Stades, salles et autres lieux d\'événements. Leur position GPS sert à calculer la zone tarifaire de chaque point d\'embarquement.',
         'admin.categories' => 'Catégories d\'événements (concert, football…). Chaque événement en a une ; les applications s\'en servent comme filtre. Une catégorie utilisée se désactive au lieu d\'être supprimée.',
+        'admin.offers' => 'Les trois offres de Pass (Standard, Premium, Gold) : nom affiché, description, ordre et activation. Une offre désactivée n\'est plus proposée pour un nouvel événement ; ceux qui l\'ont déjà la gardent.',
         'admin.users' => 'Comptes de l\'équipe ACCES TRANS et leurs rôles. Un nouveau compte reçoit un lien ou un mot de passe initial, puis active sa double authentification.',
         'admin.mobile-users' => 'Utilisateurs des applications : spectateurs et personnel des compagnies (convoyeurs, techniciens). Consultation seule.',
         'admin.audit' => 'Historique des actions faites dans le backoffice : qui a modifié quoi et quand. Consultation seule.',

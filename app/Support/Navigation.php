@@ -27,6 +27,7 @@ final class Navigation
                     ['Événements', 'calendar', 'admin.events', Permission::EventsView],
                     ['Lieux', 'map-pin', 'admin.venues', Permission::EventsManage],
                     ['Catégories', 'tag', 'admin.categories', Permission::EventsManage],
+                    ['Offres', 'sparkles', 'admin.offers', Permission::EventsManage],
                     ['Compagnies', 'building', 'admin.companies', Permission::CompaniesManage],
                     ['Promoteurs', 'megaphone', 'admin.promoters', Permission::PromotersView],
                     ['Demandes des promoteurs', 'inbox', 'admin.event-requests', Permission::EventsView],

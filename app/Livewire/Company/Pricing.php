@@ -62,7 +62,7 @@ class Pricing extends Component
             'passTypes' => PassType::cases(),
             'zones' => $zones,
             'grid' => $grid,
-            'allOffers' => Offer::cases(),
+            'allOffers' => Offer::ordered(),
         ]);
     }
 }

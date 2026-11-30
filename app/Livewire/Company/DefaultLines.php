@@ -195,7 +195,7 @@ class DefaultLines extends Component
             'communes' => $this->communes(),
             'linesByCommune' => $lines,
             'venues' => Venue::query()->orderBy('name')->pluck('name', 'id')->mapWithKeys(fn (string $name, int $id) => [(string) $id => $name])->all(),
-            'offers' => Offer::cases(),
+            'offers' => Offer::ordered(),
             'totals' => collect(Offer::cases())->mapWithKeys(fn (Offer $offer) => [$offer->value => $lines->flatten()->sum(fn (CompanyLine $line) => $line->busesFor($offer))])->all(),
             'lineCount' => $lines->flatten()->count(),
         ]);

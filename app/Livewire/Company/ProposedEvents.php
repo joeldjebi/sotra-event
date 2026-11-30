@@ -111,7 +111,7 @@ class ProposedEvents extends Component
             'viewing' => $viewing,
             'grid' => $viewing ? $this->priceGrid($viewing) : [],
             'subjects' => NegotiationSubject::negotiable(),
-            'offers' => Offer::cases(),
+            'offers' => Offer::ordered(),
         ]);
     }
 

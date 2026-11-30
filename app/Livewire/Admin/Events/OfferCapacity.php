@@ -132,7 +132,7 @@ class OfferCapacity extends Component
      */
     private function offers(): Collection
     {
-        return $this->event->offers()->get()->sortBy(fn (EventOffer $offer) => array_search($offer->offer, Offer::cases(), true))->values();
+        return $this->event->offers()->get()->sortBy(fn (EventOffer $offer) => array_search($offer->offer, Offer::ordered(), true))->values();
     }
 
     public function render(CapacityService $capacityService, CompanyDefaultLines $defaultLines): View

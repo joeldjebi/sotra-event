@@ -100,7 +100,7 @@
                 <section>
                     <x-ui.section-title title="Offres proposées" description="Premium et Gold circulent dans des bus dédiés. Le nombre de bus et de places se fixe dans le plan de transport." />
                     <div class="grid gap-3 sm:grid-cols-3">
-                        @foreach ($viewing->offers->sortBy(fn ($offer) => array_search($offer->offer, \App\Enums\Offer::cases(), true)) as $eventOffer)
+                        @foreach ($viewing->offers->sortBy(fn ($offer) => array_search($offer->offer, \App\Enums\Offer::ordered(), true)) as $eventOffer)
                             <div wire:key="vo-card-{{ $eventOffer->id }}" class="{{ $tile }}">
                                 <p class="font-semibold">{{ $eventOffer->offer->label() }}</p>
                                 <p class="text-[13px] text-ink-secondary">{{ $eventOffer->offer->tagline() }}</p>

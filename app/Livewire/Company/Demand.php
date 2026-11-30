@@ -49,7 +49,7 @@ class Demand extends Component
         return view('livewire.company.demand', [
             'eventOptions' => $this->events()->pluck('name', 'id')->all(),
             'demand' => $demand->build($eventIds),
-            'offers' => Offer::cases(),
+            'offers' => Offer::ordered(),
         ]);
     }
 }

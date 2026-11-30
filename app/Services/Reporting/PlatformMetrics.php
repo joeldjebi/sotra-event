@@ -101,7 +101,7 @@ final class PlatformMetrics
      */
     public function salesByOffer(): array
     {
-        return $this->breakdown('offer', array_map(fn (Offer $offer): array => [$offer->value, $offer->label()], Offer::cases()));
+        return $this->breakdown('offer', array_map(fn (Offer $offer): array => [$offer->value, $offer->label()], Offer::ordered()));
     }
 
     /**
@@ -360,7 +360,7 @@ final class PlatformMetrics
     private function fillFor(Event $event, array $occupancy): array
     {
         $offers = $event->offers
-            ->sortBy(fn (EventOffer $offer): int|false => array_search($offer->offer, Offer::cases(), true))
+            ->sortBy(fn (EventOffer $offer): int|false => array_search($offer->offer, Offer::ordered(), true))
             ->values();
 
         $rows = [];

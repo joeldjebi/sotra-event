@@ -59,8 +59,8 @@ class PricingStep extends Component
             }
         }
 
-        if ($this->activeOffers === [] && $existing->isEmpty()) {
-            $this->activeOffers = [Offer::Standard->value];
+        if ($this->activeOffers === [] && $existing->isEmpty() && ($first = Offer::available()[0] ?? null) !== null) {
+            $this->activeOffers = [$first->value];
         }
     }
 
@@ -134,7 +134,7 @@ class PricingStep extends Component
     {
         $rules = [
             'activeOffers' => ['required', 'array', 'min:1'],
-            'activeOffers.*' => ['in:'.implode(',', array_column(Offer::cases(), 'value'))],
+            'activeOffers.*' => ['in:'.implode(',', array_map(fn (Offer $offer): string => $offer->value, $this->selectableOffers()))],
         ];
 
         foreach (PassType::cases() as $type) {
@@ -146,6 +146,18 @@ class PricingStep extends Component
         }
 
         return $rules;
+    }
+
+    /**
+     * Offres cochables : celles activées par l'admin (Offres), plus celles déjà retenues pour cet événement.
+     *
+     * @return list<Offer>
+     */
+    private function selectableOffers(): array
+    {
+        $current = $this->event->offers()->pluck('offer')->map(fn ($offer) => $offer instanceof Offer ? $offer->value : (string) $offer)->all();
+
+        return array_values(array_filter(Offer::ordered(), fn (Offer $offer): bool => $offer->isActive() || in_array($offer->value, $current, true)));
     }
 
     /**
@@ -248,7 +260,7 @@ class PricingStep extends Component
         $usedZones = $this->event->boardingPoints()->reorder()->selectRaw('zone, count(*) as total')->groupBy('zone')->pluck('total', 'zone');
 
         return view('livewire.admin.events.pricing-step', [
-            'offers' => Offer::cases(),
+            'offers' => $this->selectableOffers(),
             'passTypes' => PassType::cases(),
             'zones' => ZoneResolver::zones(),
             'usedZones' => $usedZones,

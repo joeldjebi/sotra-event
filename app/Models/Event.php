@@ -232,7 +232,7 @@ class Event extends Model
     {
         $values = $this->offers->pluck('offer')->map(fn ($offer) => $offer instanceof Offer ? $offer->value : $offer)->all();
 
-        return array_values(array_filter(Offer::cases(), fn (Offer $offer): bool => in_array($offer->value, $values, true)));
+        return array_values(array_filter(Offer::ordered(), fn (Offer $offer): bool => in_array($offer->value, $values, true)));
     }
 
     public function hasChannel(SalesChannel $channel): bool
