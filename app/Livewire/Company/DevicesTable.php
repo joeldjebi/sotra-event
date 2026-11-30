@@ -5,6 +5,7 @@ namespace App\Livewire\Company;
 use App\Enums\DeviceStatus;
 use App\Enums\Permission;
 use App\Enums\StaffRole;
+use App\Livewire\Concerns\ActsForCompany;
 use App\Livewire\Concerns\ManagesRecords;
 use App\Models\AuditLog;
 use App\Models\Device;
@@ -22,7 +23,7 @@ use Livewire\Component;
  */
 class DevicesTable extends Component
 {
-    use ManagesRecords;
+    use ActsForCompany, ManagesRecords;
 
     public string $serial_number = '';
 
@@ -40,12 +41,20 @@ class DevicesTable extends Component
 
     protected function permission(): Permission
     {
-        return Permission::DevicesView;
+        return $this->managedByAdmin() ? Permission::CompaniesManage : Permission::DevicesView;
     }
 
     protected function managePermission(): Permission
     {
-        return Permission::DevicesManage;
+        return $this->managedByAdmin() ? Permission::CompaniesManage : Permission::DevicesManage;
+    }
+
+    /**
+     * Ouvert aussi par l'admin pour une compagnie choisie (Compagnies › ⋯).
+     */
+    public function mount(?int $companyId = null): void
+    {
+        $this->actForCompany($companyId);
     }
 
     public function create(): void

@@ -6,6 +6,7 @@ use App\Enums\Permission;
 use App\Enums\StaffRole;
 use App\Enums\TechTeamStatus;
 use App\Enums\TechTeamType;
+use App\Livewire\Concerns\ActsForCompany;
 use App\Livewire\Concerns\ManagesRecords;
 use App\Models\Depot;
 use App\Models\Scopes\CompanyScope;
@@ -22,7 +23,7 @@ use Livewire\Component;
  */
 class TechTeamsTable extends Component
 {
-    use ManagesRecords;
+    use ActsForCompany, ManagesRecords;
 
     public string $code = '';
 
@@ -37,12 +38,20 @@ class TechTeamsTable extends Component
 
     protected function permission(): Permission
     {
-        return Permission::TechTeamsView;
+        return $this->managedByAdmin() ? Permission::CompaniesManage : Permission::TechTeamsView;
     }
 
     protected function managePermission(): Permission
     {
-        return Permission::TechTeamsManage;
+        return $this->managedByAdmin() ? Permission::CompaniesManage : Permission::TechTeamsManage;
+    }
+
+    /**
+     * Ouvert aussi par l'admin pour une compagnie choisie (Compagnies › ⋯).
+     */
+    public function mount(?int $companyId = null): void
+    {
+        $this->actForCompany($companyId);
     }
 
     public function create(): void

@@ -27,8 +27,10 @@ use App\Livewire\Site\PassesIndex;
 use App\Livewire\Site\PassShow;
 use App\Livewire\Site\PayOrder;
 use App\Livewire\Site\Trip as SiteTrip;
+use App\Models\Company;
 use App\Models\OutboundMessage;
 use App\Models\SmsMessage;
+use App\Support\CompanyPages;
 use App\Support\LivewirePage;
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
@@ -104,16 +106,15 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::get('evenements/{event}/annulation', [EventEditorController::class, 'disruption'])->name('events.disruption');
             });
             LivewirePage::route('compagnies', 'companies', 'admin.companies-table', 'Compagnies', Permission::CompaniesManage);
-            Route::get('compagnies/{companyId}/lignes', fn (int $companyId) => view('pages.livewire', [
-                'livewireComponent' => 'company.default-lines',
-                'parameters' => ['companyId' => $companyId],
-                'title' => 'Lignes de bus par défaut',
-            ]))->whereNumber('companyId')->middleware('can:'.Permission::CompaniesManage->value)->name('companies.lines');
-            Route::get('compagnies/{companyId}/flotte', fn (int $companyId) => view('pages.livewire', [
-                'livewireComponent' => 'company.buses-table',
-                'parameters' => ['companyId' => $companyId],
-                'title' => 'Flotte de bus',
-            ]))->whereNumber('companyId')->middleware('can:'.Permission::CompaniesManage->value)->name('companies.fleet');
+            // Éléments d'une compagnie gérés par l'admin pour la rendre opérationnelle (mêmes écrans que l'espace compagnie).
+            foreach (CompanyPages::ADMIN_PAGES as $name => [$uri, $component, $title]) {
+                Route::get("compagnies/{companyId}/{$uri}", fn (int $companyId) => view('pages.livewire', [
+                    'livewireComponent' => $component,
+                    'parameters' => ['companyId' => $companyId],
+                    'title' => $title,
+                    'subtitle' => Company::query()->findOrFail($companyId)->name,
+                ]))->whereNumber('companyId')->middleware('can:'.Permission::CompaniesManage->value)->name("companies.{$name}");
+            }
             LivewirePage::route('promoteurs', 'promoters', 'admin.promoters-table', 'Promoteurs', Permission::PromotersView);
             Route::get('promoteurs/{promoter}/justificatifs/{document}', PromoterDocumentController::class)
                 ->middleware('can:'.Permission::PromotersView->value)->name('promoters.document');
@@ -136,6 +137,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             LivewirePage::route('utilisateurs', 'users', 'admin.users-table', 'Utilisateurs & rôles', Permission::UsersManage);
             LivewirePage::route('utilisateurs-mobiles', 'mobile-users', 'admin.mobile-users-table', 'Utilisateurs mobiles', Permission::MobileUsersView);
             LivewirePage::route('journal', 'audit', 'admin.audit-log-table', 'Journal d\'audit', Permission::AuditView);
+            LivewirePage::route('documentation', 'documentation', 'admin.documentation', 'Documentation', Permission::EventsView);
         });
 
         Route::prefix('compagnie')->name('company.')->middleware('space:company')->group(function () {

@@ -56,8 +56,11 @@
                         <div x-cloak x-show="menu" x-on:click.outside="if (! $refs.trigger.contains($event.target)) menu = false" x-transition.origin.top.right
                              :style="`top: ${top}px; right: ${right}px`"
                              class="ui-popover elevated fixed z-[80] w-60 p-1.5 text-left" role="menu">
-                            <a href="{{ route('admin.companies.lines', ['companyId' => $company->id]) }}" role="menuitem" class="flex h-9 w-full items-center rounded-[8px] px-2.5 text-left text-[14px] transition-colors hover:bg-brand hover:text-white">Lignes de bus par défaut</a>
-                            <a href="{{ route('admin.companies.fleet', ['companyId' => $company->id]) }}" role="menuitem" class="flex h-9 w-full items-center rounded-[8px] px-2.5 text-left text-[14px] transition-colors hover:bg-brand hover:text-white">Flotte de bus</a>
+                            @foreach (\App\Support\CompanyPages::ADMIN_PAGES as $pageName => [$pageUri, $pageComponent, $pageTitle])
+                                <a wire:key="company-{{ $company->id }}-{{ $pageName }}" href="{{ route('admin.companies.'.$pageName, ['companyId' => $company->id]) }}" role="menuitem" class="flex h-9 w-full items-center rounded-[8px] px-2.5 text-left text-[14px] transition-colors hover:bg-brand hover:text-white">{{ $pageTitle }}</a>
+                            @endforeach
+                            <a href="{{ route('admin.documentation', ['compagnie' => $company->id]) }}#compagnies" role="menuitem" class="flex h-9 w-full items-center rounded-[8px] px-2.5 text-left text-[14px] transition-colors hover:bg-brand hover:text-white">État de préparation</a>
+                            <div class="my-1 h-px bg-hairline"></div>
                             <button type="button" role="menuitem" class="flex h-9 w-full items-center rounded-[8px] px-2.5 text-left text-[14px] transition-colors hover:bg-brand hover:text-white" wire:click="createAdmin({{ $company->id }})" x-on:click="menu = false">Créer l'administrateur</button>
                             <button type="button" role="menuitem" class="flex h-9 w-full items-center rounded-[8px] px-2.5 text-left text-[14px] transition-colors hover:bg-brand hover:text-white" wire:click="toggleActive({{ $company->id }})"
                                     wire:confirm="{{ $company->is_active ? 'Désactiver cette compagnie ?' : 'Réactiver cette compagnie ?' }}" x-on:click="menu = false">{{ $company->is_active ? 'Désactiver la compagnie' : 'Réactiver la compagnie' }}</button>

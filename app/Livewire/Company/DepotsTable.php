@@ -3,6 +3,7 @@
 namespace App\Livewire\Company;
 
 use App\Enums\Permission;
+use App\Livewire\Concerns\ActsForCompany;
 use App\Livewire\Concerns\ManagesRecords;
 use App\Models\Depot;
 use App\Models\Scopes\CompanyScope;
@@ -16,7 +17,7 @@ use Livewire\Component;
  */
 class DepotsTable extends Component
 {
-    use ManagesRecords;
+    use ActsForCompany, ManagesRecords;
 
     public string $name = '';
 
@@ -30,12 +31,20 @@ class DepotsTable extends Component
 
     protected function permission(): Permission
     {
-        return Permission::FleetView;
+        return $this->managedByAdmin() ? Permission::CompaniesManage : Permission::FleetView;
     }
 
     protected function managePermission(): Permission
     {
-        return Permission::FleetManage;
+        return $this->managedByAdmin() ? Permission::CompaniesManage : Permission::FleetManage;
+    }
+
+    /**
+     * Ouvert aussi par l'admin pour une compagnie choisie (Compagnies › ⋯).
+     */
+    public function mount(?int $companyId = null): void
+    {
+        $this->actForCompany($companyId);
     }
 
     public function create(): void

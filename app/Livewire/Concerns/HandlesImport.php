@@ -6,7 +6,7 @@ use App\Exports\ImportTemplateExport;
 use App\Imports\RowImport;
 use App\Models\AuditLog;
 use App\Models\Company;
-use App\Models\User;
+use App\Models\Scopes\CompanyScope;
 use Livewire\WithFileUploads;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -40,10 +40,7 @@ trait HandlesImport
      */
     protected function importCompanyId(): int
     {
-        /** @var User $user */
-        $user = auth()->user();
-
-        return (int) $user->company_id;
+        return (int) CompanyScope::currentCompanyId();
     }
 
     public function openImport(): void

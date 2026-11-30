@@ -6,6 +6,7 @@ use App\Actions\Users\SetInitialPassword;
 use App\Enums\Permission;
 use App\Enums\StaffRole;
 use App\Imports\StaffImport;
+use App\Livewire\Concerns\ActsForCompany;
 use App\Livewire\Concerns\HandlesImport;
 use App\Livewire\Concerns\ManagesRecords;
 use App\Models\AuditLog;
@@ -26,7 +27,7 @@ use Livewire\Component;
  */
 class StaffTable extends Component
 {
-    use HandlesImport, ManagesRecords;
+    use ActsForCompany, HandlesImport, ManagesRecords;
 
     #[Url(except: '')]
     public string $roleFilter = '';
@@ -50,12 +51,20 @@ class StaffTable extends Component
 
     protected function permission(): Permission
     {
-        return Permission::StaffView;
+        return $this->managedByAdmin() ? Permission::CompaniesManage : Permission::StaffView;
     }
 
     protected function managePermission(): Permission
     {
-        return Permission::StaffManage;
+        return $this->managedByAdmin() ? Permission::CompaniesManage : Permission::StaffManage;
+    }
+
+    /**
+     * Ouvert aussi par l'admin pour une compagnie choisie (Compagnies › ⋯).
+     */
+    public function mount(?int $companyId = null): void
+    {
+        $this->actForCompany($companyId);
     }
 
     protected function importClass(): string

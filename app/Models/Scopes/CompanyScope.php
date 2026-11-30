@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Auth;
 
 /**
  * Cloisonnement : un acteur rattaché à une compagnie ne voit que les données de sa compagnie.
+ * Un utilisateur ACCES TRANS (sans compagnie) peut agir pour le compte d'une compagnie le temps d'une requête
+ * (actAs), quand il gère ses éléments depuis la console : le même cloisonnement s'applique alors.
  *
  * @implements Scope<Model>
  */
@@ -26,6 +28,8 @@ class CompanyScope implements Scope
         }
     }
 
+    private const ACTING_KEY = 'company-scope.acting-for';
+
     public static function currentCompanyId(): ?int
     {
         $actor = Auth::user();
@@ -36,6 +40,25 @@ class CompanyScope implements Scope
 
         $companyId = $actor->getAttribute('company_id');
 
-        return $companyId === null ? null : (int) $companyId;
+        if ($companyId === null) {
+            return app()->bound(self::ACTING_KEY) ? app(self::ACTING_KEY) : null;
+        }
+
+        return (int) $companyId;
+    }
+
+    /**
+     * Fait agir l'utilisateur ACCES TRANS pour le compte d'une compagnie (null : fin de la délégation).
+     * Sans effet pour un utilisateur rattaché à une compagnie, qui reste sur la sienne.
+     */
+    public static function actAs(?int $companyId): void
+    {
+        if ($companyId === null) {
+            app()->forgetInstance(self::ACTING_KEY);
+
+            return;
+        }
+
+        app()->instance(self::ACTING_KEY, $companyId);
     }
 }

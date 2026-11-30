@@ -37,6 +37,7 @@ final class Navigation
                     ['Utilisateurs & rôles', 'users', 'admin.users', Permission::UsersManage],
                     ['Utilisateurs mobiles', 'device', 'admin.mobile-users', Permission::MobileUsersView],
                     ['Journal d\'audit', 'shield', 'admin.audit', Permission::AuditView],
+                    ['Documentation', 'document', 'admin.documentation', Permission::EventsView],
                 ]],
                 ['Direction commerciale', [
                     ['Ventes par événement', 'chart', 'admin.sales', Permission::PlatformSalesView],

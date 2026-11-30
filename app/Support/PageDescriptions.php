@@ -33,6 +33,11 @@ final class PageDescriptions
         'admin.offers' => 'Les trois offres de Pass (Standard, Premium, Gold) : nom affiché, description, ordre et activation. Une offre désactivée n\'est plus proposée pour un nouvel événement ; ceux qui l\'ont déjà la gardent.',
         'admin.users' => 'Comptes de l\'équipe ACCES TRANS et leurs rôles. Un nouveau compte reçoit un lien ou un mot de passe initial, puis active sa double authentification.',
         'admin.mobile-users' => 'Utilisateurs des applications : spectateurs et personnel des compagnies (convoyeurs, techniciens). Consultation seule.',
+        'admin.documentation' => 'Guide pas à pas pour créer un événement complet et rendre une compagnie opérationnelle, avec l\'état réel des compagnies et des événements et un lien vers chaque élément manquant.',
+        'admin.companies.depots' => 'Dépôts de la compagnie, avec leur position : ils servent à proposer le bus de réserve le plus proche en cas de panne.',
+        'admin.companies.staff' => 'Chauffeurs, convoyeurs et techniciens de la compagnie. Convoyeurs et techniciens se connectent aux applications avec le mot de passe initial donné ici.',
+        'admin.companies.tech-teams' => 'Équipes du service technique de la compagnie, qui interviennent sur les pannes : techniciens et disponibilité.',
+        'admin.companies.devices' => 'PDA et terminaux de la compagnie : inventaire, attribution à un convoyeur et blocage à distance.',
         'admin.audit' => 'Historique des actions faites dans le backoffice : qui a modifié quoi et quand. Consultation seule.',
 
         // Espace compagnie

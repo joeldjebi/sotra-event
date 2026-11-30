@@ -9,7 +9,7 @@ it('décrit chaque page du backoffice', function () {
     $pages = collect(Route::getRoutes()->getRoutes())
         ->filter(fn (RouteInstance $route) => in_array('GET', $route->methods(), true)
             && preg_match('/^(admin|company|promoter)\./', (string) $route->getName()) === 1
-            && preg_match('/\.(pdf|xlsx|svg)$|justificatif|releve|statement|proof|document|export|qr|quality\.report|reports\.sales|promoter\.application/', $route->uri().' '.$route->getName()) !== 1)
+            && preg_match('/\.(pdf|xlsx|svg)$|justificatif|releve|statement|proof|promoters\.document|export|qr|quality\.report|reports\.sales|promoter\.application/', $route->uri().' '.$route->getName()) !== 1)
         ->map(fn (RouteInstance $route) => $route->getName())
         ->values();
 
