@@ -17,7 +17,11 @@
                 @forelse ($pendingEvents as $event)
                     <li wire:key="pending-{{ $event->id }}" class="flex items-center justify-between gap-3 px-6 py-3.5">
                         <div class="min-w-0">
-                            <p class="truncate font-medium">{{ $event->name }}</p>
+                            @can('proposed-events.view')
+                                <a href="{{ route('company.events.show', ['eventId' => $event->id]) }}" class="block truncate font-medium hover:text-brand-text">{{ $event->name }}</a>
+                            @else
+                                <p class="truncate font-medium">{{ $event->name }}</p>
+                            @endcan
                             <p class="text-[13px] text-ink-secondary">{{ $event->venue->name }} · {{ $event->starts_at->translatedFormat('j M Y') }}
                                 @if ($event->estimated_passes) · {{ number_format($event->estimated_passes, 0, ',', ' ') }} Pass estimés @endif</p>
                         </div>
@@ -39,7 +43,11 @@
                             <span class="text-[10px] font-bold tracking-[0.04em] text-brand-text uppercase">{{ $event->starts_at->translatedFormat('M') }}</span>
                         </div>
                         <div class="min-w-0 flex-1">
-                            <p class="truncate font-medium">{{ $event->name }}</p>
+                            @can('proposed-events.view')
+                                <a href="{{ route('company.events.show', ['eventId' => $event->id]) }}" class="block truncate font-medium hover:text-brand-text">{{ $event->name }}</a>
+                            @else
+                                <p class="truncate font-medium">{{ $event->name }}</p>
+                            @endcan
                             <p class="text-[13px] text-ink-secondary">{{ $event->venue->name }}</p>
                         </div>
                         <x-ui.badge :tone="$event->status->tone()">{{ $event->status->label() }}</x-ui.badge>

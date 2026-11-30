@@ -76,6 +76,7 @@ class InformationStep extends Component
 
         if ($event === null) {
             $this->prefillFromRequest($eventRequestId);
+            $this->preselectOnlyCompany();
 
             return;
         }
@@ -123,6 +124,19 @@ class InformationStep extends Component
             'promoter_id' => $request->promoter_id,
             'transport_lead_id' => $request->submitted_by,
         ]);
+    }
+
+    /**
+     * Une seule compagnie active : elle est choisie d'office. Plusieurs : l'admin choisit.
+     */
+    private function preselectOnlyCompany(): void
+    {
+        $companies = Company::query()->where('is_active', true)->limit(2)->pluck('id');
+
+        if ($companies->count() === 1) {
+            $this->company_id = (int) $companies->first();
+            $this->updatedCompanyId();
+        }
     }
 
     public function updatedCompanyId(): void

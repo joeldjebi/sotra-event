@@ -64,6 +64,22 @@ it('crée un brouillon et reprend la commission par défaut de la compagnie (AD-
     $component->assertRedirect(route('admin.events.edit', ['event' => $event, 'etape' => 2]));
 });
 
+it('choisit d\'office la seule compagnie active, et laisse choisir quand il y en a plusieurs', function () {
+    Company::query()->update(['is_active' => false]);
+    $only = Company::factory()->create(['default_commission_rate' => 9]);
+
+    Livewire::test(InformationStep::class)
+        ->assertSet('company_id', $only->id)
+        ->assertSet('commission_rate', '9')
+        ->assertSee('Seule compagnie active : choisie d\'office.');
+
+    Company::factory()->create();
+
+    Livewire::test(InformationStep::class)
+        ->assertSet('company_id', null)
+        ->assertSee('Plusieurs compagnies actives');
+});
+
 it('refuse un chef de projet qui n\'appartient pas au promoteur', function () {
     $lead = userWithRole(Role::TransportLead);
 

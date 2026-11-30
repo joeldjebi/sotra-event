@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\EventStatus;
 use App\Enums\Permission;
 use App\Http\Controllers\Web\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Web\Admin\EventEditorController;
@@ -28,6 +29,7 @@ use App\Livewire\Site\PassShow;
 use App\Livewire\Site\PayOrder;
 use App\Livewire\Site\Trip as SiteTrip;
 use App\Models\Company;
+use App\Models\Event;
 use App\Models\OutboundMessage;
 use App\Models\SmsMessage;
 use App\Support\CompanyPages;
@@ -144,6 +146,12 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/', CompanyDashboardController::class)->name('dashboard');
 
             LivewirePage::route('evenements-proposes', 'proposed-events', 'company.proposed-events', 'Événements proposés', Permission::ProposedEventsView);
+            Route::get('evenements/{eventId}', fn (int $eventId) => view('pages.livewire', [
+                'livewireComponent' => 'company.event-detail',
+                'parameters' => ['eventId' => $eventId],
+                'title' => Event::query()->whereIn('status', EventStatus::visibleToCompany())->findOrFail($eventId)->name,
+                'subtitle' => 'Événements',
+            ]))->whereNumber('eventId')->middleware('can:'.Permission::ProposedEventsView->value)->name('events.show');
             LivewirePage::route('plan-de-transport', 'transport-plan', 'company.transport-plan', 'Plan de transport', Permission::OperationsView);
             LivewirePage::route('lignes-par-defaut', 'lines', 'company.default-lines', 'Lignes par défaut', Permission::OperationsView);
             LivewirePage::route('exploitation-en-direct', 'live', 'company.live-operations', 'Exploitation en direct', Permission::OperationsView);

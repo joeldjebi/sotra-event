@@ -6,6 +6,7 @@ use App\Enums\Offer;
 use App\Enums\PassType;
 use App\Enums\Role;
 use App\Livewire\Admin\Events\StatusPanel;
+use App\Livewire\Company\EventDetail;
 use App\Livewire\Company\ProposedEvents;
 use App\Livewire\Company\TransportPlan;
 use App\Models\Company;
@@ -79,8 +80,7 @@ it('mène un événement de la proposition à l\'ouverture de la vente (P1)', fu
 
     // 2. La compagnie ouvre une négociation : l'événement redevient modifiable
     $this->actingAs(userWithRole(Role::Commercial, ['company_id' => $this->company->id]));
-    Livewire::test(ProposedEvents::class)
-        ->call('show', $this->event->id)
+    Livewire::test(EventDetail::class, ['eventId' => $this->event->id])
         ->set('subject', 'tarifs')
         ->set('message', 'Nous proposons 4 000 FCFA en zone 2.')
         ->call('negotiate')

@@ -40,7 +40,7 @@
                                  :placeholder="$promoter_id ? 'Choisir' : 'Choisissez d\'abord le promoteur'" />
                 </div>
                 <x-ui.select label="Compagnie de transport" name="company_id" wire:model.live="company_id" :options="$companies" placeholder="Choisir une compagnie"
-                    :disabled="$companyLocked" :hint="$companyLocked ? 'Fixée : l\'événement a été proposé ou accepté par la compagnie.' : null" />
+                    :disabled="$companyLocked" :hint="$companyLocked ? 'Fixée : l\'événement a été proposé ou accepté par la compagnie.' : (count($companies) === 1 ? 'Seule compagnie active : choisie d\'office.' : (count($companies) > 1 ? 'Plusieurs compagnies actives : choisissez celle qui assure le transport.' : null))" />
             </section>
 
             <section class="space-y-4">

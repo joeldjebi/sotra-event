@@ -43,6 +43,7 @@ final class PageDescriptions
         // Espace compagnie
         'company.dashboard' => 'Résumé de votre compagnie : personnel, événements proposés à valider et prochains événements.',
         'company.proposed-events' => 'Événements que ACCES TRANS vous propose. Consultez la proposition, acceptez-la ou ouvrez une négociation sur les tarifs ou le volume.',
+        'company.events.show' => 'Tout sur l\'événement : informations, carte, offres et capacité, points d\'embarquement, prix, conditions financières, ventes et transport. Acceptez ou négociez une proposition depuis cette page.',
         'company.transport-plan' => 'Avant la vente : bus et places par offre. Après la vente : bus nécessaires par point d\'embarquement, offre et sens, générés à la demande.',
         'company.lines' => 'Vos lieux d\'embarquement habituels dans les 13 communes, avec destination et bus par offre. Vous acceptez d\'office les événements dont vous desservez le lieu.',
         'company.live' => 'Le jour J : compteurs, carte des bus, affectations et positions, actualisés automatiquement.',

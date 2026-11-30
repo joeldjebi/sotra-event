@@ -84,7 +84,7 @@
                 <li><strong>Lieu</strong>, <strong>date</strong>, <strong>heure de début</strong> et <strong>fin prévue</strong> (obligatoirement après le début ; une fin avant le début passe au lendemain). Ouverture des portes facultative.</li>
                 <li><strong>Pass estimés</strong> : facultatif, aide la compagnie à dimensionner ses bus.</li>
                 <li><strong>Promoteur</strong> puis son <strong>chef de projet transport</strong> : sans chef de projet, l'événement ne peut pas être proposé.</li>
-                <li><strong>Compagnie de transport</strong> : seules les compagnies actives sont proposées. Elle ne change plus une fois l'événement proposé.</li>
+                <li><strong>Compagnie de transport</strong> : seules les compagnies actives sont proposées. S'il n'y en a qu'une, elle est choisie d'office ; s'il y en a plusieurs, choisissez celle qui assure le transport. Elle ne change plus une fois l'événement proposé.</li>
                 <li><strong>Commission ACCES EVENT (%)</strong> reprise de la compagnie, et <strong>frais de paiement client (%)</strong> ({{ $feeRate }} % par défaut), ajoutés au prix payé par le spectateur.</li>
                 <li>Changer la date décale automatiquement les horaires des points d'embarquement.</li>
             </ul>
@@ -125,7 +125,7 @@
                 <li><strong>Proposer à la compagnie</strong> (panneau de droite) : possible quand les informations, les points et la grille sont complets.
                     <ul class="mt-1 list-disc pl-5">
                         <li>Si la compagnie a des lignes par défaut vers ce lieu (ou vers tous les lieux), le bouton s'appelle <strong>« Valider l'événement »</strong> : l'événement est <strong>accepté d'office</strong> et la capacité vide est reprise des lignes.</li>
-                        <li>Sinon, la compagnie reçoit la proposition dans « Événements proposés » : elle accepte, ou ouvre une négociation (tarifs, volume) à laquelle on répond dans le panneau.</li>
+                        <li>Sinon, la compagnie reçoit la proposition dans « Événements proposés » et l'ouvre sur sa page détaillée (informations, carte, offres, points, prix, conditions financières) : elle accepte, ou ouvre une négociation (tarifs, volume) à laquelle on répond dans le panneau.</li>
                     </ul>
                 </li>
                 <li><strong>Bus et places</strong> (facultatif à ce stade) : fixés à l'étape 3 par l'admin, repris des lignes, ou saisis par la compagnie, en général vers J-2.</li>
