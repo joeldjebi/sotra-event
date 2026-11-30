@@ -192,7 +192,7 @@ return [
         'total' => ['Total payé en FCFA, frais compris.', 7140],
         'expires_at' => ['Fin du blocage des places (15 minutes après la réservation).', '2026-11-13T16:57:10+00:00'],
         'paid_at' => ['Date du paiement confirmé.'],
-        'method' => ['Moyen de paiement.', 'orange_money'],
+        'method' => ['Moyen de paiement, parmi ceux de `GET /payment-methods` ; facultatif avec FineoPay (`fineopay`).', 'fineopay'],
         'msisdn' => ['Numéro Mobile Money qui paie (requis pour Mobile Money).', '0707070707'],
         'instructions' => ['Ce que le spectateur doit faire pour payer.'],
         'instructions.message' => ['Message à afficher (validation sur le téléphone).'],

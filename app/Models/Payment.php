@@ -18,6 +18,8 @@ use Illuminate\Support\Carbon;
  * @property string $provider_reference
  * @property PaymentMethod $method
  * @property string|null $msisdn
+ * @property string|null $checkout_url lien de la page de paiement hébergée (FineoPay)
+ * @property string|null $operator_reference référence de la transaction chez l'agrégateur
  * @property int $amount
  * @property PaymentStatus $status
  * @property string|null $failure_reason
@@ -25,7 +27,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property-read Order $order
  */
-#[Fillable(['order_id', 'provider', 'provider_reference', 'method', 'msisdn', 'amount', 'status', 'failure_reason', 'confirmed_at'])]
+#[Fillable(['order_id', 'provider', 'provider_reference', 'method', 'msisdn', 'checkout_url', 'operator_reference', 'amount', 'status', 'failure_reason', 'confirmed_at'])]
 class Payment extends Model
 {
     protected function casts(): array

@@ -3,6 +3,7 @@
 namespace App\Livewire\Site;
 
 use App\Actions\Payments\InitiatePayment;
+use App\Contracts\PaymentGateway;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
@@ -28,7 +29,7 @@ class PayOrder extends Component
 {
     public Order $order;
 
-    public string $method = 'orange_money';
+    public string $method = '';
 
     public string $msisdn = '';
 
@@ -45,19 +46,28 @@ class PayOrder extends Component
 
         $this->order = $order;
         $this->msisdn = str_starts_with($customer->phone, '+225') ? substr($customer->phone, 4) : $customer->phone;
+        $this->method = app(PaymentGateway::class)->methods()[0]->value;
+
+        // Retour de la page de paiement hébergée : reprendre l'attente du paiement en cours.
+        $pending = $order->payments()->where('status', PaymentStatus::Pending)->whereNotNull('checkout_url')->latest('id')->first();
+
+        if ($pending !== null && $order->isPayable()) {
+            $this->paymentId = $pending->id;
+            $this->instructions = 'Paiement en cours sur la page FineoPay. Cette page se met à jour dès sa confirmation.';
+        }
     }
 
-    public function pay(InitiatePayment $initiatePayment): Redirector|RedirectResponse|null
+    public function pay(InitiatePayment $initiatePayment, PaymentGateway $gateway): Redirector|RedirectResponse|null
     {
         $method = PaymentMethod::tryFrom($this->method);
 
         $this->validate([
-            'method' => ['required', Rule::enum(PaymentMethod::class)],
+            'method' => ['required', Rule::in(array_map(fn (PaymentMethod $item): string => $item->value, $gateway->methods()))],
             'msisdn' => [Rule::requiredIf($method?->isMobileMoney() ?? false), 'nullable', 'string'],
         ], attributes: ['method' => 'moyen de paiement', 'msisdn' => 'numéro Mobile Money']);
 
         try {
-            $result = $initiatePayment->handle($this->order, $method ?? PaymentMethod::OrangeMoney, $this->msisdn);
+            $result = $initiatePayment->handle($this->order, $method, $this->msisdn);
         } catch (ApiException $exception) {
             $this->addError($exception->errorCode === 'INVALID_MSISDN' ? 'msisdn' : 'payment', $exception->getMessage());
 
@@ -99,12 +109,12 @@ class PayOrder extends Component
         $this->reset(['paymentId', 'instructions', 'simulatorUrl']);
     }
 
-    public function render(): View
+    public function render(PaymentGateway $gateway): View
     {
         $payment = $this->paymentId ? Payment::query()->find($this->paymentId) : null;
 
         return view('livewire.site.pay-order', [
-            'methods' => PaymentMethod::cases(),
+            'methods' => $gateway->methods(),
             'payment' => $payment,
             'failed' => $payment?->status === PaymentStatus::Failed,
             'expired' => ! $this->order->isPayable() && $this->order->status !== OrderStatus::Paid,

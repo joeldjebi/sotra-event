@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Contracts\PaymentGateway;
 use App\Enums\PaymentMethod;
 use App\Rules\ValidPhoneNumber;
 use Illuminate\Foundation\Http\FormRequest;
@@ -21,8 +22,11 @@ class PayOrderRequest extends FormRequest
     {
         $isMobileMoney = PaymentMethod::tryFrom((string) $this->input('method'))?->isMobileMoney() ?? false;
 
+        $available = array_map(fn (PaymentMethod $method): string => $method->value, app(PaymentGateway::class)->methods());
+
         return [
-            'method' => ['required', Rule::enum(PaymentMethod::class)],
+            // Facultatif quand le paiement se fait sur une page hébergée (un seul moyen : FineoPay).
+            'method' => [count($available) > 1 ? 'required' : 'nullable', Rule::in($available)],
             'msisdn' => [Rule::requiredIf($isMobileMoney), 'nullable', 'string', new ValidPhoneNumber],
         ];
     }

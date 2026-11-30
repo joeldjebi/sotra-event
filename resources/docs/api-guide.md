@@ -123,11 +123,11 @@ Les applications convoyeur et technique envoient, sur **tous** leurs appels, deu
 2. `POST /orders/quote` à chaque changement de point, d'offre, de type ou de quantité : total frais de paiement compris (2 %).
 3. Connexion si besoin, en gardant la sélection.
 4. `POST /orders` avec `accept_terms: true` (case « J'accepte les CGV et la politique de confidentialité ») : les places sont **bloquées 15 minutes** (`expires_at`) ; afficher le compte à rebours.
-5. `POST /orders/{order}/pay` : Mobile Money (afficher `instructions.message`, validation sur le téléphone) ou carte (ouvrir `instructions.redirect_url`, 3-D Secure).
+5. `POST /orders/{order}/pay` : avec l'agrégateur **FineoPay** (un seul moyen, `fineopay`, de type `checkout`), `method` peut être omis et aucun numéro n'est demandé. Ouvrir `instructions.redirect_url` dans une vue web : c'est la page de paiement sécurisée FineoPay, où le spectateur choisit Orange Money, MTN MoMo, Moov Money, Wave ou la carte. Ne rien conclure de la fermeture de cette page.
 6. `GET /orders/{order}` toutes les 3 secondes, 2 minutes au plus, jusqu'à `payee` (ouvrir « Mes Pass »), `echouee` (autre moyen de paiement) ou `expiree` (recommencer). `a_rembourser` : paiement arrivé trop tard, places revendues, le spectateur est remboursé.
 7. `GET /me/passes` : enregistrer chaque `qr_token` sur le téléphone pour afficher le QR **sans réseau**.
 
-Ne jamais considérer un paiement comme réussi à partir du retour de l'écran de paiement : seul le statut de la commande fait foi (webhook signé de l'agrégateur). Tant qu'aucun agrégateur réel n'est branché, le paiement est **simulé** : aucune demande n'arrive sur le téléphone, `instructions.simulator_url` ouvre une page pour l'accepter ou le refuser. En production, cette page n'est accessible qu'à l'équipe ACCES TRANS connectée à la console (sinon 403).
+Ne jamais considérer un paiement comme réussi à partir du retour de l'écran de paiement : seul le statut de la commande fait foi (webhook signé de l'agrégateur). En local et en recette sans agrégateur (pilote simulé), `instructions.simulator_url` ouvre une page pour accepter ou refuser le paiement ; avec FineoPay, ce champ vaut `null`.
 
 **Après l'achat** : offrir le Pass (`POST /passes/{pass}/transfer` ; l'ancien QR devient invalide, le retirer du téléphone), suivre son bus (`GET /passes/{pass}/trip`, toutes les 15 à 30 s), annuler (`POST /passes/{pass}/cancel`, selon `cancellation`), donner son avis (`review.available`), faire une réclamation (`POST /passes/{pass}/complaints`, suivi dans `GET /me/complaints`).
 
@@ -190,6 +190,8 @@ Une erreur a toujours un `message` lisible, à afficher tel quel.
 | `CAPACITY_REACHED` | 409 | Plus assez de places dans cette offre : afficher « complet ». |
 | `ORDER_NOT_PAYABLE` | 422 | Commande expirée ou déjà payée : recommencer la réservation. |
 | `INVALID_MSISDN` | 422 | Numéro Mobile Money invalide. |
+| `PAYMENT_METHOD_UNAVAILABLE` | 422 | Moyen de paiement non proposé : reprendre la liste `GET /payment-methods`. |
+| `PAYMENT_PROVIDER_UNAVAILABLE` | 502 | L'agrégateur de paiement ne répond pas : proposer de réessayer. |
 | `PASS_NOT_OWNED` | 403 | Ce Pass n'appartient pas au spectateur connecté. |
 | `PASS_NOT_TRANSFERABLE` | 422 | Pass déjà utilisé à l'aller, annulé ou terminé. |
 | `PASS_SAME_HOLDER` | 422 | Le numéro est déjà celui du détenteur. |
@@ -222,5 +224,6 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 30/11/2026 | Les offres gardent leurs codes (`standard`, `premium`, `gold`), mais leur `label`, leur `tagline` et leur ordre dans `offers` sont réglés par ACCES TRANS : affichez-les tels que l'API les renvoie, sans les coder en dur. |
 | 30/11/2026 | `offers[].remaining` à `null` : la capacité de l'offre n'est pas encore fixée et l'offre se vend **sans limite de places** (auparavant, elle n'était pas vendable). Affichez l'offre normalement, sans compteur de places. |
 | 30/11/2026 | Listes de choix de l'écran d'achat : `GET /events/{event}/boarding-points`, `GET /events/{event}/offers` (types de Pass avec prix de la zone du point choisi) et `GET /payment-methods`. |
+| 30/11/2026 | Paiement par **FineoPay** : `GET /payment-methods` renvoie un seul moyen, `fineopay` (`type: checkout`) ; `POST /orders/{order}/pay` sans `method` ni `msisdn` renvoie `instructions.redirect_url`, la page de paiement à ouvrir ; puis suivre `GET /orders/{order}`. Nouveaux codes `PAYMENT_METHOD_UNAVAILABLE` et `PAYMENT_PROVIDER_UNAVAILABLE` (502). |
 | 13/11/2026 | **Obligatoire** : `POST /orders` exige `accept_terms: true` (CGV et politique de confidentialité) ; liens dans `terms` du détail d'un événement. |
 | 13/11/2026 | Annulation et remboursement (`POST /passes/{pass}/cancel`, champs `cancellation` et `refund`), avis et réclamations, API du service technique, réponse 503 `SMS_NOT_SENT`. |

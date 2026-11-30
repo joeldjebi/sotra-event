@@ -48,6 +48,19 @@ return [
     ],
 
     /*
+    | Agrégateur de paiement FineoPay (PAYMENT_DRIVER=fineopay) : lien de paiement hébergé, puis callback sur
+    | /api/v1/payments/webhook/fineopay protégé par FINEOPAY_CALLBACK_TOKEN. Identifiants dans .env, jamais journalisés.
+    */
+    'fineopay' => [
+        'base_url' => env('FINEOPAY_BASE_URL', 'https://dev.fineopay.com/api/v1/business/dev'),
+        'checkout_path' => env('FINEOPAY_CHECKOUT_PATH', '/checkout-link'),
+        'business_code' => env('FINEOPAY_BUSINESS_CODE'),
+        'api_key' => env('FINEOPAY_API_KEY'),
+        'callback_token' => env('FINEOPAY_CALLBACK_TOKEN'),
+        'timeout' => (int) env('FINEOPAY_TIMEOUT', 15),
+    ],
+
+    /*
     | Recherche de lieux (carte des points d'embarquement) : OpenStreetMap Nominatim, appelé par le serveur.
     */
     'geocoding' => [

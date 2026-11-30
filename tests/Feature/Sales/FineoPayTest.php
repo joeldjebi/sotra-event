@@ -1,0 +1,197 @@
+<?php
+
+use App\Contracts\PaymentGateway;
+use App\Data\RefundResult;
+use App\Enums\OrderStatus;
+use App\Enums\PaymentStatus;
+use App\Livewire\Site\PayOrder;
+use App\Models\Customer;
+use App\Models\Order;
+use App\Models\Payment;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
+use Laravel\Sanctum\Sanctum;
+use Livewire\Livewire;
+
+const FINEOPAY_CHECKOUT = 'https://dev.fineopay.com/api/v1/business/dev/checkout-link';
+const FINEOPAY_LINK = 'https://dev.fineopay.com/api/v1/business/dev/acces_trans/abcdef/checkout';
+
+beforeEach(function () {
+    config([
+        'eventtrans.drivers.payment' => 'fineopay',
+        'services.fineopay.base_url' => 'https://dev.fineopay.com/api/v1/business/dev',
+        'services.fineopay.checkout_path' => '/checkout-link',
+        'services.fineopay.business_code' => 'acces_trans',
+        'services.fineopay.api_key' => 'cle-de-test',
+        'services.fineopay.callback_token' => 'jeton-callback',
+    ]);
+
+    Http::fake([FINEOPAY_CHECKOUT => Http::response(['success' => true, 'message' => 'Lien de paiement généré avec succès', 'data' => ['checkoutLink' => FINEOPAY_LINK]])]);
+
+    $this->event = eventOnSale(seats: 10);
+    $this->customer = Customer::factory()->create(['phone' => '+2250707080839']);
+    Sanctum::actingAs($this->customer, ['customer']);
+});
+
+function fineoOrder(int $quantity = 2): Order
+{
+    $reference = test()->postJson('/api/v1/orders', [
+        'event_id' => test()->event->id,
+        'boarding_point_id' => test()->event->boardingPoints->first()->id,
+        'offer' => 'standard',
+        'pass_type' => 'aller_retour',
+        'quantity' => $quantity,
+        'accept_terms' => true,
+    ])->assertCreated()->json('data.reference');
+
+    return Order::query()->where('reference', $reference)->sole();
+}
+
+/**
+ * @param  array<string, mixed>  $overrides
+ */
+function fineoCallback(Payment $payment, array $overrides = [], ?string $token = 'jeton-callback'): TestResponse
+{
+    $url = '/api/v1/payments/webhook/fineopay'.($token !== null ? '?token='.$token : '');
+
+    return test()->postJson($url, $overrides + [
+        'syncRef' => $payment->provider_reference,
+        'reference' => 'TRXYQW1744389459349',
+        'amount' => $payment->amount,
+        'fees' => 1,
+        'status' => 'success',
+        'clientAccountNumber' => '0707080839',
+        'timestamp' => now()->toIso8601String(),
+    ]);
+}
+
+it('crée le lien de paiement FineoPay et renvoie la page à ouvrir, sans moyen de paiement à choisir', function () {
+    $order = fineoOrder();
+
+    $this->postJson("/api/v1/orders/{$order->reference}/pay")
+        ->assertStatus(202)
+        ->assertJsonPath('data.instructions.redirect_url', FINEOPAY_LINK)
+        ->assertJsonPath('data.instructions.simulator_url', null);
+
+    $payment = Payment::query()->sole();
+
+    expect($payment->provider)->toBe('fineopay')
+        ->and($payment->method->value)->toBe('fineopay')
+        ->and($payment->checkout_url)->toBe(FINEOPAY_LINK);
+
+    Http::assertSent(fn (HttpRequest $request) => $request->url() === FINEOPAY_CHECKOUT
+        && $request->header('businessCode') === ['acces_trans']
+        && $request->header('apiKey') === ['cle-de-test']
+        && $request['amount'] === $order->total
+        && $request['syncRef'] === $payment->provider_reference
+        && $request['callbackUrl'] === route('api.v1.payments.webhook', ['provider' => 'fineopay']).'?token=jeton-callback'
+        && str_starts_with($request['title'], 'ACCES TRANS · '));
+});
+
+it('ne propose que FineoPay comme moyen de paiement et refuse un autre moyen', function () {
+    $this->getJson('/api/v1/payment-methods')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.method', 'fineopay')
+        ->assertJsonPath('data.0.type', 'checkout')
+        ->assertJsonPath('data.0.requires_msisdn', false);
+
+    $order = fineoOrder();
+    $this->postJson("/api/v1/orders/{$order->reference}/pay", ['method' => 'orange_money', 'msisdn' => '0707080839'])->assertUnprocessable();
+});
+
+it('répond 502 et marque le paiement en échec quand FineoPay ne renvoie pas de lien', function () {
+    config(['services.fineopay.base_url' => 'https://refus.fineopay.test/api']);
+    Http::fake(['https://refus.fineopay.test/*' => Http::response(['success' => false, 'message' => 'apiKey invalide'], 401)]);
+    $order = fineoOrder();
+
+    $this->postJson("/api/v1/orders/{$order->reference}/pay")
+        ->assertStatus(502)
+        ->assertJsonPath('code', 'PAYMENT_PROVIDER_UNAVAILABLE');
+
+    expect(Payment::query()->sole()->status)->toBe(PaymentStatus::Failed)
+        ->and($order->fresh()->isPayable())->toBeTrue();
+});
+
+it('confirme le paiement au callback FineoPay et émet les Pass une seule fois', function () {
+    $order = fineoOrder();
+    $this->postJson("/api/v1/orders/{$order->reference}/pay")->assertStatus(202);
+    $payment = Payment::query()->sole();
+
+    fineoCallback($payment)->assertOk();
+    fineoCallback($payment)->assertOk();
+
+    expect($order->fresh()->status)->toBe(OrderStatus::Paid)
+        ->and($order->passes()->count())->toBe(2)
+        ->and($payment->fresh()->operator_reference)->toBe('TRXYQW1744389459349');
+
+    $this->getJson("/api/v1/orders/{$order->reference}")->assertJsonPath('data.status', 'payee');
+});
+
+it('accepte le jeton du callback en en-tête', function () {
+    $order = fineoOrder();
+    $this->postJson("/api/v1/orders/{$order->reference}/pay");
+    $payment = Payment::query()->sole();
+
+    $this->withHeader('X-Callback-Token', 'jeton-callback');
+    fineoCallback($payment, token: null)->assertOk();
+
+    expect($order->fresh()->status)->toBe(OrderStatus::Paid);
+});
+
+it('refuse un callback sans jeton valide', function () {
+    $order = fineoOrder();
+    $this->postJson("/api/v1/orders/{$order->reference}/pay");
+    $payment = Payment::query()->sole();
+
+    fineoCallback($payment, token: null)->assertUnauthorized();
+    fineoCallback($payment, token: 'mauvais-jeton')->assertUnauthorized();
+
+    expect($order->fresh()->status)->toBe(OrderStatus::PendingPayment);
+});
+
+it('marque le paiement en échec et laisse réessayer quand FineoPay signale un échec', function () {
+    $order = fineoOrder();
+    $this->postJson("/api/v1/orders/{$order->reference}/pay");
+    $payment = Payment::query()->sole();
+
+    fineoCallback($payment, ['status' => 'failed'])->assertOk();
+
+    expect($payment->fresh()->status)->toBe(PaymentStatus::Failed)
+        ->and($order->fresh()->isPayable())->toBeTrue();
+});
+
+it('n\'applique pas un callback dont le montant diffère du paiement', function () {
+    $order = fineoOrder();
+    $this->postJson("/api/v1/orders/{$order->reference}/pay");
+    $payment = Payment::query()->sole();
+
+    fineoCallback($payment, ['amount' => 100])->assertOk();
+
+    expect($payment->fresh()->status)->toBe(PaymentStatus::Pending)
+        ->and($order->fresh()->status)->toBe(OrderStatus::PendingPayment);
+});
+
+it('renvoie les remboursements FineoPay au traitement manuel', function () {
+    $order = fineoOrder();
+    $this->postJson("/api/v1/orders/{$order->reference}/pay");
+
+    $result = app(PaymentGateway::class)->refund(Payment::query()->sole(), 1000, 'RB-1');
+
+    expect($result->status)->toBe(RefundResult::UNSUPPORTED);
+});
+
+it('redirige le site vers la page FineoPay puis reprend l\'attente au retour', function () {
+    $order = fineoOrder();
+    $this->actingAs($this->customer, 'customer');
+
+    Livewire::test(PayOrder::class, ['order' => $order])
+        ->assertSet('method', 'fineopay')
+        ->call('pay')
+        ->assertRedirect(FINEOPAY_LINK);
+
+    Livewire::test(PayOrder::class, ['order' => $order->fresh()])
+        ->assertSet('paymentId', Payment::query()->sole()->id)
+        ->assertSee('Rouvrir la page de paiement');
+});

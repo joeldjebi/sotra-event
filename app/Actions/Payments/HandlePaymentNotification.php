@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Traite un webhook de l'agrégateur (PA-02) : enregistré une seule fois (unicité provider + id),
- * puis appliqué au paiement correspondant.
+ * puis appliqué au paiement correspondant, sauf si le montant annoncé diffère du montant demandé.
  */
 class HandlePaymentNotification
 {
@@ -35,7 +35,16 @@ class HandlePaymentNotification
 
         if ($payment === null) {
             Log::warning('Webhook de paiement pour une référence inconnue', ['provider' => $provider, 'reference' => $notification->reference]);
+        } elseif ($notification->amount !== null && $notification->amount !== $payment->amount) {
+            // Montant différent de celui demandé : jamais appliqué, à examiner par le support.
+            Log::warning('Webhook de paiement avec un montant incorrect', [
+                'provider' => $provider, 'reference' => $notification->reference, 'expected' => $payment->amount, 'received' => $notification->amount,
+            ]);
         } else {
+            if ($notification->operatorReference !== null && $payment->operator_reference === null) {
+                $payment->update(['operator_reference' => $notification->operatorReference]);
+            }
+
             $this->apply->handle($payment, $notification->status, $notification->failureReason);
         }
 

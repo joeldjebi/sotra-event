@@ -23,10 +23,17 @@ class InitiatePayment
     /**
      * @return array{payment: Payment, instructions: PaymentInstructions}
      */
-    public function handle(Order $order, PaymentMethod $method, ?string $msisdn): array
+    public function handle(Order $order, ?PaymentMethod $method, ?string $msisdn): array
     {
         if (! $order->isPayable()) {
             throw new ApiException('Cette commande ne peut plus être payée. Recommencez votre réservation.', 'ORDER_NOT_PAYABLE');
+        }
+
+        // Sans moyen choisi (page hébergée), le premier moyen du pilote ; un moyen que le pilote ne gère pas est refusé.
+        $method ??= $this->gateway->methods()[0];
+
+        if (! in_array($method, $this->gateway->methods(), true)) {
+            throw new ApiException("{$method->label()} n'est pas proposé. Choisissez un moyen dans GET /payment-methods.", 'PAYMENT_METHOD_UNAVAILABLE');
         }
 
         if ($method->isMobileMoney()) {
@@ -46,6 +53,14 @@ class InitiatePayment
             'status' => PaymentStatus::Pending,
         ]);
 
-        return ['payment' => $payment, 'instructions' => $this->gateway->initiate($payment)];
+        try {
+            $instructions = $this->gateway->initiate($payment);
+        } catch (ApiException $exception) {
+            $payment->update(['status' => PaymentStatus::Failed, 'failure_reason' => $exception->getMessage()]);
+
+            throw $exception;
+        }
+
+        return ['payment' => $payment, 'instructions' => $instructions];
     }
 }

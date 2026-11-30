@@ -29,6 +29,11 @@ class FakeAggregator implements PaymentGateway
         return 'fake';
     }
 
+    public function methods(): array
+    {
+        return [PaymentMethod::OrangeMoney, PaymentMethod::MtnMomo, PaymentMethod::MoovMoney, PaymentMethod::Wave, PaymentMethod::Card];
+    }
+
     public function initiate(Payment $payment): PaymentInstructions
     {
         $simulatorUrl = route('payments.simulator', $payment->provider_reference);
@@ -69,6 +74,7 @@ class FakeAggregator implements PaymentGateway
             reference: (string) $payload['reference'],
             status: PaymentStatus::from((string) $payload['status']),
             payload: $payload,
+            amount: isset($payload['amount']) ? (int) $payload['amount'] : null,
             failureReason: isset($payload['reason']) ? (string) $payload['reason'] : null,
         );
     }

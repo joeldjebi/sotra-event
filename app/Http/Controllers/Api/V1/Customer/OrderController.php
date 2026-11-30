@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Customer;
 
 use App\Actions\Orders\CreateOrder;
 use App\Actions\Payments\InitiatePayment;
+use App\Contracts\PaymentGateway;
 use App\Enums\Offer;
 use App\Enums\PassType;
 use App\Enums\PaymentMethod;
@@ -74,7 +75,11 @@ class OrderController extends Controller
     }
 
     /**
-     * Payer une commande (Mobile Money ou carte). La confirmation arrive par l'agrégateur.
+     * Payer une commande. La confirmation arrive par l'agrégateur.
+     *
+     * Avec FineoPay (moyen `fineopay`, `method` facultatif) : ouvrir `instructions.redirect_url`, la page de paiement
+     * hébergée où le spectateur choisit Orange Money, MTN, Moov, Wave ou la carte, puis suivre `GET /orders/{order}`.
+     * Agrégateur injoignable : **502** `PAYMENT_PROVIDER_UNAVAILABLE`, réessayer.
      */
     public function pay(PayOrderRequest $request, Order $order, InitiatePayment $initiatePayment): JsonResponse
     {
@@ -82,7 +87,7 @@ class OrderController extends Controller
 
         $result = $initiatePayment->handle(
             $order,
-            PaymentMethod::from($request->string('method')->toString()),
+            $request->filled('method') ? PaymentMethod::from($request->string('method')->toString()) : null,
             $request->filled('msisdn') ? $request->string('msisdn')->toString() : null,
         );
 
@@ -97,22 +102,24 @@ class OrderController extends Controller
     /**
      * Moyens de paiement, pour la liste de choix.
      *
-     * `method` est la valeur à envoyer dans `POST /orders/{order}/pay` ; `requires_msisdn` indique s'il faut aussi
-     * demander le numéro Mobile Money qui paie (`msisdn`).
+     * Moyens proposés par l'agrégateur en service. `method` est la valeur à envoyer dans `POST /orders/{order}/pay` ;
+     * `requires_msisdn` indique s'il faut aussi demander le numéro Mobile Money qui paie (`msisdn`). Avec un seul
+     * moyen de type `checkout` (FineoPay), `method` peut être omis : le spectateur choisit son opérateur sur la page
+     * de paiement.
      *
      * @unauthenticated
      */
-    public function paymentMethods(): JsonResponse
+    public function paymentMethods(PaymentGateway $gateway): JsonResponse
     {
         return response()->json([
             'data' => array_map(fn (PaymentMethod $method) => [
                 'method' => $method->value,
                 'label' => $method->label(),
-                /** `mobile_money` ou `card`. */
-                'type' => $method->isMobileMoney() ? 'mobile_money' : 'card',
+                /** `mobile_money` (numéro saisi), `card` (3-D Secure) ou `checkout` (page de paiement hébergée : ouvrir `instructions.redirect_url`). */
+                'type' => $method->kind(),
                 /** Demander le numéro qui paie (`msisdn`). */
                 'requires_msisdn' => $method->isMobileMoney(),
-            ], PaymentMethod::cases()),
+            ], $gateway->methods()),
         ]);
     }
 

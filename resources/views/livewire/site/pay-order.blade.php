@@ -21,6 +21,9 @@
             <div class="mx-auto size-10 animate-spin rounded-full border-[3px] border-fill border-t-brand"></div>
             <p class="mt-4 text-[17px] font-semibold">En attente de confirmation</p>
             <p class="mt-1 text-[15px] text-ink-secondary">{{ $instructions }}</p>
+            @if ($payment->checkout_url)
+                <a href="{{ $payment->checkout_url }}" class="mt-4 inline-block text-[14px] font-medium text-brand underline">Rouvrir la page de paiement</a>
+            @endif
             @if ($simulatorUrl)
                 <a href="{{ $simulatorUrl }}" target="_blank" class="mt-4 inline-block text-[14px] font-medium text-brand underline">Démo : ouvrir le simulateur de paiement</a>
             @endif
@@ -31,7 +34,7 @@
         @endif
 
         <form wire:submit="pay" class="mt-6 space-y-6">
-            <div>
+            <div @class(['hidden' => count($methods) === 1])>
                 <p class="mb-1.5 text-[13px] font-medium text-ink-secondary">Moyen de paiement</p>
                 <div class="grid grid-cols-2 gap-3">
                     @foreach ($methods as $item)
@@ -44,6 +47,8 @@
             @if (\App\Enums\PaymentMethod::tryFrom($method)?->isMobileMoney())
                 <x-ui.input label="Numéro Mobile Money" name="msisdn" type="tel" wire:model="msisdn" />
                 <p class="-mt-3 rounded-xl bg-fill px-4 py-3 text-[14px] text-ink-secondary">Vous allez recevoir une demande de confirmation sur votre téléphone. Votre Pass arrive aussitôt sur le site, par SMS et WhatsApp.</p>
+            @elseif (\App\Enums\PaymentMethod::tryFrom($method)?->kind() === 'checkout')
+                <p class="rounded-xl bg-fill px-4 py-3 text-[14px] text-ink-secondary">Vous allez être redirigé vers la page de paiement sécurisée FineoPay : Orange Money, MTN MoMo, Moov Money, Wave ou carte bancaire. Votre Pass arrive aussitôt sur le site, par SMS et WhatsApp.</p>
             @else
                 <p class="rounded-xl bg-fill px-4 py-3 text-[14px] text-ink-secondary">Paiement sécurisé 3-D Secure. Aucune donnée de carte n'est conservée par ACCES TRANS.</p>
             @endif

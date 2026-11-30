@@ -10,6 +10,7 @@ use App\Enums\Role;
 use App\Integrations\Messaging\LogPushSender;
 use App\Integrations\Messaging\LogWhatsAppSender;
 use App\Integrations\Payment\FakeAggregator;
+use App\Integrations\Payment\FineoPayAggregator;
 use App\Integrations\Sms\LogSmsSender;
 use App\Integrations\Sms\MtargetSmsSender;
 use App\Models\User;
@@ -34,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(PaymentGateway::class, fn (): PaymentGateway => match (config('eventtrans.drivers.payment')) {
             'fake' => new FakeAggregator,
+            'fineopay' => new FineoPayAggregator,
             default => throw new InvalidArgumentException('Pilote de paiement inconnu : '.config('eventtrans.drivers.payment')),
         });
 

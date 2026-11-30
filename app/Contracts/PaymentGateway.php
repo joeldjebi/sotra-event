@@ -5,6 +5,7 @@ namespace App\Contracts;
 use App\Data\PaymentInstructions;
 use App\Data\RefundResult;
 use App\Data\WebhookNotification;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Models\Payment;
 use Illuminate\Http\Request;
@@ -16,6 +17,13 @@ use Illuminate\Http\Request;
 interface PaymentGateway
 {
     public function name(): string;
+
+    /**
+     * Moyens de paiement proposés au spectateur avec ce pilote, dans l'ordre d'affichage.
+     *
+     * @return list<PaymentMethod>
+     */
+    public function methods(): array;
 
     public function initiate(Payment $payment): PaymentInstructions;
 

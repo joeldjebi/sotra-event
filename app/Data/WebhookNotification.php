@@ -20,5 +20,9 @@ final readonly class WebhookNotification
         public PaymentStatus $status,
         public array $payload,
         public ?string $failureReason = null,
+        /** Montant annoncé par l'agrégateur : comparé à celui du paiement avant de l'appliquer. */
+        public ?int $amount = null,
+        /** Référence de la transaction chez l'agrégateur, gardée pour le support. */
+        public ?string $operatorReference = null,
     ) {}
 }
