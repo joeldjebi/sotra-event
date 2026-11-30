@@ -47,8 +47,8 @@ enum EventStatus: string
     }
 
     /**
-     * Points d'embarquement, grille, taux et compagnie modifiables par ACCES EVENT
-     * uniquement avant la proposition ou pendant une négociation.
+     * Proposition encore ouverte côté ACCES EVENT (brouillon ou négociation) : la compagnie de transport peut être
+     * changée. Le reste de l'événement reste modifiable par l'admin à tout moment.
      */
     public function isEditable(): bool
     {

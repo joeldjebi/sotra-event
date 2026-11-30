@@ -7,6 +7,7 @@ use App\Livewire\Concerns\AuthorizesPermission;
 use App\Models\BoardingPoint;
 use App\Models\CompanyLine;
 use App\Models\Event;
+use App\Models\Order;
 use App\Services\CompanyDefaultLines;
 use App\Services\ZoneResolver;
 use Clickbar\Magellan\Data\Geometries\Point;
@@ -66,7 +67,6 @@ class BoardingPointsStep extends Component
 
     public function create(): void
     {
-        $this->ensureEditable();
         $this->reset(['editingId', 'company_line_id', 'commune_code', 'place', 'latitude', 'longitude', 'departure_time', 'return_time', 'travel_minutes', 'zone_forced', 'forced_zone', 'zone_justification']);
         $this->resetValidation();
         $this->showForm = true;
@@ -74,7 +74,6 @@ class BoardingPointsStep extends Component
 
     public function edit(int $pointId): void
     {
-        $this->ensureEditable();
         $point = $this->event->boardingPoints()->findOrFail($pointId);
         $this->resetValidation();
         $this->editingId = $point->id;
@@ -116,7 +115,6 @@ class BoardingPointsStep extends Component
      */
     public function importDefaultLines(CompanyDefaultLines $defaultLines): void
     {
-        $this->ensureEditable();
         $created = $defaultLines->importBoardingPoints($this->event);
         $this->dispatch('event-updated');
         $this->notify($created > 0
@@ -126,7 +124,6 @@ class BoardingPointsStep extends Component
 
     public function save(ZoneResolver $zones, CompanyDefaultLines $defaultLines): void
     {
-        $this->ensureEditable();
 
         $this->validate([
             'company_line_id' => ['nullable', Rule::in($this->servingLines()->pluck('id')->map(fn (int $id) => (string) $id)->all())],
@@ -175,8 +172,14 @@ class BoardingPointsStep extends Component
 
     public function delete(int $pointId): void
     {
-        $this->ensureEditable();
         $point = $this->event->boardingPoints()->findOrFail($pointId);
+
+        if (Order::query()->where('boarding_point_id', $point->id)->exists()) {
+            $this->notify("{$point->commune} · {$point->place} a déjà des commandes : il ne peut pas être supprimé. Pour le fermer en prévenant les spectateurs, utilisez « Annuler ou reporter ».", 'danger');
+
+            return;
+        }
+
         $point->delete();
         $this->dispatch('event-updated');
         $this->notify("Point {$point->commune} supprimé.");
@@ -225,18 +228,13 @@ class BoardingPointsStep extends Component
         return once(fn () => $this->event->company->lines()->serving($this->event->venue_id)->orderBy('commune_code')->orderBy('place')->get());
     }
 
-    private function ensureEditable(): void
-    {
-        abort_unless($this->event->status->isEditable(), 403, 'Événement verrouillé : il a été proposé à la compagnie.');
-    }
-
     public function render(): View
     {
         return view('livewire.admin.events.boarding-points-step', [
             'points' => $this->event->boardingPoints()->get(),
             'communes' => collect((array) config('eventtrans.communes'))->mapWithKeys(fn ($name, $code) => [$code => "{$name} ({$code})"])->all(),
             'zoneOptions' => collect(ZoneResolver::zones())->mapWithKeys(fn (int $zone) => [(string) $zone => "Zone {$zone} · ".ZoneResolver::zoneLabel($zone)])->all(),
-            'locked' => ! $this->event->status->isEditable(),
+            'hasOrders' => $this->event->hasOrders(),
             'servingLines' => $this->servingLines()->mapWithKeys(fn (CompanyLine $line) => [(string) $line->id => $line->label()])->all(),
             'leadMinutes' => (int) config('eventtrans.events.boarding_lead_minutes'),
         ]);

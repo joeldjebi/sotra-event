@@ -66,8 +66,6 @@ class PricingStep extends Component
 
     public function save(): void
     {
-        abort_unless($this->event->status->isEditable(), 403, 'Événement verrouillé : il a été proposé à la compagnie.');
-
         $errors = [];
 
         try {
@@ -83,6 +81,13 @@ class PricingStep extends Component
 
         // Toutes les erreurs en une fois : saisie invalide et montants incohérents entre eux.
         $errors += $this->gridErrors();
+
+        // Une offre déjà vendue reste active : la retirer couperait les Pass vendus de leur capacité.
+        $soldOffers = $this->event->orders()->distinct()->pluck('offer')->map(fn ($offer) => $offer instanceof Offer ? $offer->value : (string) $offer)->all();
+
+        foreach (array_diff($soldOffers, $this->activeOffers) as $offer) {
+            $errors['activeOffers'] = Offer::from($offer)->label().' a déjà des commandes : cette offre ne peut pas être désactivée. Laissez-la cochée.';
+        }
 
         if ($errors !== []) {
             $count = count($errors);
@@ -247,7 +252,7 @@ class PricingStep extends Component
             'passTypes' => PassType::cases(),
             'zones' => ZoneResolver::zones(),
             'usedZones' => $usedZones,
-            'locked' => ! $this->event->status->isEditable(),
+            'hasOrders' => $this->event->hasOrders(),
         ]);
     }
 }

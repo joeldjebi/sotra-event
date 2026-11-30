@@ -10,7 +10,9 @@ use App\Livewire\Admin\Events\PricingStep;
 use App\Livewire\Admin\Events\PublicationStep;
 use App\Models\AuditLog;
 use App\Models\Company;
+use App\Models\Customer;
 use App\Models\Event;
+use App\Models\Order;
 use App\Models\Promoter;
 use App\Models\Venue;
 use Clickbar\Magellan\Data\Geometries\Point;
@@ -234,12 +236,73 @@ it('enregistre les canaux, le visuel et les zones de dépose (AD-04)', function 
     Storage::disk('public')->assertExists($event->visual_path);
 });
 
-it('verrouille informations, points et grille une fois l\'événement proposé', function () {
-    $event = draftEvent(['status' => EventStatus::Proposed]);
+it('laisse l\'admin modifier informations, points et grille à tout moment, même en vente', function () {
+    $event = eventOnSale();
+    $event->update(['transport_lead_id' => userWithRole(Role::TransportLead, ['promoter_id' => $event->promoter_id])->id]);
 
-    Livewire::test(InformationStep::class, ['event' => $event])->call('save')->assertForbidden();
-    Livewire::test(BoardingPointsStep::class, ['event' => $event])->call('create')->assertForbidden();
-    Livewire::test(PricingStep::class, ['event' => $event])->call('save')->assertForbidden();
+    Livewire::test(InformationStep::class, ['event' => $event->fresh()])
+        ->set('name', 'Nouveau nom')
+        ->set('end_time', '23:30')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    Livewire::test(BoardingPointsStep::class, ['event' => $event->fresh()])
+        ->call('edit', $event->boardingPoints->first()->id)
+        ->set('place', 'Gare Siporex (quai 2)')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    Livewire::test(PricingStep::class, ['event' => $event->fresh()])
+        ->set('prices.aller_retour.1.standard', '3200')
+        ->set('prices.aller_retour.2.standard', '3500')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    $event->refresh();
+
+    expect($event->name)->toBe('Nouveau nom')
+        ->and($event->status)->toBe(EventStatus::OnSale)
+        ->and($event->ends_at->format('H:i'))->toBe('23:30')
+        ->and($event->boardingPoints()->first()->place)->toBe('Gare Siporex (quai 2)')
+        ->and($event->prices()->where('pass_type', PassType::RoundTrip)->where('zone', 1)->value('price'))->toBe(3200);
+});
+
+it('garde la compagnie une fois l\'événement proposé ou accepté', function () {
+    $event = draftEvent(['status' => EventStatus::Accepted]);
+    $other = Company::factory()->create();
+
+    Livewire::test(InformationStep::class, ['event' => $event])
+        ->assertSee('Fixée : l&#039;événement a été proposé ou accepté', false)
+        ->set('company_id', $other->id)
+        ->call('save')
+        ->assertHasErrors('company_id');
+
+    expect($event->fresh()->company_id)->not->toBe($other->id);
+});
+
+it('protège les ventes : point avec commandes non supprimable, offre vendue non désactivable', function () {
+    $event = eventOnSale();
+    $point = $event->boardingPoints->first();
+    Order::factory()->create(['customer_id' => Customer::factory(), 'event_id' => $event->id, 'boarding_point_id' => $point->id]);
+    $event->offers()->create(['offer' => Offer::Premium]);
+    $event->prices()->create(['zone' => 1, 'offer' => Offer::Premium, 'pass_type' => PassType::RoundTrip, 'price' => 5000]);
+
+    Livewire::test(BoardingPointsStep::class, ['event' => $event])
+        ->assertSee('Des Pass sont déjà vendus')
+        ->call('delete', $point->id)
+        ->assertDispatched('notify');
+
+    expect($point->fresh())->not->toBeNull();
+
+    Livewire::test(PricingStep::class, ['event' => $event->fresh()])
+        ->set('activeOffers', ['premium'])
+        ->call('save')
+        ->assertHasErrors('activeOffers')
+        ->set('activeOffers', ['standard'])
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($event->offers()->pluck('offer')->map->value->all())->toBe(['standard']);
 });
 
 it('affiche les 4 étapes de configuration', function (int $step, string $text) {

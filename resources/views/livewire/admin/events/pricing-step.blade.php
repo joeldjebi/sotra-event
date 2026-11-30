@@ -1,6 +1,6 @@
 <x-ui.card>
     <form wire:submit="save">
-        <fieldset @disabled($locked) class="space-y-8">
+        <fieldset class="space-y-8">
             <div>
                 <h2 class="text-title-3">Grille tarifaire</h2>
                 <p class="text-[13px] text-ink-secondary">Fixée avec la compagnie selon la distance · prix en FCFA, hors frais de paiement ({{ rtrim(rtrim($event->fee_rate, '0'), '.') }} % ajoutés au client).</p>
@@ -18,8 +18,8 @@
                 </x-ui.alert>
             @endif
 
-            @if ($locked)
-                <x-ui.alert tone="info">Grille verrouillée : l'événement a été proposé à la compagnie. Elle redevient modifiable en cas de négociation.</x-ui.alert>
+            @if ($hasOrders)
+                <x-ui.alert tone="warning">Des Pass sont déjà vendus. Vos modifications s'appliquent aux prochaines ventes ; les Pass vendus gardent leur prix. Les spectateurs ne sont pas prévenus : pour un report ou une annulation qui les informe, utilisez « Annuler ou reporter ».</x-ui.alert>
             @endif
 
             <section>
@@ -86,8 +86,6 @@
             @endforeach
         </fieldset>
 
-        @unless ($locked)
             <div class="mt-8 flex justify-end"><x-ui.button>Enregistrer la grille</x-ui.button></div>
-        @endunless
     </form>
 </x-ui.card>

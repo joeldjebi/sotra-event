@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Component;
 use Livewire\Features\SupportRedirects\Redirector;
@@ -134,15 +135,17 @@ class InformationStep extends Component
         $this->transport_lead_id = null;
     }
 
-    public function isLocked(): bool
+    /**
+     * La compagnie ne change plus une fois l'événement proposé ou accepté : elle s'est engagée (bus, missions,
+     * reversements). Tout le reste reste modifiable par l'admin à tout moment.
+     */
+    public function companyLocked(): bool
     {
         return $this->event !== null && ! $this->event->status->isEditable();
     }
 
     public function save(): Redirector|RedirectResponse|null
     {
-        abort_if($this->isLocked(), 403, 'Événement verrouillé : il a été proposé à la compagnie.');
-
         $this->validate([
             'name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -162,6 +165,10 @@ class InformationStep extends Component
             'promoter_id' => 'promoteur', 'transport_lead_id' => 'chef de projet transport', 'company_id' => 'compagnie',
             'commission_rate' => 'commission', 'fee_rate' => 'frais de paiement',
         ]);
+
+        if ($this->companyLocked() && (int) $this->company_id !== $this->event?->company_id) {
+            throw ValidationException::withMessages(['company_id' => 'La compagnie ne peut plus être changée : l\'événement a été proposé ou accepté. Annulez-le et créez-en un nouveau pour une autre compagnie.']);
+        }
 
         $startsAt = Carbon::parse("{$this->date} {$this->start_time}");
         $endsAt = Carbon::parse("{$this->date} {$this->end_time}");
@@ -258,7 +265,8 @@ class InformationStep extends Component
                 ->get()
                 ->mapWithKeys(fn (User $user): array => [$user->id => $user->name.($user->phone ? ' · '.$user->phone : '')])
                 ->all(),
-            'locked' => $this->isLocked(),
+            'companyLocked' => $this->companyLocked(),
+            'hasOrders' => $this->event?->hasOrders() ?? false,
             'eventRequest' => $this->eventRequestId === null ? null : EventRequest::query()->with(['promoter', 'venue'])->find($this->eventRequestId),
         ]);
     }

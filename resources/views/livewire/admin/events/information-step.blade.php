@@ -1,8 +1,8 @@
 <x-ui.card>
     <form wire:submit="save">
-        <fieldset @disabled($locked) class="space-y-8">
-            @if ($locked)
-                <x-ui.alert tone="info">Événement proposé à la compagnie : les informations sont verrouillées. Elles redeviennent modifiables si la compagnie ouvre une négociation.</x-ui.alert>
+        <fieldset class="space-y-8">
+            @if ($hasOrders)
+                <x-ui.alert tone="warning">Des Pass sont déjà vendus. Vos modifications s'appliquent aux prochaines ventes ; les Pass vendus gardent leur prix. Les spectateurs ne sont pas prévenus : pour un report ou une annulation qui les informe, utilisez « Annuler ou reporter ».</x-ui.alert>
             @endif
             @if ($eventRequest)
                 <x-ui.alert tone="info">
@@ -35,7 +35,8 @@
                     <x-ui.select label="Chef de projet transport" name="transport_lead_id" wire:model="transport_lead_id" :options="$transportLeads"
                                  :placeholder="$promoter_id ? 'Choisir' : 'Choisissez d\'abord le promoteur'" />
                 </div>
-                <x-ui.select label="Compagnie de transport" name="company_id" wire:model.live="company_id" :options="$companies" placeholder="Choisir une compagnie" />
+                <x-ui.select label="Compagnie de transport" name="company_id" wire:model.live="company_id" :options="$companies" placeholder="Choisir une compagnie"
+                    :disabled="$companyLocked" :hint="$companyLocked ? 'Fixée : l\'événement a été proposé ou accepté par la compagnie.' : null" />
             </section>
 
             <section class="space-y-4">
@@ -47,10 +48,8 @@
             </section>
         </fieldset>
 
-        @unless ($locked)
             <div class="mt-8 flex justify-end">
                 <x-ui.button>{{ $event ? 'Enregistrer' : 'Créer le brouillon' }}</x-ui.button>
             </div>
-        @endunless
     </form>
 </x-ui.card>

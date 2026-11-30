@@ -5,18 +5,16 @@
                 <h2 class="text-title-3">Points d'embarquement</h2>
                 <p class="text-[13px] text-ink-secondary">Zone calculée selon la distance au lieu. Les bus sont répartis selon les ventes : pas de quota par point.</p>
             </div>
-            @unless ($locked)
-                <div class="flex flex-wrap gap-2">
+            <div class="flex flex-wrap gap-2">
                     @if ($servingLines !== [])
                         <x-ui.button variant="secondary" type="button" wire:click="importDefaultLines" icon="route">Reprendre les lignes de {{ $event->company->name }} ({{ count($servingLines) }})</x-ui.button>
                     @endif
                     <x-ui.button type="button" wire:click="create" icon="map-pin">Ajouter un point</x-ui.button>
                 </div>
-            @endunless
         </div>
 
-        @if ($locked)
-            <div class="px-6 pb-4"><x-ui.alert tone="info">Points verrouillés : l'événement a été proposé à la compagnie.</x-ui.alert></div>
+        @if ($hasOrders)
+            <div class="px-6 pb-4"><x-ui.alert tone="warning">Des Pass sont déjà vendus. Vos modifications s'appliquent aux prochaines ventes ; les Pass vendus gardent leur prix. Les spectateurs ne sont pas prévenus : pour un report ou une annulation qui les informe, utilisez « Annuler ou reporter ».</x-ui.alert></div>
         @endif
 
         <div class="overflow-x-auto">
@@ -45,10 +43,8 @@
                                 <x-ui.badge :tone="$point->zone_forced ? 'warning' : 'brand'" :title="$point->zone_justification">Zone {{ $point->zone }}{{ $point->zone_forced ? ' · forcée' : '' }}</x-ui.badge>
                             </td>
                             <td class="text-right whitespace-nowrap">
-                                @unless ($locked)
                                     <x-ui.button variant="ghost" size="sm" type="button" wire:click="delete({{ $point->id }})" wire:confirm="Supprimer ce point d'embarquement ?">Supprimer</x-ui.button>
                                     <x-ui.button variant="secondary" size="sm" type="button" wire:click="edit({{ $point->id }})">Modifier</x-ui.button>
-                                @endunless
                             </td>
                         </tr>
                     @empty
