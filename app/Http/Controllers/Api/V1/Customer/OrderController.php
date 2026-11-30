@@ -94,6 +94,28 @@ class OrderController extends Controller
         ]], 202);
     }
 
+    /**
+     * Moyens de paiement, pour la liste de choix.
+     *
+     * `method` est la valeur à envoyer dans `POST /orders/{order}/pay` ; `requires_msisdn` indique s'il faut aussi
+     * demander le numéro Mobile Money qui paie (`msisdn`).
+     *
+     * @unauthenticated
+     */
+    public function paymentMethods(): JsonResponse
+    {
+        return response()->json([
+            'data' => array_map(fn (PaymentMethod $method) => [
+                'method' => $method->value,
+                'label' => $method->label(),
+                /** `mobile_money` ou `card`. */
+                'type' => $method->isMobileMoney() ? 'mobile_money' : 'card',
+                /** Demander le numéro qui paie (`msisdn`). */
+                'requires_msisdn' => $method->isMobileMoney(),
+            ], PaymentMethod::cases()),
+        ]);
+    }
+
     private function customer(Request $request): Customer
     {
         $customer = $request->user('sanctum');

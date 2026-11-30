@@ -110,6 +110,16 @@ Les applications convoyeur et technique envoient, sur **tous** leurs appels, deu
    | `featured` | `1` | Seulement les événements mis en avant |
 
    Exemple : `GET /events?category=football&commune=ABO&date_from=2026-12-01`.
+   **Listes de choix** de l'écran d'achat (valeur à envoyer, texte à afficher) :
+
+   | Liste | Appel | Valeur envoyée | Texte |
+   |---|---|---|---|
+   | Événement | `GET /events` | `event_id` ← `id` | `name` |
+   | Point d'embarquement | `GET /events/{event}/boarding-points` | `boarding_point_id` ← `id` | `label` |
+   | Offre | `GET /events/{event}/offers?boarding_point_id=…` | `offer` ← `offer` | `label`, `tagline` |
+   | Type de Pass | même appel, `pass_types` de l'offre choisie (seulement `available: true`) | `pass_type` ← `pass_type` | `label`, `price` |
+   | Moyen de paiement | `GET /payment-methods` | `method` ← `method` | `label` ; si `requires_msisdn`, demander le numéro qui paie |
+
 2. `POST /orders/quote` à chaque changement de point, d'offre, de type ou de quantité : total frais de paiement compris (2 %).
 3. Connexion si besoin, en gardant la sélection.
 4. `POST /orders` avec `accept_terms: true` (case « J'accepte les CGV et la politique de confidentialité ») : les places sont **bloquées 15 minutes** (`expires_at`) ; afficher le compte à rebours.
@@ -211,5 +221,6 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 30/11/2026 | Catégories d'événements : `GET /categories` et champ `category` des événements. `GET /events` renvoie toutes les informations de chaque événement et accepte des filtres facultatifs (`category`, `date_from`, `date_to`, `commune`, `venue_id`, `offer`, `max_price`, `featured`). |
 | 30/11/2026 | Les offres gardent leurs codes (`standard`, `premium`, `gold`), mais leur `label`, leur `tagline` et leur ordre dans `offers` sont réglés par ACCES TRANS : affichez-les tels que l'API les renvoie, sans les coder en dur. |
 | 30/11/2026 | `offers[].remaining` à `null` : la capacité de l'offre n'est pas encore fixée et l'offre se vend **sans limite de places** (auparavant, elle n'était pas vendable). Affichez l'offre normalement, sans compteur de places. |
+| 30/11/2026 | Listes de choix de l'écran d'achat : `GET /events/{event}/boarding-points`, `GET /events/{event}/offers` (types de Pass avec prix de la zone du point choisi) et `GET /payment-methods`. |
 | 13/11/2026 | **Obligatoire** : `POST /orders` exige `accept_terms: true` (CGV et politique de confidentialité) ; liens dans `terms` du détail d'un événement. |
 | 13/11/2026 | Annulation et remboursement (`POST /passes/{pass}/cancel`, champs `cancellation` et `refund`), avis et réclamations, API du service technique, réponse 503 `SMS_NOT_SENT`. |
