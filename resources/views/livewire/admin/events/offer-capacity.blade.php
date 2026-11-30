@@ -1,0 +1,50 @@
+<x-ui.card>
+    <form wire:submit="save">
+        <div>
+            <h2 class="text-title-3">Bus et places par offre</h2>
+            <p class="text-[13px] text-ink-secondary">Capacité de chaque offre = bus × places par bus. La vente d'une offre s'arrête quand elle est atteinte. Laissez vide pour reprendre les lignes par défaut de {{ $event->company->name }} ou laisser la compagnie la fixer.</p>
+        </div>
+
+        @if ($offers->isEmpty())
+            <p class="mt-4 text-[14px] text-ink-secondary">Activez au moins une offre dans la grille tarifaire ci-dessus.</p>
+        @else
+            <div class="mt-5 overflow-x-auto rounded-[var(--radius-card)] bg-surface shadow-[var(--shadow-card)] ring-1 ring-hairline">
+                <table class="ui-table ui-table--compact">
+                    <thead>
+                        <tr><th>Offre</th><th>Bus</th><th>Places par bus</th><th class="text-right">Capacité</th><th class="text-right">Déjà vendues</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($offers as $offer)
+                            @php
+                                $row = $capacity[$offer->id] ?? ['bus_count' => '', 'seats_per_bus' => ''];
+                                $total = ctype_digit($row['bus_count']) && ctype_digit($row['seats_per_bus']) ? (int) $row['bus_count'] * (int) $row['seats_per_bus'] : null;
+                                $suggestion = $suggestions[$offer->id];
+                            @endphp
+                            <tr wire:key="capacity-row-{{ $offer->id }}" class="[&>td]:!align-top">
+                                <td class="font-medium">
+                                    {{ $offer->offer->label() }}
+                                    @if ($suggestion && ($suggestion['bus_count'] !== (int) $row['bus_count'] || $suggestion['seats_per_bus'] !== (int) $row['seats_per_bus']))
+                                        <button type="button" wire:click="applySuggestion({{ $offer->id }})" class="mt-1 block text-left text-[12px] font-normal text-brand-text hover:underline">
+                                            Lignes par défaut : {{ $suggestion['bus_count'] }} × {{ $suggestion['seats_per_bus'] }} · reprendre
+                                        </button>
+                                    @endif
+                                </td>
+                                <td class="w-36">
+                                    <input type="number" min="1" wire:model.live.debounce.400ms="capacity.{{ $offer->id }}.bus_count" class="ui-field h-10 px-3" @error("capacity.{$offer->id}.bus_count") aria-invalid="true" @enderror>
+                                    @error("capacity.{$offer->id}.bus_count") <p class="mt-1 text-[12px] text-danger">{{ $message }}</p> @enderror
+                                </td>
+                                <td class="w-36">
+                                    <input type="number" min="10" wire:model.live.debounce.400ms="capacity.{{ $offer->id }}.seats_per_bus" class="ui-field h-10 px-3" @error("capacity.{$offer->id}.seats_per_bus") aria-invalid="true" @enderror>
+                                    @error("capacity.{$offer->id}.seats_per_bus") <p class="mt-1 text-[12px] text-danger">{{ $message }}</p> @enderror
+                                </td>
+                                <td class="text-right font-rounded text-[19px] font-semibold tabular-nums">{{ $total ? number_format($total, 0, ',', ' ') : '—' }}</td>
+                                <td class="text-right tabular-nums text-ink-secondary">{{ number_format($occupied[$offer->id], 0, ',', ' ') }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-4 flex justify-end"><x-ui.button size="sm">Enregistrer les bus et places</x-ui.button></div>
+        @endif
+    </form>
+</x-ui.card>

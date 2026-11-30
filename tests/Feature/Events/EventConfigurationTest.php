@@ -6,6 +6,7 @@ use App\Enums\PassType;
 use App\Enums\Role;
 use App\Livewire\Admin\Events\BoardingPointsStep;
 use App\Livewire\Admin\Events\InformationStep;
+use App\Livewire\Admin\Events\OfferCapacity;
 use App\Livewire\Admin\Events\PricingStep;
 use App\Livewire\Admin\Events\PublicationStep;
 use App\Models\AuditLog;
@@ -307,8 +308,76 @@ it('protège les ventes : point avec commandes non supprimable, offre vendue non
     expect($event->offers()->pluck('offer')->map->value->all())->toBe(['standard']);
 });
 
+it('laisse l\'admin fixer bus × places par offre, même en vente, sans descendre sous les places vendues', function () {
+    $event = eventOnSale(seats: 10);
+    paidOrder($event, 4);
+    $offer = $event->offers()->first();
+
+    Livewire::test(OfferCapacity::class, ['event' => $event])
+        ->assertSet("capacity.{$offer->id}.bus_count", '1')
+        ->assertSee('Bus et places par offre')
+        ->set("capacity.{$offer->id}.seats_per_bus", '')
+        ->call('save')
+        ->assertHasErrors("capacity.{$offer->id}.seats_per_bus")
+        ->set("capacity.{$offer->id}.seats_per_bus", '10')
+        ->set("capacity.{$offer->id}.bus_count", '')
+        ->call('save')
+        ->assertHasErrors("capacity.{$offer->id}.bus_count")
+        ->set("capacity.{$offer->id}.bus_count", '3')
+        ->set("capacity.{$offer->id}.seats_per_bus", '50')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertDispatched('event-updated');
+
+    expect($offer->fresh()->capacity())->toBe(150);
+});
+
+it('refuse une capacité inférieure aux places déjà vendues', function () {
+    $event = eventOnSale(seats: 10);
+    $offer = $event->offers()->first();
+    $offer->update(['bus_count' => 2]);
+    paidOrder($event, 8);
+    paidOrder($event, 7);
+
+    Livewire::test(OfferCapacity::class, ['event' => $event])
+        ->set("capacity.{$offer->id}.bus_count", '1')
+        ->call('save')
+        ->assertHasErrors("capacity.{$offer->id}.bus_count")
+        ->assertSee('15 places déjà vendues', false)
+        ->set("capacity.{$offer->id}.bus_count", '')
+        ->set("capacity.{$offer->id}.seats_per_bus", '')
+        ->call('save')
+        ->assertHasErrors("capacity.{$offer->id}.bus_count");
+
+    expect($offer->fresh()->capacity())->toBe(20);
+});
+
+it('propose la capacité des lignes par défaut de la compagnie', function () {
+    $event = draftEvent();
+    $offer = $event->offers()->create(['offer' => Offer::Standard]);
+    $point = $event->boardingPoints()->create([
+        'commune' => 'Yopougon', 'commune_code' => 'YOP', 'place' => 'Gare Siporex', 'location' => Point::makeGeodetic(5.3446, -4.0802),
+        'distance_km' => 12, 'zone' => 1, 'departure_at' => $event->starts_at->copy()->subHours(2), 'return_departure_at' => $event->ends_at->copy()->addMinutes(30), 'travel_minutes' => 30,
+    ]);
+    $line = $event->company->lines()->create([
+        'commune_code' => 'YOP', 'place' => 'Gare Siporex', 'location' => Point::makeGeodetic(5.3446, -4.0802),
+        'bus_counts' => ['standard' => 4, 'premium' => 0, 'gold' => 0],
+    ]);
+    $point->update(['company_line_id' => $line->id]);
+
+    Livewire::test(OfferCapacity::class, ['event' => $event])
+        ->assertSee('Lignes par défaut : 4 × 50')
+        ->call('applySuggestion', $offer->id)
+        ->assertSet("capacity.{$offer->id}.bus_count", '4')
+        ->assertSet("capacity.{$offer->id}.seats_per_bus", '50')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($offer->fresh()->capacity())->toBe(200);
+});
+
 it('affiche les 4 étapes de configuration', function (int $step, string $text) {
     $event = draftEvent();
 
     $this->get(route('admin.events.edit', ['event' => $event, 'etape' => $step]))->assertOk()->assertSee($text);
-})->with([[1, 'Nom de l\'événement'], [2, 'Ajouter un point'], [3, 'Offres proposées'], [4, 'Canaux de vente']]);
+})->with([[1, 'Nom de l\'événement'], [2, 'Ajouter un point'], [3, 'Bus et places par offre'], [4, 'Canaux de vente']]);

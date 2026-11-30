@@ -54,6 +54,14 @@ class CapacityService
         return EventOffer::query()->where('event_id', $event->id)->where('offer', $offer)->first()?->capacity();
     }
 
+    /**
+     * Places déjà prises sur l'offre : le plus chargé des deux sens. La capacité ne peut pas descendre en dessous.
+     */
+    public function occupiedSeats(Event $event, Offer $offer): int
+    {
+        return max($this->occupied($event, $offer, 'outbound'), $this->occupied($event, $offer, 'return'));
+    }
+
     private function occupied(Event $event, Offer $offer, string $segment): int
     {
         $types = $segment === 'outbound'
