@@ -12,21 +12,30 @@ use App\Imports\BusesImport;
 use App\Livewire\Concerns\HandlesImport;
 use App\Livewire\Concerns\ManagesRecords;
 use App\Models\Bus;
+use App\Models\Company;
 use App\Models\Depot;
 use App\Models\Scopes\CompanyScope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
  * Espace compagnie · Exploitation · Bus (flotte) : numéro, immatriculation, places, gamme (offre assurée), type de
  * véhicule, équipements, marque, modèle, année, statut et dépôt.
+ *
+ * Aussi ouvert à l'admin ACCES TRANS (Compagnies › Flotte) pour renseigner la flotte d'une compagnie.
  */
 class BusesTable extends Component
 {
     use HandlesImport, ManagesRecords;
+
+    /** Compagnie gérée : la sienne pour un utilisateur de compagnie, celle choisie pour l'admin. */
+    #[Locked]
+    public int $companyId;
 
     #[Url(except: '')]
     public string $statusFilter = '';
@@ -58,12 +67,23 @@ class BusesTable extends Component
 
     protected function permission(): Permission
     {
-        return Permission::FleetView;
+        return $this->managedByAdmin() ? Permission::CompaniesManage : Permission::FleetView;
     }
 
     protected function managePermission(): Permission
     {
-        return Permission::FleetManage;
+        return $this->managedByAdmin() ? Permission::CompaniesManage : Permission::FleetManage;
+    }
+
+    protected function importCompanyId(): int
+    {
+        return $this->companyId;
+    }
+
+    public function mount(?int $companyId = null): void
+    {
+        $this->companyId = CompanyScope::currentCompanyId() ?? $companyId ?? abort(404);
+        Company::query()->findOrFail($this->companyId);
     }
 
     protected function importClass(): string
@@ -97,7 +117,7 @@ class BusesTable extends Component
     public function edit(int $busId): void
     {
         $this->authorizeManage();
-        $bus = Bus::query()->findOrFail($busId);
+        $bus = $this->buses()->findOrFail($busId);
         $this->resetValidation();
         $this->editingId = $bus->id;
         $this->number = $bus->number;
@@ -119,7 +139,7 @@ class BusesTable extends Component
     {
         $this->authorizeManage();
         $this->plate = Str::upper(trim((string) preg_replace('/\s+/', ' ', $this->plate)));
-        $companyId = CompanyScope::currentCompanyId();
+        $companyId = $this->companyId;
 
         $this->validate([
             'number' => ['required', 'string', 'max:20', Rule::unique('buses', 'number')->where('company_id', $companyId)->ignore($this->editingId)],
@@ -137,7 +157,12 @@ class BusesTable extends Component
             'notes' => ['nullable', 'string', 'max:500'],
         ], attributes: ['number' => 'numéro', 'plate' => 'immatriculation', 'capacity' => 'capacité', 'category' => 'gamme', 'type' => 'type', 'brand' => 'marque', 'model' => 'modèle', 'year' => 'année', 'depot_id' => 'dépôt']);
 
+        if ($this->editingId !== null) {
+            $this->buses()->findOrFail($this->editingId);
+        }
+
         $bus = Bus::query()->updateOrCreate(['id' => $this->editingId], [
+            'company_id' => $this->companyId,
             'number' => $this->number,
             'plate' => $this->plate,
             'capacity' => (int) $this->capacity,
@@ -159,17 +184,35 @@ class BusesTable extends Component
     public function delete(int $busId): void
     {
         $this->authorizeManage();
-        $bus = Bus::query()->findOrFail($busId);
+        $bus = $this->buses()->findOrFail($busId);
         $bus->delete();
         $this->notify("Bus {$bus->number} supprimé.");
     }
 
+    /**
+     * @return Builder<Bus>
+     */
+    private function buses(): Builder
+    {
+        return Bus::query()->where('company_id', $this->companyId);
+    }
+
+    /**
+     * Utilisateur ACCES TRANS (sans compagnie) : gère la flotte de la compagnie choisie.
+     */
+    private function managedByAdmin(): bool
+    {
+        return CompanyScope::currentCompanyId() === null;
+    }
+
     public function render(): View
     {
-        $counts = Bus::query()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+        $counts = $this->buses()->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
 
         return view('livewire.company.buses-table', [
-            'buses' => Bus::query()
+            'company' => Company::query()->findOrFail($this->companyId),
+            'managedByAdmin' => $this->managedByAdmin(),
+            'buses' => $this->buses()
                 ->with('depot')
                 ->when($this->statusFilter !== '', fn ($query) => $query->where('status', $this->statusFilter))
                 ->when($this->search !== '', fn ($query) => $query->where(fn ($query) => $query
@@ -183,7 +226,7 @@ class BusesTable extends Component
             'types' => BusType::options(),
             'featureOptions' => BusFeature::options(),
             'statuses' => BusStatus::options(),
-            'depots' => Depot::query()->orderBy('name')->pluck('name', 'id')->all(),
+            'depots' => Depot::query()->where('company_id', $this->companyId)->orderBy('name')->pluck('name', 'id')->all(),
         ]);
     }
 }

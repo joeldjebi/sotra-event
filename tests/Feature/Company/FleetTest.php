@@ -206,3 +206,61 @@ it('avertit quand les bus demandés dépassent la flotte de la compagnie, sans b
         ->set("capacity.{$premium->id}.bus_count", '5')
         ->assertSee('5 bus demandés');
 });
+
+it('signale une flotte pas encore saisie, avec un lien pour la renseigner', function () {
+    $event = Event::factory()->create(['company_id' => $this->company->id, 'status' => EventStatus::Accepted]);
+    $standard = $event->offers()->create(['offer' => Offer::Standard, 'bus_count' => 4, 'seats_per_bus' => 50]);
+
+    Livewire::test(TransportPlan::class)
+        ->assertSee("{$this->company->name} n'a pas encore saisi sa flotte : le nombre de bus ne peut pas être vérifié.")
+        ->assertSee(route('company.assignments.fleet'));
+
+    $this->actingAs(userWithRole(Role::SuperAdmin));
+
+    Livewire::test(OfferCapacity::class, ['event' => $event])
+        ->assertSee('pas encore saisi sa flotte')
+        ->assertSee(route('admin.companies.fleet', ['companyId' => $this->company->id]));
+
+    expect($standard->fresh()->capacity())->toBe(200);
+});
+
+it('laisse l\'admin renseigner et importer la flotte d\'une compagnie', function () {
+    $this->actingAs(userWithRole(Role::SuperAdmin));
+    $depot = Depot::factory()->for($this->company)->create(['name' => 'Dépôt de Yopougon']);
+    $foreign = Bus::factory()->create(['number' => '999']);
+
+    $this->get(route('admin.companies.fleet', ['companyId' => $this->company->id]))
+        ->assertOk()
+        ->assertSee($this->company->name)
+        ->assertDontSee('Bus 999');
+
+    Livewire::test(BusesTable::class, ['companyId' => $this->company->id])
+        ->call('create')
+        ->set('number', '12')
+        ->set('plate', '1201 AB 01')
+        ->set('depot_id', $depot->id)
+        ->call('save')
+        ->assertHasNoErrors()
+        ->call('edit', $foreign->id)
+        ->assertNotFound();
+
+    $csv = "numero,immatriculation,capacite,gamme,statut,depot\n41,4101 AB 01,50,premium,Réserve,Dépôt de Yopougon\n";
+
+    Livewire::test(BusesTable::class, ['companyId' => $this->company->id])
+        ->set('importFile', UploadedFile::fake()->createWithContent('flotte.csv', $csv))
+        ->call('import')
+        ->assertSet('importErrors', []);
+
+    expect(Bus::query()->where('company_id', $this->company->id)->pluck('number')->sort()->values()->all())->toBe(['12', '41']);
+
+    $this->actingAs(userWithRole(Role::Commercial, ['company_id' => $this->company->id]))
+        ->get(route('admin.companies.fleet', ['companyId' => $this->company->id]))
+        ->assertForbidden();
+});
+
+it('garde une compagnie sur sa propre flotte, même avec l\'identifiant d\'une autre', function () {
+    $other = Company::factory()->create();
+
+    Livewire::test(BusesTable::class, ['companyId' => $other->id])
+        ->assertSet('companyId', $this->company->id);
+});

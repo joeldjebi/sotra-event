@@ -48,7 +48,13 @@
                             @if ($fleetWarnings[$offer->id] !== [])
                                 <tr wire:key="capacity-warning-{{ $offer->id }}">
                                     <td colspan="5" class="!pt-0">
-                                        <p class="flex items-start gap-1.5 text-[12px] text-warning"><x-ui.icon name="exclamation" class="mt-px size-3.5 shrink-0" />{{ implode(' ', $fleetWarnings[$offer->id]) }}</p>
+                                        <p class="flex flex-wrap items-start gap-x-1.5 text-[12px] text-warning">
+                                            <x-ui.icon name="exclamation" class="mt-px size-3.5 shrink-0" />
+                                            <span>{{ implode(' ', $fleetWarnings[$offer->id]) }}</span>
+                                            @can('companies.manage')
+                                                <a href="{{ route('admin.companies.fleet', ['companyId' => $event->company_id]) }}" class="font-medium text-brand-text hover:underline">Renseigner la flotte</a>
+                                            @endcan
+                                        </p>
                                     </td>
                                 </tr>
                             @endif

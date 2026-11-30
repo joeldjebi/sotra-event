@@ -5,6 +5,7 @@ namespace App\Livewire\Concerns;
 use App\Exports\ImportTemplateExport;
 use App\Imports\RowImport;
 use App\Models\AuditLog;
+use App\Models\Company;
 use App\Models\User;
 use Livewire\WithFileUploads;
 use Maatwebsite\Excel\Facades\Excel;
@@ -34,6 +35,17 @@ trait HandlesImport
 
     abstract protected function templateFileName(): string;
 
+    /**
+     * Compagnie qui reçoit l'import : celle de l'utilisateur, sauf écran ouvert par l'admin pour une compagnie.
+     */
+    protected function importCompanyId(): int
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return (int) $user->company_id;
+    }
+
     public function openImport(): void
     {
         $this->authorizeManage();
@@ -54,10 +66,8 @@ trait HandlesImport
         $this->authorizeManage();
         $this->validate(['importFile' => ['required', 'file', 'mimes:xlsx,xls,csv,txt', 'max:5120']], attributes: ['importFile' => 'fichier']);
 
-        /** @var User $user */
-        $user = auth()->user();
         $class = $this->importClass();
-        $import = new $class((int) $user->company_id);
+        $import = new $class($this->importCompanyId());
 
         Excel::import($import, $this->importFile->getRealPath(), null, $this->readerType());
 
@@ -67,7 +77,7 @@ trait HandlesImport
             return;
         }
 
-        AuditLog::record($this->importAuditAction(), $user->company, [], ['created' => $import->created, 'updated' => $import->updated]);
+        AuditLog::record($this->importAuditAction(), Company::query()->find($this->importCompanyId()), [], ['created' => $import->created, 'updated' => $import->updated]);
 
         $this->showImport = false;
         $this->reset(['importFile', 'importErrors']);

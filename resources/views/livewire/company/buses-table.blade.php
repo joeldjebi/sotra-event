@@ -1,4 +1,14 @@
 <div>
+    @if ($managedByAdmin)
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="text-title-3">{{ $company->name }}</h2>
+                <p class="text-[13px] text-ink-secondary">Flotte renseignée par ACCES TRANS pour le compte de la compagnie.</p>
+            </div>
+            <x-ui.button variant="secondary" size="sm" :href="route('admin.companies')">Retour aux compagnies</x-ui.button>
+        </div>
+    @endif
+
     <div class="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
         <button type="button" wire:click="$set('statusFilter', '')" aria-pressed="{{ $statusFilter === '' ? 'true' : 'false' }}" @class(['col-span-2 rounded-[var(--radius-card)] p-4 text-left transition duration-200 active:scale-[0.98] sm:col-span-1', 'bg-inverse text-on-inverse shadow-[0_4px_16px_rgb(15_27_45/0.18)]' => $statusFilter === '', 'bg-surface shadow-[var(--shadow-card)] ring-1 ring-hairline hover:bg-fill-subtle' => $statusFilter !== ''])>
             <p @class(['text-footnote font-semibold', 'opacity-70' => $statusFilter === '', 'text-ink-secondary' => $statusFilter !== ''])>Toute la flotte</p>

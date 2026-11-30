@@ -39,6 +39,10 @@ class FleetCheck
             return [];
         }
 
+        if (! Bus::query()->withoutGlobalScopes()->where('company_id', $company->id)->exists()) {
+            return ["{$company->name} n'a pas encore saisi sa flotte : le nombre de bus ne peut pas être vérifié."];
+        }
+
         $fleet = $this->available($company, $offer);
 
         if ($fleet['buses'] === 0) {

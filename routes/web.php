@@ -109,6 +109,11 @@ Route::middleware(['auth', 'active'])->group(function () {
                 'parameters' => ['companyId' => $companyId],
                 'title' => 'Lignes de bus par défaut',
             ]))->whereNumber('companyId')->middleware('can:'.Permission::CompaniesManage->value)->name('companies.lines');
+            Route::get('compagnies/{companyId}/flotte', fn (int $companyId) => view('pages.livewire', [
+                'livewireComponent' => 'company.buses-table',
+                'parameters' => ['companyId' => $companyId],
+                'title' => 'Flotte de bus',
+            ]))->whereNumber('companyId')->middleware('can:'.Permission::CompaniesManage->value)->name('companies.fleet');
             LivewirePage::route('promoteurs', 'promoters', 'admin.promoters-table', 'Promoteurs', Permission::PromotersView);
             Route::get('promoteurs/{promoter}/justificatifs/{document}', PromoterDocumentController::class)
                 ->middleware('can:'.Permission::PromotersView->value)->name('promoters.document');

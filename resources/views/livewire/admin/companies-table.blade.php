@@ -57,6 +57,7 @@
                              :style="`top: ${top}px; right: ${right}px`"
                              class="ui-popover elevated fixed z-[80] w-60 p-1.5 text-left" role="menu">
                             <a href="{{ route('admin.companies.lines', ['companyId' => $company->id]) }}" role="menuitem" class="flex h-9 w-full items-center rounded-[8px] px-2.5 text-left text-[14px] transition-colors hover:bg-brand hover:text-white">Lignes de bus par défaut</a>
+                            <a href="{{ route('admin.companies.fleet', ['companyId' => $company->id]) }}" role="menuitem" class="flex h-9 w-full items-center rounded-[8px] px-2.5 text-left text-[14px] transition-colors hover:bg-brand hover:text-white">Flotte de bus</a>
                             <button type="button" role="menuitem" class="flex h-9 w-full items-center rounded-[8px] px-2.5 text-left text-[14px] transition-colors hover:bg-brand hover:text-white" wire:click="createAdmin({{ $company->id }})" x-on:click="menu = false">Créer l'administrateur</button>
                             <button type="button" role="menuitem" class="flex h-9 w-full items-center rounded-[8px] px-2.5 text-left text-[14px] transition-colors hover:bg-brand hover:text-white" wire:click="toggleActive({{ $company->id }})"
                                     wire:confirm="{{ $company->is_active ? 'Désactiver cette compagnie ?' : 'Réactiver cette compagnie ?' }}" x-on:click="menu = false">{{ $company->is_active ? 'Désactiver la compagnie' : 'Réactiver la compagnie' }}</button>

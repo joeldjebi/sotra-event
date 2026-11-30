@@ -18,6 +18,7 @@ final class PageDescriptions
         'admin.events.disruption' => 'Annulez l\'événement ou un départ (remboursement intégral), ou reportez-le à une nouvelle date. Les détenteurs de Pass sont prévenus par SMS et notification.',
         'admin.companies' => 'Les compagnies de transport partenaires : fiche, contrat, compte de reversement et administrateur. Le menu « ⋯ » donne accès à leurs lignes de bus par défaut.',
         'admin.companies.lines' => 'Lieux d\'embarquement habituels de la compagnie dans les 13 communes, avec destination et bus par offre. Une compagnie qui dessert le lieu d\'un événement l\'accepte d\'office.',
+        'admin.companies.fleet' => 'Bus de la compagnie : places, gamme, type, équipements, statut et dépôt. Saisis ici ou importés depuis Excel, ils servent à vérifier que les bus demandés pour un événement existent.',
         'admin.promoters' => 'Les organisateurs d\'événements. Examinez les dossiers d\'inscription, puis validez, refusez, suspendez ou réactivez un promoteur.',
         'admin.event-requests' => 'Événements proposés par les promoteurs. Accepter ouvre la création de l\'événement préremplie ; refuser demande un motif.',
         'admin.sales' => 'Ventes d\'un événement, toutes compagnies : indicateurs, offres, canaux, points d\'embarquement et reversement. Export Excel possible.',
