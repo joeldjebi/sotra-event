@@ -12,6 +12,7 @@ use App\Models\Bus;
 use App\Models\Event;
 use App\Models\EventOffer;
 use App\Models\Mission;
+use App\Services\FleetCheck;
 use App\Services\Operations\MissionPlanner;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\ValidationException;
@@ -151,13 +152,13 @@ class TransportPlan extends Component
     private function editableEvents()
     {
         return Event::query()
-            ->with(['venue', 'offers'])
+            ->with(['venue', 'offers', 'company'])
             ->whereIn('status', [EventStatus::Proposed, EventStatus::Negotiating, EventStatus::Accepted])
             ->orderBy('starts_at')
             ->get();
     }
 
-    public function render(MissionPlanner $planner): View
+    public function render(MissionPlanner $planner, FleetCheck $fleetCheck): View
     {
         $fleet = Bus::query()
             ->whereIn('status', [BusStatus::InService, BusStatus::Reserve])
@@ -177,6 +178,12 @@ class TransportPlan extends Component
             'plannable' => $plannable,
             'planRows' => $plannable->mapWithKeys(fn (Event $event) => [$event->id => $this->planRows($event, $planner)])->all(),
             'fleet' => $fleet,
+            'fleetWarnings' => fn (Event $event, EventOffer $offer): array => $fleetCheck->warnings(
+                $event->company,
+                $offer->offer,
+                ctype_digit($this->capacity[$offer->id]['bus_count'] ?? '') ? (int) $this->capacity[$offer->id]['bus_count'] : null,
+                ctype_digit($this->capacity[$offer->id]['seats_per_bus'] ?? '') ? (int) $this->capacity[$offer->id]['seats_per_bus'] : null,
+            ),
             'capacityOf' => fn (EventOffer $offer): ?int => isset($this->capacity[$offer->id])
                 && ctype_digit($this->capacity[$offer->id]['bus_count']) && ctype_digit($this->capacity[$offer->id]['seats_per_bus'])
                     ? (int) $this->capacity[$offer->id]['bus_count'] * (int) $this->capacity[$offer->id]['seats_per_bus']

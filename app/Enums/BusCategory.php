@@ -5,7 +5,7 @@ namespace App\Enums;
 use App\Enums\Concerns\HasOptions;
 
 /**
- * Gamme du véhicule. Premium et Gold circulent dans des bus dédiés (RG-09).
+ * Gamme du véhicule : l'offre qu'il peut assurer. Premium et Gold circulent dans des bus dédiés (RG-09).
  */
 enum BusCategory: string
 {
@@ -15,12 +15,11 @@ enum BusCategory: string
     case Premium = 'premium';
     case Gold = 'gold';
 
+    /**
+     * Même nom que l'offre correspondante, tel que réglé par l'admin (Offres).
+     */
     public function label(): string
     {
-        return match ($this) {
-            self::Standard => 'Standard',
-            self::Premium => 'Premium',
-            self::Gold => 'Gold',
-        };
+        return Offer::from($this->value)->label();
     }
 }

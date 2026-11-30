@@ -40,6 +40,13 @@
                                 <td class="text-right font-rounded text-[19px] font-semibold tabular-nums">{{ $total ? number_format($total, 0, ',', ' ') : '—' }}</td>
                                 <td class="text-right tabular-nums text-ink-secondary">{{ number_format($occupied[$offer->id], 0, ',', ' ') }}</td>
                             </tr>
+                            @if ($fleetWarnings[$offer->id] !== [])
+                                <tr wire:key="capacity-warning-{{ $offer->id }}">
+                                    <td colspan="5" class="!pt-0">
+                                        <p class="flex items-start gap-1.5 text-[12px] text-warning"><x-ui.icon name="exclamation" class="mt-px size-3.5 shrink-0" />{{ implode(' ', $fleetWarnings[$offer->id]) }}</p>
+                                    </td>
+                                </tr>
+                            @endif
                         @endforeach
                     </tbody>
                 </table>

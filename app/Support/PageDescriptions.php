@@ -47,7 +47,7 @@ final class PageDescriptions
         'company.reports' => 'Documents à télécharger pour chaque événement : ventes (Excel), rapport qualité et relevé de reversement (PDF).',
         'company.payouts' => 'Votre prochain reversement (montant et échéance), l\'estimation des événements en vente, l\'historique et les justificatifs.',
         'company.assignments' => 'Pour chaque mission : bus, chauffeur, convoyeur et terminal. Désignez aussi les bus de réserve de l\'événement.',
-        'company.assignments.fleet' => 'Votre flotte de bus. Ils sont ensuite affectés aux missions dans « Bus & affectations ».',
+        'company.assignments.fleet' => 'Votre flotte de bus : places, gamme (offre assurée), type de véhicule et équipements. Elle sert aux affectations et à vérifier que les bus demandés pour un événement sont disponibles.',
         'company.depots' => 'Dépôts où stationnent vos bus. Leur position sert à proposer le bus de réserve le plus proche en cas de panne.',
         'company.staff' => 'Chauffeurs, convoyeurs et techniciens. Convoyeurs et techniciens se connectent aux applications avec un mot de passe initial donné ici.',
         'company.tech-teams' => 'Équipes du service technique qui interviennent sur les pannes : techniciens et disponibilité.',

@@ -28,6 +28,7 @@
             <th>Immatriculation</th>
             <th class="text-right">Places</th>
             <th>Gamme</th>
+            <th>Type & équipements</th>
             <th>Dépôt</th>
             <th>Statut</th>
             <th></th>
@@ -35,10 +36,21 @@
 
         @forelse ($buses as $bus)
             <tr wire:key="bus-{{ $bus->id }}" class="hover:bg-fill-subtle">
-                <td class="font-semibold">Bus {{ $bus->number }}</td>
+                <td>
+                    <p class="font-semibold">Bus {{ $bus->number }}</p>
+                    @if ($bus->vehicleDescription())
+                        <p class="text-[12px] text-ink-secondary">{{ $bus->vehicleDescription() }}</p>
+                    @endif
+                </td>
                 <td class="font-mono text-[13px]">{{ $bus->plate }}</td>
                 <td class="text-right tabular-nums">{{ $bus->capacity }}</td>
                 <td><x-ui.badge :tone="$bus->category->value === 'standard' ? 'neutral' : 'brand'">{{ $bus->category->label() }}</x-ui.badge></td>
+                <td>
+                    <p class="text-[14px]">{{ $bus->type->label() }}</p>
+                    @if ($bus->featureLabels() !== [])
+                        <p class="text-[12px] text-ink-secondary">{{ implode(' · ', $bus->featureLabels()) }}</p>
+                    @endif
+                </td>
                 <td class="text-ink-secondary">{{ $bus->depot?->name ?? '—' }}</td>
                 <td><x-ui.badge :tone="$bus->status->tone()">{{ $bus->status->label() }}</x-ui.badge></td>
                 <td class="text-right whitespace-nowrap">
@@ -49,7 +61,7 @@
                 </td>
             </tr>
         @empty
-            <tr><td colspan="7"><x-ui.empty-state icon="bus" title="Aucun bus" :description="$this->canManage() ? 'Ajoutez vos bus un par un ou importez toute la flotte depuis un fichier Excel.' : 'La direction de l\'exploitation n\'a pas encore enregistré de bus.'" /></td></tr>
+            <tr><td colspan="8"><x-ui.empty-state icon="bus" title="Aucun bus" :description="$this->canManage() ? 'Ajoutez vos bus un par un ou importez toute la flotte depuis un fichier Excel.' : 'La direction de l\'exploitation n\'a pas encore enregistré de bus.'" /></td></tr>
         @endforelse
 
         @if ($buses->hasPages())
@@ -67,6 +79,21 @@
                 <x-ui.input label="Places" name="capacity" type="number" min="10" max="200" wire:model="capacity" />
                 <x-ui.select label="Gamme" name="category" wire:model="category" :options="$categories" />
             </div>
+            <x-ui.select label="Type de véhicule" name="type" wire:model="type" :options="$types" />
+            <div>
+                <p class="mb-1 text-[13px] font-medium text-ink-secondary">Équipements</p>
+                <div class="grid grid-cols-2 gap-x-4">
+                    @foreach ($featureOptions as $value => $label)
+                        <x-ui.checkbox wire:key="feature-{{ $value }}" :label="$label" value="{{ $value }}" wire:model="features" />
+                    @endforeach
+                </div>
+                @error('features.*') <p class="mt-1 text-[12px] text-danger">{{ $message }}</p> @enderror
+            </div>
+            <div class="grid gap-4 sm:grid-cols-3">
+                <x-ui.input label="Marque" name="brand" wire:model="brand" placeholder="Mercedes" />
+                <x-ui.input label="Modèle" name="model" wire:model="model" placeholder="Citaro" />
+                <x-ui.input label="Année" name="year" type="number" min="1980" wire:model="year" placeholder="2019" />
+            </div>
             <x-ui.select label="Statut" name="status" wire:model="status" :options="$statuses" />
             <x-ui.select label="Dépôt" name="depot_id" wire:model="depot_id" :options="$depots" placeholder="Aucun" />
             <x-ui.textarea label="Notes" name="notes" wire:model="notes" />
@@ -77,5 +104,5 @@
         </x-slot:footer>
     </x-ui.sheet>
 
-    <x-ui.import-sheet title="Importer la flotte" columns="numero · immatriculation · capacite · gamme · statut · depot" />
+    <x-ui.import-sheet title="Importer la flotte" columns="numero · immatriculation · capacite · gamme · statut · depot · type · equipements · marque · modele · annee" />
 </div>

@@ -37,6 +37,13 @@
                                     <td class="text-right font-rounded text-[19px] font-semibold tabular-nums">{{ ($cap = $capacityOf($offer)) ? number_format($cap, 0, ',', ' ') : '—' }}</td>
                                     <td class="text-right text-[13px] text-ink-secondary">{{ $available ? $available->total.' bus' : 'aucun bus '.$offer->offer->label() }}</td>
                                 </tr>
+                                @if (($warnings = $fleetWarnings($event, $offer)) !== [])
+                                    <tr wire:key="offer-warning-{{ $offer->id }}">
+                                        <td colspan="5" class="!pt-0">
+                                            <p class="flex items-start gap-1.5 text-[12px] text-warning"><x-ui.icon name="exclamation" class="mt-px size-3.5 shrink-0" />{{ implode(' ', $warnings) }}</p>
+                                        </td>
+                                    </tr>
+                                @endif
                             @endforeach
                         </tbody>
                     </table>

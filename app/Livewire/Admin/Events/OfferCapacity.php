@@ -8,6 +8,7 @@ use App\Livewire\Concerns\AuthorizesPermission;
 use App\Models\Event;
 use App\Models\EventOffer;
 use App\Services\CompanyDefaultLines;
+use App\Services\FleetCheck;
 use App\Services\Sales\CapacityService;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
@@ -135,7 +136,7 @@ class OfferCapacity extends Component
         return $this->event->offers()->get()->sortBy(fn (EventOffer $offer) => array_search($offer->offer, Offer::ordered(), true))->values();
     }
 
-    public function render(CapacityService $capacityService, CompanyDefaultLines $defaultLines): View
+    public function render(CapacityService $capacityService, CompanyDefaultLines $defaultLines, FleetCheck $fleetCheck): View
     {
         $this->event->load(['company', 'boardingPoints']);
         $offers = $this->offers();
@@ -143,6 +144,12 @@ class OfferCapacity extends Component
         return view('livewire.admin.events.offer-capacity', [
             'offers' => $offers,
             'occupied' => $offers->mapWithKeys(fn (EventOffer $offer) => [$offer->id => $capacityService->occupiedSeats($this->event, $offer->offer)])->all(),
+            'fleetWarnings' => $offers->mapWithKeys(fn (EventOffer $offer) => [$offer->id => $fleetCheck->warnings(
+                $this->event->company,
+                $offer->offer,
+                ctype_digit($this->capacity[$offer->id]['bus_count'] ?? '') ? (int) $this->capacity[$offer->id]['bus_count'] : null,
+                ctype_digit($this->capacity[$offer->id]['seats_per_bus'] ?? '') ? (int) $this->capacity[$offer->id]['seats_per_bus'] : null,
+            )])->all(),
             'suggestions' => $offers->mapWithKeys(fn (EventOffer $offer) => [$offer->id => $defaultLines->capacityFor($this->event, $offer->offer)])->all(),
         ]);
     }

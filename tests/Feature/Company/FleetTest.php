@@ -1,12 +1,20 @@
 <?php
 
+use App\Enums\BusCategory;
 use App\Enums\BusStatus;
+use App\Enums\BusType;
+use App\Enums\EventStatus;
+use App\Enums\Offer;
 use App\Enums\Role;
+use App\Livewire\Admin\Events\OfferCapacity;
 use App\Livewire\Company\BusesTable;
 use App\Livewire\Company\DepotsTable;
+use App\Livewire\Company\TransportPlan;
 use App\Models\Bus;
 use App\Models\Company;
 use App\Models\Depot;
+use App\Models\Event;
+use App\Models\OfferSetting;
 use Illuminate\Http\UploadedFile;
 use Livewire\Livewire;
 
@@ -103,4 +111,98 @@ it('crée un dépôt localisé', function () {
         ->assertHasNoErrors();
 
     expect(Depot::query()->sole()->location)->not->toBeNull();
+});
+
+it('enregistre le type, les équipements, la marque, le modèle et l\'année d\'un bus', function () {
+    Livewire::test(BusesTable::class)
+        ->call('create')
+        ->set('number', '7')
+        ->set('plate', '0707 AB 01')
+        ->set('capacity', '30')
+        ->set('category', 'gold')
+        ->set('type', 'autocar')
+        ->set('features', ['pmr', 'climatisation'])
+        ->set('brand', 'Mercedes')
+        ->set('model', 'Tourismo')
+        ->set('year', '2021')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertSee('Autocar')
+        ->assertSee('Climatisation · Accès PMR')
+        ->assertSee('Mercedes Tourismo · 2021');
+
+    $bus = Bus::query()->sole();
+
+    expect($bus->type)->toBe(BusType::Coach)
+        ->and($bus->features)->toBe(['climatisation', 'pmr'])
+        ->and($bus->year)->toBe(2021);
+
+    Livewire::test(BusesTable::class)
+        ->call('edit', $bus->id)
+        ->set('features', ['jacuzzi'])
+        ->set('year', '1950')
+        ->call('save')
+        ->assertHasErrors(['features.0', 'year']);
+});
+
+it('importe le type et les équipements, sans effacer ceux d\'un bus quand la colonne est vide', function () {
+    $existing = Bus::factory()->for($this->company)->create(['plate' => '4101 AB 01', 'features' => ['wifi'], 'type' => BusType::Midibus]);
+    $csv = "numero,immatriculation,capacite,gamme,statut,depot,type,equipements,marque,modele,annee\n"
+        ."12,1201 AB 01,90,Standard,En service,,Bus articulé,\"Climatisation; Prises USB\",Iveco,Urbanway,2018\n"
+        ."41,4101 AB 01,30,premium,Réserve,,,,,,\n";
+
+    Livewire::test(BusesTable::class)
+        ->set('importFile', UploadedFile::fake()->createWithContent('flotte.csv', $csv))
+        ->call('import')
+        ->assertSet('importErrors', []);
+
+    $articulated = Bus::query()->where('number', '12')->sole();
+
+    expect($articulated->type)->toBe(BusType::Articulated)
+        ->and($articulated->features)->toBe(['climatisation', 'usb'])
+        ->and($articulated->vehicleDescription())->toBe('Iveco Urbanway · 2018')
+        ->and($existing->fresh()->features)->toBe(['wifi'])
+        ->and($existing->fresh()->type)->toBe(BusType::Midibus);
+
+    $csv = "numero,immatriculation,capacite,gamme,statut,depot,type,equipements\n13,1301 AB 01,50,Standard,,,Trolleybus,Jacuzzi\n";
+    $component = Livewire::test(BusesTable::class)
+        ->set('importFile', UploadedFile::fake()->createWithContent('flotte.csv', $csv))
+        ->call('import');
+
+    expect(implode(' ', $component->get('importErrors')))->toContain('type « Trolleybus » inconnu');
+});
+
+it('nomme la gamme des bus comme l\'offre réglée par l\'admin', function () {
+    OfferSetting::query()->where('code', 'gold')->update(['name' => 'Gold VIP']);
+    OfferSetting::flushCache();
+
+    expect(BusCategory::Gold->label())->toBe('Gold VIP');
+});
+
+it('avertit quand les bus demandés dépassent la flotte de la compagnie, sans bloquer', function () {
+    Bus::factory()->for($this->company)->count(2)->create(['category' => BusCategory::Premium, 'capacity' => 40]);
+    Bus::factory()->for($this->company)->create(['category' => BusCategory::Premium, 'status' => BusStatus::OutOfService]);
+    $event = Event::factory()->create(['company_id' => $this->company->id, 'status' => EventStatus::Accepted]);
+    $premium = $event->offers()->create(['offer' => Offer::Premium]);
+    $gold = $event->offers()->create(['offer' => Offer::Gold]);
+
+    Livewire::test(TransportPlan::class)
+        ->set("capacity.{$premium->id}", ['bus_count' => '3', 'seats_per_bus' => '50'])
+        ->set("capacity.{$gold->id}", ['bus_count' => '1', 'seats_per_bus' => '30'])
+        ->assertSee("3 bus demandés, mais la flotte de {$this->company->name} n'en compte que 2 en Premium")
+        ->assertSee('50 places par bus, mais les bus Premium de la flotte en ont 40 au plus.')
+        ->assertSee('Aucun bus Gold en service ou en réserve')
+        ->call('save', $event->id)
+        ->assertHasNoErrors();
+
+    expect($premium->fresh()->capacity())->toBe(150);
+
+    $this->actingAs(userWithRole(Role::Operator));
+
+    Livewire::test(OfferCapacity::class, ['event' => $event])
+        ->set("capacity.{$premium->id}.bus_count", '2')
+        ->set("capacity.{$premium->id}.seats_per_bus", '40')
+        ->assertDontSee('en Premium (en service ou en réserve)')
+        ->set("capacity.{$premium->id}.bus_count", '5')
+        ->assertSee('5 bus demandés');
 });
