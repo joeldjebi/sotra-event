@@ -124,7 +124,7 @@ class BoardingPointsStep extends Component
             : 'Toutes les lignes de la compagnie pour ce lieu sont déjà reprises.', $created > 0 ? 'success' : 'info');
     }
 
-    public function save(ZoneResolver $zones): void
+    public function save(ZoneResolver $zones, CompanyDefaultLines $defaultLines): void
     {
         $this->ensureEditable();
 
@@ -164,6 +164,9 @@ class BoardingPointsStep extends Component
             'return_departure_at' => $returnAt,
             'travel_minutes' => $this->travel_minutes !== '' ? (int) $this->travel_minutes : $zones->estimatedTravelMinutes($distance),
         ] + ($this->editingId === null ? ['position' => (int) $this->event->boardingPoints()->max('position') + 1] : []));
+
+        // Point saisi librement près d'un lieu habituel de la compagnie : rattaché à cette ligne (bus repris).
+        $defaultLines->linkBoardingPoints($this->event);
 
         $this->showForm = false;
         $this->dispatch('event-updated');

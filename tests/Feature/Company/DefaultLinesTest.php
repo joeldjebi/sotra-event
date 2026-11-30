@@ -16,6 +16,7 @@ use App\Models\Promoter;
 use App\Models\Venue;
 use App\Services\CompanyDefaultLines;
 use App\Services\EventReadiness;
+use App\Services\EventWorkflow;
 use Clickbar\Magellan\Data\Geometries\Point;
 use Livewire\Livewire;
 
@@ -268,4 +269,53 @@ it('affiche le menu d\'actions des compagnies hors du cadre du tableau, avec le 
         ->assertOk()
         ->assertSee('fixed z-[80]', false)
         ->assertSee(route('admin.companies.lines', ['companyId' => $this->company->id]), false);
+});
+
+it('rattache aux lignes les points saisis librement près d\'un lieu habituel et remplit la capacité à l\'ouverture de la vente', function () {
+    CompanyLine::factory()->for($this->company)->create(['commune_code' => 'YOP', 'location' => Point::makeGeodetic(5.3400, -4.0800), 'bus_counts' => ['standard' => 4, 'premium' => 0, 'gold' => 0]]);
+    CompanyLine::factory()->for($this->company)->create(['commune_code' => 'ABO', 'location' => Point::makeGeodetic(5.4200, -4.0200), 'bus_counts' => ['standard' => 9, 'premium' => 0, 'gold' => 0]]);
+    prepareEventWithoutPoints($this->event);
+    $points = [
+        // À ~110 m de la ligne de Yopougon : rattaché.
+        ['commune' => 'Yopougon', 'commune_code' => 'YOP', 'place' => 'Siporex (saisi à la main)', 'location' => Point::makeGeodetic(5.3410, -4.0800)],
+        // Abobo mais à ~2 km de la ligne : non rattaché.
+        ['commune' => 'Abobo', 'commune_code' => 'ABO', 'place' => 'Abobo Gare', 'location' => Point::makeGeodetic(5.4380, -4.0200)],
+    ];
+
+    foreach ($points as $point) {
+        $this->event->boardingPoints()->create($point + ['distance_km' => 10, 'zone' => 1, 'departure_at' => '2026-12-15 15:30', 'return_departure_at' => '2026-12-15 23:30']);
+    }
+
+    $this->event->update(['status' => EventStatus::Accepted, 'accepted_at' => now()]);
+
+    expect(app(EventReadiness::class)->checks($this->event->fresh())['capacity']['ok'])->toBeTrue()
+        ->and(app(CompanyDefaultLines::class)->capacityFor($this->event->fresh(), Offer::Standard))->toBe(['bus_count' => 4, 'seats_per_bus' => 50]);
+
+    $this->event->update(['channels' => ['web']]);
+    app(EventWorkflow::class)->openSale($this->event->fresh(), userWithRole(Role::Operator));
+
+    $event = $this->event->fresh(['offers', 'boardingPoints']);
+
+    expect($event->status)->toBe(EventStatus::OnSale)
+        ->and($event->offers->sole()->only(['bus_count', 'seats_per_bus']))->toBe(['bus_count' => 4, 'seats_per_bus' => 50])
+        ->and($event->boardingPoints->firstWhere('commune_code', 'YOP')->company_line_id)->not->toBeNull()
+        ->and($event->boardingPoints->firstWhere('commune_code', 'ABO')->company_line_id)->toBeNull();
+});
+
+it('rattache un point saisi à la main à la ligne la plus proche de sa commune', function () {
+    $line = CompanyLine::factory()->for($this->company)->create(['commune_code' => 'YOP', 'location' => Point::makeGeodetic(5.34, -4.08)]);
+    $this->actingAs(userWithRole(Role::Operator));
+
+    Livewire::test(BoardingPointsStep::class, ['event' => $this->event])
+        ->call('create')
+        ->set('commune_code', 'YOP')
+        ->set('place', 'Arrêt à côté de la gare')
+        ->set('latitude', '5.3402')
+        ->set('longitude', '-4.0801')
+        ->set('departure_time', '16:00')
+        ->set('return_time', '23:30')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($this->event->boardingPoints()->sole()->company_line_id)->toBe($line->id);
 });

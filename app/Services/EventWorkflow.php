@@ -91,6 +91,8 @@ class EventWorkflow
         }
 
         DB::transaction(function () use ($event): void {
+            // Capacité encore vide (événement accepté avant les lignes par défaut) : reprise des lignes.
+            $this->defaultLines->applyCapacity($event);
             $previous = $event->status;
             $event->update(['status' => EventStatus::OnSale, 'sale_opened_at' => now()]);
             AuditLog::record('sale_opened', $event, ['status' => $previous->value], ['status' => EventStatus::OnSale->value]);

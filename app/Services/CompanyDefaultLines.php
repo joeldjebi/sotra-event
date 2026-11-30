@@ -24,6 +24,9 @@ class CompanyDefaultLines
     /** Départ retour après la fin prévue de l'événement. */
     public const RETURN_DELAY_MINUTES = 30;
 
+    /** Un point saisi librement est rattaché à la ligne de sa commune la plus proche, dans ce rayon. */
+    public const MATCH_RADIUS_METERS = 500;
+
     public function __construct(private readonly ZoneResolver $zones) {}
 
     /**
@@ -40,17 +43,78 @@ class CompanyDefaultLines
     }
 
     /**
-     * Capacité par défaut d'une offre : bus des lignes dont sont issus les points d'embarquement de l'événement.
+     * Capacité par défaut d'une offre : bus des lignes dont sont issus les points d'embarquement actifs de
+     * l'événement (rattachement enregistré, ou à défaut ligne de la même commune à moins de 500 m).
      *
      * @return array{bus_count: int, seats_per_bus: int}|null
      */
     public function capacityFor(Event $event, Offer $offer): ?array
     {
-        $lineIds = $event->boardingPoints->pluck('company_line_id')->filter()->unique();
-        $busCount = $lineIds->isEmpty() ? 0 : (int) $event->company->lines()->whereKey($lineIds)->get()
-            ->sum(fn (CompanyLine $line) => $line->busesFor($offer));
+        $busCount = $this->linesOfBoardingPoints($event)->sum(fn (CompanyLine $line) => $line->busesFor($offer));
 
         return $busCount > 0 ? ['bus_count' => $busCount, 'seats_per_bus' => $event->company->seatsPerBus($offer)] : null;
+    }
+
+    /**
+     * Ligne de la compagnie correspondant à un point : celle qui lui est rattachée, sinon la plus proche de la
+     * même commune desservant le lieu de l'événement, à moins de MATCH_RADIUS_METERS.
+     *
+     * @param  Collection<int, CompanyLine>|null  $lines  lignes applicables, déjà chargées
+     */
+    public function lineFor(Event $event, BoardingPoint $point, ?Collection $lines = null): ?CompanyLine
+    {
+        $lines ??= $this->linesFor($event);
+
+        if ($point->company_line_id !== null) {
+            return $lines->firstWhere('id', $point->company_line_id)
+                ?? $event->company->lines()->find($point->company_line_id);
+        }
+
+        return $lines
+            ->filter(fn (CompanyLine $line) => $line->commune_code === $point->commune_code)
+            ->map(fn (CompanyLine $line) => ['line' => $line, 'meters' => $this->zones->distanceKm($line->location, $point->location) * 1000])
+            ->filter(fn (array $candidate) => $candidate['meters'] <= self::MATCH_RADIUS_METERS)
+            ->sortBy('meters')
+            ->first()['line'] ?? null;
+    }
+
+    /**
+     * Enregistre le rattachement des points saisis librement qui correspondent à une ligne de la compagnie.
+     *
+     * @return int nombre de points rattachés
+     */
+    public function linkBoardingPoints(Event $event): int
+    {
+        $lines = $this->linesFor($event);
+        $linked = 0;
+
+        foreach ($event->boardingPoints()->whereNull('company_line_id')->get() as $point) {
+            $line = $this->lineFor($event, $point, $lines);
+
+            if ($line !== null) {
+                $point->update(['company_line_id' => $line->id]);
+                $linked++;
+            }
+        }
+
+        return $linked;
+    }
+
+    /**
+     * Lignes distinctes correspondant aux points actifs de l'événement.
+     *
+     * @return Collection<int, CompanyLine>
+     */
+    private function linesOfBoardingPoints(Event $event): Collection
+    {
+        $lines = $this->linesFor($event);
+
+        return $event->boardingPoints
+            ->whereNull('cancelled_at')
+            ->map(fn (BoardingPoint $point) => $this->lineFor($event, $point, $lines))
+            ->filter()
+            ->unique('id')
+            ->values();
     }
 
     /**
@@ -58,7 +122,8 @@ class CompanyDefaultLines
      */
     public function applyCapacity(Event $event): void
     {
-        $event->loadMissing(['offers', 'boardingPoints']);
+        $this->linkBoardingPoints($event);
+        $event->load(['offers', 'boardingPoints']);
 
         foreach ($event->offers as $eventOffer) {
             if ($eventOffer->capacity() !== null) {
