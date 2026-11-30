@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Enums\Role;
 use App\Enums\TokenAbility;
+use App\Http\Controllers\Api\V1\Customer\OrderController;
 use App\Models\User;
 use Dedoc\Scramble\Http\Middleware\RestrictedDocsAccess;
 use Dedoc\Scramble\Scramble;
@@ -110,6 +111,15 @@ class ApiDocumentationServiceProvider extends ServiceProvider
 
                 $guide = resource_path('docs/api-guide.md');
                 $openApi->info->description = File::exists($guide) ? File::get($guide) : $openApi->info->description;
+
+                // Rubrique « Processus de paiement » : le parcours complet en tête de la rubrique du menu.
+                $paymentProcess = resource_path('docs/payment-process.md');
+
+                foreach ($openApi->tags as $tag) {
+                    if ($tag->name === OrderController::PAYMENT_GROUP && File::exists($paymentProcess)) {
+                        $tag->description = File::get($paymentProcess);
+                    }
+                }
 
                 $this->describe($openApi);
             });

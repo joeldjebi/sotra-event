@@ -25,9 +25,14 @@ use Illuminate\Http\Request;
 /**
  * Commande et paiement d'un Pass (SP-06 à SP-13).
  */
-#[Group('Commandes', 'App spectateur · devis, réservation (places bloquées 15 min), paiement et suivi de la commande.', weight: 3)]
+#[Group('Commandes', 'App spectateur · devis d’une commande ; la réservation et le paiement sont dans « Processus de paiement ».', weight: 3)]
 class OrderController extends Controller
 {
+    /** Rubrique du menu de la documentation qui regroupe tout le paiement (description longue : resources/docs/payment-process.md). */
+    public const PAYMENT_GROUP = 'Processus de paiement';
+
+    public const PAYMENT_GROUP_DESCRIPTION = 'App spectateur · paiement d’une commande de bout en bout avec FineoPay : commande, lien de paiement, confirmation, suivi et Pass.';
+
     public function __construct(private readonly EventCatalog $catalog) {}
 
     /**
@@ -44,8 +49,14 @@ class OrderController extends Controller
     }
 
     /**
-     * Créer une commande : les places sont bloquées 15 minutes, le temps du paiement.
+     * Étape 1 · Créer la commande (places bloquées 15 minutes).
+     *
+     * Garder `data.reference` (`CMD-…`) pour les étapes suivantes, afficher `data.total` et un compte à rebours
+     * jusqu'à `data.expires_at`. Variables : `event_id` (`GET /events`), `boarding_point_id`
+     * (`GET /events/{event}/boarding-points`), `offer` et `pass_type` (`GET /events/{event}/offers`), `quantity`
+     * (1 à 10), `accept_terms` (`true`), `beneficiary_phone` (facultatif, Pass offert).
      */
+    #[Group(self::PAYMENT_GROUP, self::PAYMENT_GROUP_DESCRIPTION, weight: 3)]
     public function store(CreateOrderRequest $request, CreateOrder $createOrder): JsonResponse
     {
         $event = $this->catalog->onSale(SalesChannel::App)->findOrFail($request->integer('event_id'));
@@ -65,8 +76,13 @@ class OrderController extends Controller
     }
 
     /**
-     * Suivre une commande (statut du paiement, Pass émis).
+     * Étape 5 · Suivre la commande jusqu'au paiement.
+     *
+     * Appeler toutes les 3 secondes pendant 2 minutes au plus, et dès la fermeture de la page FineoPay. `data.status` :
+     * `en_attente_paiement` (attendre), `payee` (Pass émis, codes dans `data.passes` : ouvrir « Mes Pass »), `echouee`
+     * (payer de nouveau, étape 2), `expiree` (recommencer à l'étape 1), `a_rembourser` (paiement tardif, remboursé).
      */
+    #[Group(self::PAYMENT_GROUP, self::PAYMENT_GROUP_DESCRIPTION, weight: 3)]
     public function show(Request $request, Order $order): OrderResource
     {
         $this->ensureOwner($request, $order);
@@ -75,12 +91,14 @@ class OrderController extends Controller
     }
 
     /**
-     * Payer une commande. La confirmation arrive par l'agrégateur.
+     * Étape 2 · Lancer le paiement : lien de la page FineoPay.
      *
-     * Avec FineoPay (moyen `fineopay`, `method` facultatif) : ouvrir `instructions.redirect_url`, la page de paiement
-     * hébergée où le spectateur choisit Orange Money, MTN, Moov, Wave ou la carte, puis suivre `GET /orders/{order}`.
-     * Agrégateur injoignable : **502** `PAYMENT_PROVIDER_UNAVAILABLE`, réessayer.
+     * Sans corps. Ouvrir `data.instructions.redirect_url` dans une vue web : le spectateur y choisit Orange Money, MTN,
+     * Moov, Wave ou la carte. La fermeture de cette page ne dit rien du résultat : passer à l'étape 5. `{order}` :
+     * référence `CMD-…` de l'étape 1. Erreurs : **502** `PAYMENT_PROVIDER_UNAVAILABLE` (réessayer), **422**
+     * `ORDER_NOT_PAYABLE` (recommencer à l'étape 1).
      */
+    #[Group(self::PAYMENT_GROUP, self::PAYMENT_GROUP_DESCRIPTION, weight: 3)]
     public function pay(PayOrderRequest $request, Order $order, InitiatePayment $initiatePayment): JsonResponse
     {
         $this->ensureOwner($request, $order);
@@ -100,7 +118,7 @@ class OrderController extends Controller
     }
 
     /**
-     * Moyens de paiement, pour la liste de choix.
+     * Moyens de paiement (un seul avec FineoPay).
      *
      * Moyens proposés par l'agrégateur en service. `method` est la valeur à envoyer dans `POST /orders/{order}/pay` ;
      * `requires_msisdn` indique s'il faut aussi demander le numéro Mobile Money qui paie (`msisdn`). Avec un seul
@@ -109,6 +127,7 @@ class OrderController extends Controller
      *
      * @unauthenticated
      */
+    #[Group(self::PAYMENT_GROUP, self::PAYMENT_GROUP_DESCRIPTION, weight: 3)]
     public function paymentMethods(PaymentGateway $gateway): JsonResponse
     {
         return response()->json([

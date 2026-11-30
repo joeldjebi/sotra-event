@@ -55,8 +55,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::middleware(['auth:sanctum', 'abilities:'.TokenAbility::Customer->value])->group(function () {
         Route::post('orders/quote', [OrderController::class, 'quote'])->name('orders.quote');
         Route::post('orders', [OrderController::class, 'store'])->middleware('throttle:30,1')->name('orders.store');
-        Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
         Route::post('orders/{order}/pay', [OrderController::class, 'pay'])->middleware('throttle:10,1')->name('orders.pay');
+        Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
 
         Route::get('me/passes', [PassController::class, 'index'])->name('passes.index');
         Route::get('passes/{pass}', [PassController::class, 'show'])->name('passes.show');

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Webhooks;
 
 use App\Actions\Payments\HandlePaymentNotification;
 use App\Contracts\PaymentGateway;
+use App\Http\Controllers\Api\V1\Customer\OrderController;
 use App\Http\Controllers\Controller;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\JsonResponse;
@@ -12,11 +13,13 @@ use Illuminate\Http\Request;
 /**
  * Webhook de l'agrégateur (PA-02) : seule source de confirmation d'un paiement, avec la réconciliation.
  */
-#[Group('Paiement', 'Serveur à serveur · notification signée de l’agrégateur de paiement. Pas d’appel depuis les applications.', weight: 8)]
+#[Group(OrderController::PAYMENT_GROUP, OrderController::PAYMENT_GROUP_DESCRIPTION, weight: 3)]
 class PaymentWebhookController extends Controller
 {
     /**
-     * Notification de paiement signée par l'agrégateur.
+     * Étape 4 · Confirmation du paiement par FineoPay (serveur à serveur).
+     *
+     * Appelée par FineoPay, jamais par les applications : jeton vérifié, montant comparé, commande payée et Pass émis.
      *
      * @unauthenticated
      */
