@@ -25,7 +25,7 @@
                                     {{ $offer->offer->label() }}
                                     @if ($suggestion && ($suggestion['bus_count'] !== (int) $row['bus_count'] || $suggestion['seats_per_bus'] !== (int) $row['seats_per_bus']))
                                         <button type="button" wire:click="applySuggestion({{ $offer->id }})" class="mt-1 block text-left text-[12px] font-normal text-brand-text hover:underline">
-                                            Lignes par défaut : {{ $suggestion['bus_count'] }} × {{ $suggestion['seats_per_bus'] }} · reprendre
+                                            Lignes par défaut de la compagnie : {{ $suggestion['bus_count'] }} bus × {{ $suggestion['seats_per_bus'] }} places = {{ number_format($suggestion['bus_count'] * $suggestion['seats_per_bus'], 0, ',', ' ') }} · Reprendre
                                         </button>
                                     @endif
                                 </td>
@@ -37,7 +37,12 @@
                                     <input type="number" min="10" wire:model.live.debounce.400ms="capacity.{{ $offer->id }}.seats_per_bus" class="ui-field h-10 px-3" @error("capacity.{$offer->id}.seats_per_bus") aria-invalid="true" @enderror>
                                     @error("capacity.{$offer->id}.seats_per_bus") <p class="mt-1 text-[12px] text-danger">{{ $message }}</p> @enderror
                                 </td>
-                                <td class="text-right font-rounded text-[19px] font-semibold tabular-nums">{{ $total ? number_format($total, 0, ',', ' ') : '—' }}</td>
+                                <td class="text-right">
+                                    <p class="font-rounded text-[19px] font-semibold tabular-nums">{{ $total ? number_format($total, 0, ',', ' ') : '—' }}</p>
+                                    @if ($total !== $offer->capacity())
+                                        <p class="text-[12px] whitespace-nowrap text-warning">Non enregistré · actuel : {{ $offer->capacity() ? $offer->bus_count.' × '.$offer->seats_per_bus.' = '.number_format($offer->capacity(), 0, ',', ' ') : 'aucune' }}</p>
+                                    @endif
+                                </td>
                                 <td class="text-right tabular-nums text-ink-secondary">{{ number_format($occupied[$offer->id], 0, ',', ' ') }}</td>
                             </tr>
                             @if ($fleetWarnings[$offer->id] !== [])

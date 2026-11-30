@@ -325,7 +325,9 @@ it('laisse l\'admin fixer bus × places par offre, même en vente, sans descendr
         ->assertHasErrors("capacity.{$offer->id}.bus_count")
         ->set("capacity.{$offer->id}.bus_count", '3')
         ->set("capacity.{$offer->id}.seats_per_bus", '50')
+        ->assertSee('Non enregistré · actuel : 1 × 10 = 10')
         ->call('save')
+        ->assertDontSee('Non enregistré')
         ->assertHasNoErrors()
         ->assertDispatched('event-updated');
 
@@ -366,7 +368,7 @@ it('propose la capacité des lignes par défaut de la compagnie', function () {
     $point->update(['company_line_id' => $line->id]);
 
     Livewire::test(OfferCapacity::class, ['event' => $event])
-        ->assertSee('Lignes par défaut : 4 × 50')
+        ->assertSee('Lignes par défaut de la compagnie : 4 bus × 50 places = 200')
         ->call('applySuggestion', $offer->id)
         ->assertSet("capacity.{$offer->id}.bus_count", '4')
         ->assertSet("capacity.{$offer->id}.seats_per_bus", '50')
