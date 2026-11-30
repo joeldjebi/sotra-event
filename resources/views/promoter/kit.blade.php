@@ -1,6 +1,4 @@
 <x-layouts.app title="Kit de promotion" :subtitle="auth()->user()->promoter?->name">
-    <p class="-mt-4 mb-6 text-[15px] text-ink-secondary">Lien de vente du Pass, QR code et visuels à intégrer dans votre communication.</p>
-
     <div class="space-y-4">
         @forelse ($events as $event)
             @php($url = route('site.events.show', $event->slug))

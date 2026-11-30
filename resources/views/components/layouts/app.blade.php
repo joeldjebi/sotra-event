@@ -1,10 +1,11 @@
-@props(['title' => null, 'subtitle' => null])
+@props(['title' => null, 'subtitle' => null, 'description' => null])
 @php
     /** @var \App\Models\User $user */
     $user = auth()->user();
     $menu = \App\Support\Navigation::for($user);
     $space = $user->space();
     $organisation = $user->company?->name ?? $user->promoter?->name;
+    $description ??= \App\Support\PageDescriptions::for(request()->route()?->getName());
 @endphp
 <!DOCTYPE html>
 <html lang="fr" class="h-full">
@@ -157,6 +158,9 @@
                             <p class="text-[13px] font-semibold tracking-[-0.004em] text-ink-secondary first-letter:uppercase">{{ $subtitle }}</p>
                         @endif
                         <h1 class="mt-0.5 text-[30px] leading-tight font-bold tracking-[-0.026em] sm:text-large-title">{{ $title }}</h1>
+                        @if ($description)
+                            <p class="mt-2 max-w-3xl text-[15px] leading-snug text-ink-secondary">{{ $description }}</p>
+                        @endif
                     </div>
                     @isset($actions)
                         <div class="flex flex-wrap items-center gap-2">{{ $actions }}</div>
