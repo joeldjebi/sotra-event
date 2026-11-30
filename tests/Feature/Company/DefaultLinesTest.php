@@ -205,15 +205,18 @@ it('coche d\'office l\'acceptation et la capacité, puis valide l\'événement e
         ->and($event->negotiations->sole()->message)->toContain('Accepté d\'office');
 });
 
-it('signale une offre sans bus dans les lignes des communes de l\'événement', function () {
+it('signale, sans bloquer, une offre sans bus dans les lignes des communes de l\'événement', function () {
     CompanyLine::factory()->for($this->company)->create(['commune_code' => 'YOP', 'bus_counts' => ['standard' => 4, 'premium' => 0, 'gold' => 0]]);
     prepareEventWithoutPoints($this->event, [Offer::Standard, Offer::Gold]);
     app(CompanyDefaultLines::class)->importBoardingPoints($this->event);
 
     $capacity = app(EventReadiness::class)->checks($this->event->fresh())['capacity'];
 
-    expect($capacity['ok'])->toBeFalse()
-        ->and($capacity['problems'])->toBe(['Gold : aucun bus dans les lignes de la compagnie reprises comme points d\'embarquement.']);
+    expect($capacity['ok'])->toBeTrue()
+        ->and($capacity['notes'])->toBe([
+            'Standard : sera reprise des lignes de la compagnie à l\'ouverture de la vente.',
+            'Gold : non fixée, vente sans limite de places (à fixer vers J-2).',
+        ]);
 });
 
 it('garde la proposition et la négociation pour une compagnie sans lignes par défaut', function () {

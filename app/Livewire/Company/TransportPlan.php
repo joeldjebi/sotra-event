@@ -14,6 +14,7 @@ use App\Models\EventOffer;
 use App\Models\Mission;
 use App\Services\FleetCheck;
 use App\Services\Operations\MissionPlanner;
+use App\Services\Sales\CapacityService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -44,23 +45,27 @@ class TransportPlan extends Component
         return Permission::OperationsManage;
     }
 
+    /** Bus et places se fixent de la proposition jusqu'à l'événement, vente ouverte comprise (souvent vers J-2). */
+    private const CAPACITY_STATUSES = [EventStatus::Proposed, EventStatus::Negotiating, EventStatus::Accepted, EventStatus::OnSale];
+
     public function mount(): void
     {
         foreach ($this->editableEvents() as $event) {
             foreach ($event->offers as $offer) {
                 $this->capacity[$offer->id] = [
                     'bus_count' => (string) $offer->bus_count,
-                    'seats_per_bus' => (string) ($offer->seats_per_bus ?? 50),
+                    'seats_per_bus' => (string) ($offer->seats_per_bus ?? $event->company->seatsPerBus($offer->offer)),
                 ];
             }
         }
     }
 
-    public function save(int $eventId): void
+    public function save(int $eventId, CapacityService $capacityService): void
     {
         $this->authorizeManage();
         $event = Event::query()
-            ->whereIn('status', [EventStatus::Proposed, EventStatus::Negotiating, EventStatus::Accepted])
+            ->whereIn('status', self::CAPACITY_STATUSES)
+            ->where('ends_at', '>', now())
             ->with('offers')
             ->findOrFail($eventId);
 
@@ -80,6 +85,21 @@ class TransportPlan extends Component
 
         if ($event->offers->isEmpty()) {
             throw ValidationException::withMessages(['capacity' => 'Aucune offre active sur cet événement.']);
+        }
+
+        $errors = [];
+
+        foreach ($event->offers as $offer) {
+            $occupied = $capacityService->occupiedSeats($event, $offer->offer);
+            $capacity = (int) $this->capacity[$offer->id]['bus_count'] * (int) $this->capacity[$offer->id]['seats_per_bus'];
+
+            if ($capacity < $occupied) {
+                $errors["capacity.{$offer->id}.bus_count"] = "{$occupied} places déjà vendues : la capacité ne peut pas descendre en dessous ({$capacity}).";
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
         }
 
         foreach ($event->offers as $offer) {
@@ -153,7 +173,8 @@ class TransportPlan extends Component
     {
         return Event::query()
             ->with(['venue', 'offers', 'company'])
-            ->whereIn('status', [EventStatus::Proposed, EventStatus::Negotiating, EventStatus::Accepted])
+            ->whereIn('status', self::CAPACITY_STATUSES)
+            ->where('ends_at', '>', now())
             ->orderBy('starts_at')
             ->get();
     }

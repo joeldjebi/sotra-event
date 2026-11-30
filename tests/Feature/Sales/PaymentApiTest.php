@@ -1,8 +1,10 @@
 <?php
 
 use App\Contracts\PaymentGateway;
+use App\Enums\Offer;
 use App\Enums\OrderStatus;
 use App\Enums\PassStatus;
+use App\Enums\PassType;
 use App\Enums\PaymentStatus;
 use App\Models\Customer;
 use App\Models\Order;
@@ -11,6 +13,7 @@ use App\Models\Pass;
 use App\Models\Payment;
 use App\Models\SmsMessage;
 use App\Models\Staff;
+use App\Services\Sales\CapacityService;
 use Clickbar\Magellan\Data\Geometries\Point;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
@@ -193,4 +196,18 @@ it('réserve les routes spectateur aux jetons « customer »', function () {
     Sanctum::actingAs(Staff::factory()->create(), ['conveyor']);
 
     $this->getJson('/api/v1/me/passes')->assertForbidden();
+});
+
+it('vend une offre dont la capacité n\'est pas encore fixée, sans limite de places', function () {
+    $event = eventOnSale(seats: 10);
+    $event->offers()->update(['bus_count' => null, 'seats_per_bus' => null]);
+
+    $order = paidOrder($event->fresh(['boardingPoints', 'venue']), 10);
+    $more = paidOrder($event->fresh(['boardingPoints', 'venue']), 5);
+
+    expect($order->passes)->toHaveCount(10)
+        ->and($more->passes)->toHaveCount(5)
+        ->and(app(CapacityService::class)->remaining($event, Offer::Standard, PassType::RoundTrip))->toBeNull();
+
+    $this->getJson("/api/v1/events/{$event->id}")->assertOk()->assertJsonPath('data.offers.0.remaining.aller_retour', null);
 });

@@ -51,7 +51,7 @@ class ApplyPaymentResult
                 $this->capacity->lockOffer($order->event, $order->offer);
                 $remaining = $this->capacity->remaining($order->event, $order->offer, $order->pass_type);
 
-                if ($remaining === null || $remaining < $order->quantity) {
+                if ($remaining !== null && $remaining < $order->quantity) {
                     $order->update(['status' => OrderStatus::RefundRequired]);
                     $order->passes()->where('status', PassStatus::PendingPayment)->update(['status' => PassStatus::Expired]);
                     AuditLog::record('late_payment_refund_required', $order, [], ['payment' => $payment->provider_reference]);

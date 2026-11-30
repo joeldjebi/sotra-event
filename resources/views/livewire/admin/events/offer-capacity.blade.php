@@ -2,7 +2,7 @@
     <form wire:submit="save">
         <div>
             <h2 class="text-title-3">Bus et places par offre</h2>
-            <p class="text-[13px] text-ink-secondary">Capacité de chaque offre = bus × places par bus. La vente d'une offre s'arrête quand elle est atteinte. Laissez vide pour reprendre les lignes par défaut de {{ $event->company->name }} ou laisser la compagnie la fixer.</p>
+            <p class="text-[13px] text-ink-secondary">Facultatif : en général fixé vers J-2, quand les ventes donnent une idée du besoin. Capacité = bus × places par bus ; une fois fixée, la vente de l'offre s'arrête quand elle est atteinte. Vide : vente sans limite de places, capacité reprise des lignes de {{ $event->company->name }} à l'ouverture de la vente quand elles desservent le lieu, ou fixée plus tard par la compagnie.</p>
         </div>
 
         @if ($offers->isEmpty())

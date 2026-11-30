@@ -52,14 +52,14 @@ class MissionPlanner
                 /** @var EventOffer|null $eventOffer */
                 $eventOffer = $offers->get($row['offer']->value);
 
-                if ($eventOffer?->seats_per_bus === null) {
-                    $warnings[] = "{$row['offer']->label()} : places par bus non définies (Plan de transport, capacité).";
-
+                if ($eventOffer === null) {
                     continue;
                 }
 
-                $needed = (int) ceil($row['passengers'] / $eventOffer->seats_per_bus);
-                [$added, $deleted] = $this->syncMissions($event, $row['point'], $row['offer'], $row['direction'], $needed, $eventOffer->seats_per_bus);
+                // Places par bus pas encore fixées pour l'événement : celles de la compagnie pour cette offre.
+                $seatsPerBus = $eventOffer->seats_per_bus ?? $event->company->seatsPerBus($row['offer']);
+                $needed = (int) ceil($row['passengers'] / $seatsPerBus);
+                [$added, $deleted] = $this->syncMissions($event, $row['point'], $row['offer'], $row['direction'], $needed, $seatsPerBus);
                 $created += $added;
                 $removed += $deleted;
             }

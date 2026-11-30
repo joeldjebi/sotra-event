@@ -105,3 +105,15 @@ it('refuse de planifier un événement en brouillon', function () {
 
     expect(fn () => app(MissionPlanner::class)->plan($this->event))->toThrow(ValidationException::class);
 });
+
+it('génère les missions avec les places par bus de la compagnie quand l\'événement n\'en a pas', function () {
+    $event = eventOnSale(seats: 10);
+    $event->offers()->update(['bus_count' => null, 'seats_per_bus' => null]);
+    $event->company->update(['seats_per_bus' => ['standard' => 4, 'premium' => 40, 'gold' => 30]]);
+    paidOrder($event->fresh(['boardingPoints', 'venue']), 6);
+
+    $result = app(MissionPlanner::class)->plan($event->fresh());
+
+    expect($result['warnings'])->toBe([])
+        ->and($event->missions()->where('direction', 'aller')->count())->toBe(2);
+});

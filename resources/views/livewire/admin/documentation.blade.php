@@ -106,7 +106,7 @@
                 <li><strong>Aller-retour obligatoire</strong> pour chaque zone utilisée par un point et chaque offre cochée.</li>
                 <li><strong>Aller simple et retour simple</strong> : plus de la moitié de l'aller-retour, sans le dépasser. Case vide = ce type de Pass n'est pas vendu pour cette zone et cette offre.</li>
                 <li>En cas d'erreur, un encadré rouge liste chaque montant à corriger avec la fourchette attendue.</li>
-                <li><strong>Bus et places par offre</strong> (sous la grille) : nombre de bus × places par bus = capacité de l'offre ; la vente s'arrête quand elle est atteinte. Laissée vide, elle est reprise des lignes par défaut de la compagnie, ou fixée par la compagnie dans son Plan de transport. Elle ne descend jamais sous les places déjà vendues. Un avertissement orange signale une flotte insuffisante ou pas encore saisie.</li>
+                <li><strong>Bus et places par offre</strong> (sous la grille, <strong>facultatif</strong>) : nombre de bus × places par bus = capacité de l'offre. On la fixe en général vers J-2, quand les ventes donnent une idée du besoin. Tant qu'elle est vide, l'offre se vend sans limite de places ; une fois fixée, la vente s'arrête quand elle est atteinte. Si la compagnie a des lignes vers le lieu, elle est reprise de ces lignes à l'ouverture de la vente. La compagnie peut aussi la fixer dans son Plan de transport, même en vente. Elle ne descend jamais sous les places déjà vendues. Un avertissement orange signale une flotte insuffisante ou pas encore saisie.</li>
             </ul>
 
             <h3 class="{{ $h3 }}">Étape 4 · Canaux &amp; publication</h3>
@@ -128,8 +128,8 @@
                         <li>Sinon, la compagnie reçoit la proposition dans « Événements proposés » : elle accepte, ou ouvre une négociation (tarifs, volume) à laquelle on répond dans le panneau.</li>
                     </ul>
                 </li>
-                <li><strong>Bus et places</strong> : fixés à l'étape 3 par l'admin, repris des lignes, ou saisis par la compagnie.</li>
-                <li><strong>Ouvrir la vente</strong> : possible quand l'événement est accepté et que toute la liste de contrôle est verte (informations, points, grille, canaux et zones, acceptation, bus et places).</li>
+                <li><strong>Bus et places</strong> (facultatif à ce stade) : fixés à l'étape 3 par l'admin, repris des lignes, ou saisis par la compagnie, en général vers J-2.</li>
+                <li><strong>Ouvrir la vente</strong> : possible quand l'événement est accepté et que la liste de contrôle est verte (informations, points, grille, canaux et zones, acceptation). Les bus et places ne sont pas exigés.</li>
                 <li><strong>Visible dans l'application</strong> quand il est en vente, que le canal « Application mobile » est coché et que sa fin n'est pas passée.</li>
             </ol>
         </x-ui.card>
@@ -140,7 +140,8 @@
             <ul class="{{ $list }}">
                 <li><strong>Modifications</strong> : informations, points, grille, capacité et publication restent modifiables. Les Pass vendus gardent leur prix ; les spectateurs ne sont pas prévenus.</li>
                 <li><strong>Annuler ou reporter…</strong> (bas du panneau de droite de l'événement) : annulation de l'événement ou d'un départ avec remboursement intégral, ou report à une nouvelle date ; les détenteurs de Pass sont prévenus par SMS et notification.</li>
-                <li><strong>Côté compagnie</strong> : <em>Plan de transport</em> → « Générer les missions » d'après les ventes ; <em>Bus &amp; affectations</em> → bus, chauffeur, convoyeur et terminal par mission, bus de réserve et équipes techniques ; le jour J, <em>Exploitation en direct</em>.</li>
+                <li><strong>Vers J-2</strong> : fixer bus × places par offre (étape 3, ou Plan de transport de la compagnie) d'après les ventes ; à partir de là, la vente s'arrête quand la capacité est atteinte.</li>
+                <li><strong>Côté compagnie</strong> : <em>Plan de transport</em> → « Générer les missions » d'après les ventes (avec les places par bus de la compagnie si celles de l'événement ne sont pas fixées) ; <em>Bus &amp; affectations</em> → bus, chauffeur, convoyeur et terminal par mission, bus de réserve et équipes techniques ; le jour J, <em>Exploitation en direct</em>.</li>
                 <li><strong>Suivi ACCES TRANS</strong> : <a href="{{ route('admin.sales') }}" class="{{ $link }}">Ventes</a>, <a href="{{ route('admin.operations') }}" class="{{ $link }}">Supervision en direct</a>, <a href="{{ route('admin.passes') }}" class="{{ $link }}">Pass &amp; ventes</a>, <a href="{{ route('admin.payouts') }}" class="{{ $link }}">Reversements</a>.</li>
             </ul>
         </x-ui.card>

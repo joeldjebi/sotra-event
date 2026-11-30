@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\DropZoneUsage;
 use App\Enums\EventStatus;
+use App\Enums\Offer;
 use App\Enums\PassType;
 use App\Models\Event;
 
@@ -16,7 +17,7 @@ class EventReadiness
     public function __construct(private readonly CompanyDefaultLines $defaultLines) {}
 
     /**
-     * @return array<string, array{label: string, ok: bool, problems: list<string>}>
+     * @return array<string, array{label: string, ok: bool, problems: list<string>, notes: list<string>}>
      */
     public function checks(Event $event): array
     {
@@ -30,7 +31,7 @@ class EventReadiness
             'publication' => $this->section('Canaux & publication', $this->publicationProblems($event)),
             'acceptance' => $this->section('Acceptation par la compagnie', $automatic || in_array($event->status, [EventStatus::Accepted, EventStatus::OnSale], true)
                 ? [] : ['La compagnie n\'a pas encore accepté l\'événement.']),
-            'capacity' => $this->section('Bus et places par offre', $this->capacityProblems($event, $automatic)),
+            'capacity' => $this->section('Bus et places par offre (facultatif)', [], $this->capacityNotes($event, $automatic)),
         ];
     }
 
@@ -49,7 +50,8 @@ class EventReadiness
     }
 
     /**
-     * Ouverture de la vente (AD-05) : les 4 étapes complètes, événement accepté, bus et places définis.
+     * Ouverture de la vente (AD-05) : les 4 étapes complètes et l'événement accepté. Bus et places par offre
+     * restent facultatifs : sans eux, la vente n'a pas de limite de places ; ils se fixent en général vers J-2.
      */
     public function canOpenSale(Event $event): bool
     {
@@ -67,12 +69,13 @@ class EventReadiness
     }
 
     /**
-     * @param  list<string>  $problems
-     * @return array{label: string, ok: bool, problems: list<string>}
+     * @param  list<string>  $problems  ce qui bloque
+     * @param  list<string>  $notes  informations non bloquantes
+     * @return array{label: string, ok: bool, problems: list<string>, notes: list<string>}
      */
-    private function section(string $label, array $problems): array
+    private function section(string $label, array $problems, array $notes = []): array
     {
-        return ['label' => $label, 'ok' => $problems === [], 'problems' => $problems];
+        return ['label' => $label, 'ok' => $problems === [], 'problems' => $problems, 'notes' => $notes];
     }
 
     /**
@@ -165,28 +168,24 @@ class EventReadiness
     }
 
     /**
+     * Offres sans capacité : vendues sans limite de places tant que bus et places ne sont pas fixés.
+     *
      * @return list<string>
      */
-    private function capacityProblems(Event $event, bool $automatic): array
+    private function capacityNotes(Event $event, bool $automatic): array
     {
-        if ($event->offers->isEmpty()) {
-            return ['Aucune offre active.'];
-        }
+        $notes = [];
 
-        $problems = [];
-
-        foreach ($event->offers as $offer) {
+        foreach ($event->offers->sortBy(fn ($offer) => array_search($offer->offer, Offer::ordered(), true)) as $offer) {
             if ($offer->capacity() !== null) {
                 continue;
             }
 
-            if (! $automatic) {
-                $problems[] = "{$offer->offer->label()} : indiquez les bus et places par bus (étape 3), ou attendez que la compagnie les fixe (RG-08).";
-            } elseif ($this->defaultLines->capacityFor($event, $offer->offer) === null) {
-                $problems[] = "{$offer->offer->label()} : aucun bus dans les lignes de la compagnie reprises comme points d'embarquement.";
-            }
+            $notes[] = $automatic && $this->defaultLines->capacityFor($event, $offer->offer) !== null
+                ? "{$offer->offer->label()} : sera reprise des lignes de la compagnie à l'ouverture de la vente."
+                : "{$offer->offer->label()} : non fixée, vente sans limite de places (à fixer vers J-2).";
         }
 
-        return $problems;
+        return $notes;
     }
 }

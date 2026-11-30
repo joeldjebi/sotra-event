@@ -210,5 +210,6 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 |---|---|
 | 30/11/2026 | Catégories d'événements : `GET /categories` et champ `category` des événements. `GET /events` renvoie toutes les informations de chaque événement et accepte des filtres facultatifs (`category`, `date_from`, `date_to`, `commune`, `venue_id`, `offer`, `max_price`, `featured`). |
 | 30/11/2026 | Les offres gardent leurs codes (`standard`, `premium`, `gold`), mais leur `label`, leur `tagline` et leur ordre dans `offers` sont réglés par ACCES TRANS : affichez-les tels que l'API les renvoie, sans les coder en dur. |
+| 30/11/2026 | `offers[].remaining` à `null` : la capacité de l'offre n'est pas encore fixée et l'offre se vend **sans limite de places** (auparavant, elle n'était pas vendable). Affichez l'offre normalement, sans compteur de places. |
 | 13/11/2026 | **Obligatoire** : `POST /orders` exige `accept_terms: true` (CGV et politique de confidentialité) ; liens dans `terms` du détail d'un événement. |
 | 13/11/2026 | Annulation et remboursement (`POST /passes/{pass}/cancel`, champs `cancellation` et `refund`), avis et réclamations, API du service technique, réponse 503 `SMS_NOT_SENT`. |

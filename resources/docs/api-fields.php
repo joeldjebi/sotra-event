@@ -142,7 +142,7 @@ return [
         'pickup_zones' => ['Zones de reprise du retour.'],
         'offers' => ['Offres en vente, avec la grille de prix et les places restantes.'],
         'offers[].prices' => ['Prix par zone et type de Pass, en FCFA hors frais.'],
-        'offers[].remaining' => ['Places restantes par type de Pass.'],
+        'offers[].remaining' => ['Places restantes par type de Pass. `null` : capacité pas encore fixée, pas de limite de places (la capacité se fixe en général vers J-2).'],
         'tagline' => ['Phrase d’accroche de l’offre, réglée par ACCES TRANS (peut changer).'],
         'category' => ['Catégorie de l’événement (`GET /categories`).'],
         'category.slug' => ['Identifiant texte de la catégorie, utilisable dans `?category=`.', 'concert'],

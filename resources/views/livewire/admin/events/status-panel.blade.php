@@ -26,6 +26,9 @@
                         @foreach (array_slice($check['problems'], 0, 3) as $problem)
                             <p wire:key="problem-{{ $key }}-{{ $loop->index }}" class="text-[12px] text-ink-secondary">{{ $problem }}</p>
                         @endforeach
+                        @foreach ($check['notes'] ?? [] as $note)
+                            <p wire:key="note-{{ $key }}-{{ $loop->index }}" class="text-[12px] text-ink-tertiary">{{ $note }}</p>
+                        @endforeach
                     </div>
                 </li>
             @endforeach

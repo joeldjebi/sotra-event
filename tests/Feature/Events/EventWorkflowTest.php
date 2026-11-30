@@ -95,10 +95,12 @@ it('mène un événement de la proposition à l\'ouverture de la vente (P1)', fu
     Livewire::test(ProposedEvents::class)->call('accept', $this->event->id);
     expect($this->event->fresh()->status)->toBe(EventStatus::Accepted);
 
-    // 4. Vente impossible tant que la capacité n'est pas définie (AD-05, RG-08)
+    // 4. Bus et places facultatifs : la vente pourrait s'ouvrir sans eux (vente sans limite de places)
     $this->actingAs($this->admin);
-    expect(app(EventReadiness::class)->canOpenSale($this->event->fresh()))->toBeFalse();
-    Livewire::test(StatusPanel::class, ['event' => $this->event->fresh()])->call('openSale')->assertHasErrors('event');
+    $capacityCheck = app(EventReadiness::class)->checks($this->event->fresh())['capacity'];
+    expect(app(EventReadiness::class)->canOpenSale($this->event->fresh()))->toBeTrue()
+        ->and($capacityCheck['ok'])->toBeTrue()
+        ->and($capacityCheck['notes'][0])->toContain('vente sans limite de places');
 
     // 5. L'exploitation fixe bus et places par offre
     $this->actingAs(userWithRole(Role::Operations, ['company_id' => $this->company->id]));

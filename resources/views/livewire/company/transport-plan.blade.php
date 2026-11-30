@@ -1,7 +1,7 @@
 <div class="space-y-6">
     <x-ui.alert tone="info">
-        Avant l'ouverture des ventes, indiquez pour chaque offre le nombre de bus et de places par bus.
-        La vente d'une offre s'arrête quand sa capacité est atteinte (RG-08). La répartition des bus par point se fera selon les ventes.
+        Indiquez pour chaque offre le nombre de bus et de places par bus, en général vers J-2, quand les ventes donnent une idée du besoin.
+        Tant qu'elle n'est pas fixée, l'offre se vend sans limite de places ; ensuite, la vente s'arrête quand la capacité est atteinte (RG-08).
     </x-ui.alert>
 
     @forelse ($events as $event)

@@ -71,13 +71,10 @@ class CreateOrder
                 throw new ApiException("L'offre {$offer->label()} n'est pas proposée pour cet événement.", 'OFFER_UNAVAILABLE');
             }
 
+            // Capacité pas encore fixée (bus et places se décident vers J-2) : pas de limite de places.
             $remaining = $this->capacity->remaining($event, $offer, $type);
 
-            if ($remaining === null) {
-                throw new ApiException('La capacité de cette offre n\'est pas encore définie.', 'OFFER_UNAVAILABLE');
-            }
-
-            if ($remaining < $quantity) {
+            if ($remaining !== null && $remaining < $quantity) {
                 throw new ApiException(
                     $remaining === 0 ? "Plus de place en {$offer->label()} pour cet événement." : "Il ne reste que {$remaining} place(s) en {$offer->label()}.",
                     'CAPACITY_REACHED',
