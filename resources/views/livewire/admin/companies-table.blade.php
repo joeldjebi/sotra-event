@@ -36,14 +36,27 @@
                 <td class="text-right tabular-nums">{{ $company->users_count }}</td>
                 <td class="text-right tabular-nums">{{ $company->buses_count }}</td>
                 <td><x-ui.badge :tone="$company->is_active ? 'success' : 'neutral'">{{ $company->is_active ? 'Active' : 'Inactive' }}</x-ui.badge></td>
-                <td class="text-right whitespace-nowrap" x-data="{ menu: false }">
+                <td class="text-right whitespace-nowrap" x-data="{
+                        menu: false,
+                        top: 0,
+                        right: 0,
+                        toggle() {
+                            const box = this.$refs.trigger.getBoundingClientRect();
+                            this.top = box.bottom + 8;
+                            this.right = window.innerWidth - box.right;
+                            this.menu = ! this.menu;
+                        },
+                    }" x-on:scroll.window="menu = false" x-on:resize.window="menu = false">
                     <div class="relative inline-block text-left">
                         <x-ui.button variant="secondary" size="sm" type="button" wire:click="edit({{ $company->id }})">Modifier</x-ui.button>
-                        <button type="button" class="ml-1 inline-grid size-8 place-items-center rounded-full bg-fill text-ink-secondary transition hover:bg-fill-strong hover:text-ink active:scale-90" x-on:click="menu = !menu" aria-label="Plus d'actions" :aria-expanded="menu">
+                        <button type="button" class="ml-1 inline-grid size-8 place-items-center rounded-full bg-fill text-ink-secondary transition hover:bg-fill-strong hover:text-ink active:scale-90" x-ref="trigger" x-on:click="toggle()" aria-label="Plus d'actions" :aria-expanded="menu">
                             <svg class="size-4" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
                         </button>
-                        <div x-cloak x-show="menu" x-on:click.outside="menu = false" x-transition.origin.top.right
-                             class="ui-popover elevated absolute right-0 z-20 mt-2 w-60 p-1.5 text-left" role="menu">
+                        {{-- Position fixe : le menu sort du cadre du tableau (qui masque ce qui dépasse) et passe au-dessus de tout. --}}
+                        <div x-cloak x-show="menu" x-on:click.outside="if (! $refs.trigger.contains($event.target)) menu = false" x-transition.origin.top.right
+                             :style="`top: ${top}px; right: ${right}px`"
+                             class="ui-popover elevated fixed z-[80] w-60 p-1.5 text-left" role="menu">
+                            <a href="{{ route('admin.companies.lines', ['companyId' => $company->id]) }}" role="menuitem" class="flex h-9 w-full items-center rounded-[8px] px-2.5 text-left text-[14px] transition-colors hover:bg-brand hover:text-white">Lignes de bus par défaut</a>
                             <button type="button" role="menuitem" class="flex h-9 w-full items-center rounded-[8px] px-2.5 text-left text-[14px] transition-colors hover:bg-brand hover:text-white" wire:click="createAdmin({{ $company->id }})" x-on:click="menu = false">Créer l'administrateur</button>
                             <button type="button" role="menuitem" class="flex h-9 w-full items-center rounded-[8px] px-2.5 text-left text-[14px] transition-colors hover:bg-brand hover:text-white" wire:click="toggleActive({{ $company->id }})"
                                     wire:confirm="{{ $company->is_active ? 'Désactiver cette compagnie ?' : 'Réactiver cette compagnie ?' }}" x-on:click="menu = false">{{ $company->is_active ? 'Désactiver la compagnie' : 'Réactiver la compagnie' }}</button>

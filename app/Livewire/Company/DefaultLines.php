@@ -10,8 +10,10 @@ use App\Models\CompanyLine;
 use App\Models\Scopes\CompanyScope;
 use App\Models\Venue;
 use Clickbar\Magellan\Data\Geometries\Point;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -19,10 +21,16 @@ use Livewire\Component;
  * habituels (plusieurs par commune), chacun vers une destination (un lieu d'événement, ou tous les lieux), avec
  * ses bus par offre ; plus les places par bus de chaque offre. Une compagnie qui a des lignes vers le lieu d'un
  * événement accepte d'office cet événement.
+ *
+ * Aussi ouvert à l'admin ACCES TRANS (Compagnies › Lignes de bus par défaut) pour gérer les lignes d'une compagnie.
  */
 class DefaultLines extends Component
 {
     use AuthorizesPermission;
+
+    /** Compagnie gérée : la sienne pour un utilisateur de compagnie, celle choisie pour l'admin. */
+    #[Locked]
+    public int $companyId;
 
     public bool $showForm = false;
 
@@ -47,16 +55,17 @@ class DefaultLines extends Component
 
     protected function permission(): Permission
     {
-        return Permission::OperationsView;
+        return $this->managedByAdmin() ? Permission::CompaniesManage : Permission::OperationsView;
     }
 
     protected function managePermission(): Permission
     {
-        return Permission::OperationsManage;
+        return $this->managedByAdmin() ? Permission::CompaniesManage : Permission::OperationsManage;
     }
 
-    public function mount(): void
+    public function mount(?int $companyId = null): void
     {
+        $this->companyId = CompanyScope::currentCompanyId() ?? $companyId ?? abort(404);
         $company = $this->company();
 
         foreach (Offer::cases() as $offer) {
@@ -77,7 +86,7 @@ class DefaultLines extends Component
     public function edit(int $lineId): void
     {
         $this->authorizeManage();
-        $line = CompanyLine::query()->findOrFail($lineId);
+        $line = $this->lines()->findOrFail($lineId);
         $this->resetValidation();
         $this->editingId = $line->id;
         $this->commune_code = $line->commune_code;
@@ -98,7 +107,7 @@ class DefaultLines extends Component
             'place' => [
                 'required', 'string', 'max:120',
                 Rule::unique('company_lines', 'place')
-                    ->where('company_id', CompanyScope::currentCompanyId())
+                    ->where('company_id', $this->companyId)
                     ->where('commune_code', $this->commune_code)
                     ->where(fn ($query) => $this->venue_id === '' ? $query->whereNull('venue_id') : $query->where('venue_id', (int) $this->venue_id))
                     ->ignore($this->editingId),
@@ -111,13 +120,14 @@ class DefaultLines extends Component
             'place.unique' => 'Cette ligne existe déjà (même lieu d\'embarquement et même destination).',
         ], ['commune_code' => 'commune', 'venue_id' => 'destination', 'place' => 'lieu d\'embarquement', 'buses.*' => 'nombre de bus']);
 
-        $line = CompanyLine::query()->updateOrCreate(['id' => $this->editingId], [
+        $line = $this->editingId !== null ? $this->lines()->findOrFail($this->editingId) : new CompanyLine(['company_id' => $this->companyId]);
+        $line->fill([
             'commune_code' => $this->commune_code,
             'venue_id' => $this->venue_id !== '' ? (int) $this->venue_id : null,
             'place' => $this->place,
             'location' => Point::makeGeodetic((float) $this->latitude, (float) $this->longitude),
             'bus_counts' => collect(Offer::cases())->mapWithKeys(fn (Offer $offer) => [$offer->value => (int) ($this->buses[$offer->value] ?? 0)])->all(),
-        ]);
+        ])->save();
 
         $this->showForm = false;
         $this->notify("Ligne {$line->label()} enregistrée.");
@@ -126,7 +136,7 @@ class DefaultLines extends Component
     public function delete(int $lineId): void
     {
         $this->authorizeManage();
-        $line = CompanyLine::query()->findOrFail($lineId);
+        $line = $this->lines()->findOrFail($lineId);
         $line->delete();
         $this->notify("Ligne {$line->label()} supprimée.");
     }
@@ -156,14 +166,32 @@ class DefaultLines extends Component
 
     private function company(): Company
     {
-        return Company::query()->findOrFail(CompanyScope::currentCompanyId());
+        return Company::query()->findOrFail($this->companyId);
+    }
+
+    /**
+     * @return HasMany<CompanyLine, Company>
+     */
+    private function lines(): HasMany
+    {
+        return $this->company()->lines();
+    }
+
+    /**
+     * Utilisateur ACCES TRANS (sans compagnie) : gère les lignes de la compagnie choisie.
+     */
+    private function managedByAdmin(): bool
+    {
+        return CompanyScope::currentCompanyId() === null;
     }
 
     public function render(): View
     {
-        $lines = CompanyLine::query()->with('venue')->orderBy('place')->get()->groupBy('commune_code');
+        $lines = $this->lines()->with('venue')->orderBy('place')->get()->groupBy('commune_code');
 
         return view('livewire.company.default-lines', [
+            'company' => $this->company(),
+            'managedByAdmin' => $this->managedByAdmin(),
             'communes' => $this->communes(),
             'linesByCommune' => $lines,
             'venues' => Venue::query()->orderBy('name')->pluck('name', 'id')->mapWithKeys(fn (string $name, int $id) => [(string) $id => $name])->all(),

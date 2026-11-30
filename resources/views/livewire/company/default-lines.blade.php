@@ -1,7 +1,17 @@
 <div class="space-y-6">
+    @if ($managedByAdmin)
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h2 class="text-title-3">{{ $company->name }}</h2>
+                <p class="text-[13px] text-ink-secondary">Lignes de bus par défaut gérées par ACCES TRANS pour le compte de la compagnie.</p>
+            </div>
+            <x-ui.button variant="secondary" size="sm" :href="route('admin.companies')">Retour aux compagnies</x-ui.button>
+        </div>
+    @endif
+
     <x-ui.alert tone="info">
-        Définissez vos lignes habituelles : dans chaque commune, un ou plusieurs lieux d'embarquement, chacun vers une destination
-        (un lieu d'événement, ou tous les lieux) avec son nombre de bus par offre. Un événement dont le lieu est desservi par vos lignes
+        Définissez les lignes habituelles de la compagnie : dans chaque commune, un ou plusieurs lieux d'embarquement, chacun vers une destination
+        (un lieu d'événement, ou tous les lieux) avec son nombre de bus par offre. Un événement dont le lieu est desservi par ces lignes
         est <strong>accepté d'office</strong> : ses points d'embarquement et sa capacité (bus × places) sont repris de ces lignes. Vous pouvez ensuite ajuster la capacité d'un événement dans le plan de transport.
     </x-ui.alert>
 

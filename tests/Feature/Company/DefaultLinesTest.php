@@ -231,3 +231,41 @@ it('garde la proposition et la négociation pour une compagnie sans lignes par d
 
     expect($this->event->fresh()->status)->toBe(EventStatus::Proposed);
 });
+
+it('permet à l\'admin de gérer les lignes par défaut d\'une compagnie', function () {
+    $this->actingAs(userWithRole(Role::Operator));
+    $this->get(route('admin.companies.lines', ['companyId' => $this->company->id]))->assertOk()->assertSee($this->company->name);
+
+    $other = CompanyLine::factory()->create(['place' => 'Ligne d\'une autre compagnie']);
+
+    Livewire::test(DefaultLines::class, ['companyId' => $this->company->id])
+        ->assertDontSee('Ligne d\'une autre compagnie')
+        ->call('create', 'ABO')
+        ->set('place', 'Gare d\'Abobo')
+        ->set('latitude', '5.42')
+        ->set('longitude', '-4.02')
+        ->set('buses.standard', '5')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->call('edit', $other->id)
+        ->assertNotFound();
+
+    expect($this->company->lines()->sole()->place)->toBe('Gare d\'Abobo');
+});
+
+it('limite une compagnie à ses propres lignes, quel que soit l\'identifiant passé', function () {
+    $other = Company::factory()->create();
+    $this->actingAs(userWithRole(Role::Operations, ['company_id' => $this->company->id]));
+
+    Livewire::test(DefaultLines::class, ['companyId' => $other->id])->assertSet('companyId', $this->company->id);
+    $this->get(route('admin.companies.lines', ['companyId' => $other->id]))->assertForbidden();
+});
+
+it('affiche le menu d\'actions des compagnies hors du cadre du tableau, avec le lien vers les lignes', function () {
+    $this->actingAs(userWithRole(Role::Operator));
+
+    $this->get(route('admin.companies'))
+        ->assertOk()
+        ->assertSee('fixed z-[80]', false)
+        ->assertSee(route('admin.companies.lines', ['companyId' => $this->company->id]), false);
+});

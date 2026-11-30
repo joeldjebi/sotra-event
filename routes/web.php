@@ -104,6 +104,11 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::get('evenements/{event}/annulation', [EventEditorController::class, 'disruption'])->name('events.disruption');
             });
             LivewirePage::route('compagnies', 'companies', 'admin.companies-table', 'Compagnies', Permission::CompaniesManage);
+            Route::get('compagnies/{companyId}/lignes', fn (int $companyId) => view('pages.livewire', [
+                'livewireComponent' => 'company.default-lines',
+                'parameters' => ['companyId' => $companyId],
+                'title' => 'Lignes de bus par défaut',
+            ]))->whereNumber('companyId')->middleware('can:'.Permission::CompaniesManage->value)->name('companies.lines');
             LivewirePage::route('promoteurs', 'promoters', 'admin.promoters-table', 'Promoteurs', Permission::PromotersView);
             Route::get('promoteurs/{promoter}/justificatifs/{document}', PromoterDocumentController::class)
                 ->middleware('can:'.Permission::PromotersView->value)->name('promoters.document');
