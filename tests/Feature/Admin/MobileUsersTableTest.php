@@ -34,7 +34,7 @@ it('liste les convoyeurs et techniciens de toutes les compagnies, sans les chauf
 
     Livewire::test(MobileUsersTable::class)
         ->set('tab', 'personnel')
-        ->assertSee(['Moussa Bamba', 'Mot de passe à changer', 'Ali Traoré', 'Sans mot de passe'])
+        ->assertSee(['Moussa Bamba', 'Mot de passe initial', 'Ali Traoré', 'Sans mot de passe'])
         ->assertDontSee('Koffi Chauffeur')
         ->set('company', (string) $sotra->id)
         ->assertSee('Moussa Bamba')

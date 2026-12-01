@@ -199,4 +199,14 @@ class Mission extends Model
     {
         return $this->bus_id !== null && $this->driver_id !== null && $this->conveyor_id !== null;
     }
+
+    /**
+     * Historique des affectations (bus, chauffeur, convoyeur, terminal).
+     *
+     * @return HasMany<MissionAssignmentChange, $this>
+     */
+    public function assignmentChanges(): HasMany
+    {
+        return $this->hasMany(MissionAssignmentChange::class);
+    }
 }

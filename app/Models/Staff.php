@@ -24,6 +24,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string $phone
  * @property string|null $password
  * @property bool $must_change_password
+ * @property bool $password_change_suggested mot de passe remis par la compagnie : le changer est proposé (facultatif)
  * @property string|null $employee_number
  * @property bool $is_active
  * @property int|null $tech_team_id
@@ -47,6 +48,7 @@ class Staff extends Authenticatable
             'role' => StaffRole::class,
             'password' => 'hashed',
             'must_change_password' => 'boolean',
+            'password_change_suggested' => 'boolean',
             'is_active' => 'boolean',
             'last_login_at' => 'datetime',
         ];

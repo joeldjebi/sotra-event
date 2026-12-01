@@ -8,6 +8,7 @@ use App\Livewire\Company\StaffTable;
 use App\Livewire\Company\TechTeamsTable;
 use App\Models\Company;
 use App\Models\Device;
+use App\Models\SmsMessage;
 use App\Models\Staff;
 use App\Models\TechTeam;
 use Illuminate\Http\UploadedFile;
@@ -26,6 +27,7 @@ it('ajoute un convoyeur avec un téléphone normalisé', function () {
         ->set('first_name', 'Moussa')
         ->set('last_name', 'Bamba')
         ->set('phone', '07 00 00 00 01')
+        ->set('password', '40718263')
         ->call('save')
         ->assertHasNoErrors();
 
@@ -42,6 +44,7 @@ it('refuse un téléphone déjà attribué, même dans une autre compagnie', fun
         ->set('first_name', 'A')
         ->set('last_name', 'B')
         ->set('phone', '0700000001')
+        ->set('password', '40718263')
         ->call('save')
         ->assertHasErrors('phone');
 });
@@ -116,7 +119,7 @@ it('bloque un terminal et déconnecte la personne qui l\'utilise', function () {
     expect($device->fresh()->status)->toBe(DeviceStatus::Active);
 });
 
-it('génère le mot de passe initial d\'un convoyeur, affiché une seule fois et à changer', function () {
+it('crée un convoyeur avec le mot de passe de 8 chiffres fixé par la compagnie et lui envoie ses accès par SMS', function () {
     $component = Livewire::test(StaffTable::class)
         ->call('create')
         ->set('role', 'convoyeur')
@@ -124,16 +127,34 @@ it('génère le mot de passe initial d\'un convoyeur, affiché une seule fois et
         ->set('last_name', 'Bamba')
         ->set('phone', '0700000001')
         ->call('save')
+        ->assertHasErrors(['password' => 'required'])
+        ->set('password', '1234abcd')
+        ->call('save')
+        ->assertHasErrors('password')
+        ->set('password', '12345678')
+        ->call('save')
+        ->assertHasErrors('password')
+        ->set('password', '40718263')
+        ->call('save')
         ->assertHasNoErrors();
 
     $staff = Staff::query()->sole();
-    $password = $component->get('issuedCredentials.password');
+    $sms = SmsMessage::query()->where('to', '+2250700000001')->sole();
 
-    expect($password)->toBeString()->toHaveLength(12)
-        ->and(Hash::check($password, $staff->password))->toBeTrue()
-        ->and($staff->must_change_password)->toBeTrue();
+    expect(Hash::check('40718263', $staff->password))->toBeTrue()
+        ->and($staff->must_change_password)->toBeFalse()
+        ->and($staff->password_change_suggested)->toBeTrue()
+        ->and($component->get('issuedCredentials.sms_sent'))->toBeTrue()
+        ->and($component->get('issuedCredentials.password'))->toBeNull()
+        // Mot de passe masqué dans le journal des SMS.
+        ->and($sms->body)->toContain('ACCES TRANS Pro')->toContain('0700000001')->toContain('••••••••')->not->toContain('40718263');
 
-    $component->call('dismissCredentials')->assertSet('issuedCredentials', null);
+    // Modification sans mot de passe : inchangé, pas de nouveau SMS.
+    $component->call('edit', $staff->id)->set('first_name', 'Moussa K.')->call('save')->assertHasNoErrors();
+    expect(SmsMessage::query()->count())->toBe(1)->and(Hash::check('40718263', $staff->refresh()->password))->toBeTrue();
+
+    $component->call('generatePassword');
+    expect($component->get('password'))->toMatch('/^\d{8}$/');
 });
 
 it('ne donne pas de mot de passe à un chauffeur', function () {
@@ -144,27 +165,35 @@ it('ne donne pas de mot de passe à un chauffeur', function () {
         ->set('last_name', 'Yao')
         ->set('phone', '0700000002')
         ->call('save')
+        ->assertHasNoErrors()
         ->assertSet('issuedCredentials', null);
 
     expect(Staff::query()->sole()->password)->toBeNull();
 });
 
-it('génère un nouveau mot de passe et déconnecte les appareils du membre', function () {
+it('change le mot de passe d\'un membre, l\'envoie par SMS et déconnecte ses appareils', function () {
     $staff = Staff::factory()->for($this->company)->role(StaffRole::Technician)->create(['password' => 'Ancien2026']);
     $staff->createToken('PDA', ['tech']);
 
-    $password = Livewire::test(StaffTable::class)
-        ->call('resetPassword', $staff->id)
-        ->get('issuedCredentials.password');
+    Livewire::test(StaffTable::class)
+        ->call('changePassword', $staff->id)
+        ->set('password', '123')
+        ->call('savePassword')
+        ->assertHasErrors('password')
+        ->set('password', '58201946')
+        ->call('savePassword')
+        ->assertHasNoErrors()
+        ->assertSet('showPassword', false);
 
-    expect(Hash::check($password, $staff->refresh()->password))->toBeTrue()
-        ->and($staff->must_change_password)->toBeTrue()
-        ->and($staff->tokens()->count())->toBe(0);
+    expect(Hash::check('58201946', $staff->refresh()->password))->toBeTrue()
+        ->and($staff->password_change_suggested)->toBeTrue()
+        ->and($staff->tokens()->count())->toBe(0)
+        ->and(SmsMessage::query()->where('to', $staff->phone)->exists())->toBeTrue();
 });
 
 it('interdit à la direction générale de générer un mot de passe', function () {
     $staff = Staff::factory()->for($this->company)->create();
     $this->actingAs(userWithRole(Role::GeneralManagement, ['company_id' => $this->company->id]));
 
-    Livewire::test(StaffTable::class)->call('resetPassword', $staff->id)->assertForbidden();
+    Livewire::test(StaffTable::class)->call('changePassword', $staff->id)->assertForbidden();
 });

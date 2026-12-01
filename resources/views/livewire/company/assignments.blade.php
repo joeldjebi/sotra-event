@@ -21,7 +21,7 @@
     @else
         <div class="flex items-center gap-3">
             <x-ui.badge :tone="$staffed === $total ? 'success' : 'warning'">{{ $staffed }} / {{ $total }} missions complètes</x-ui.badge>
-            <p class="text-[13px] text-ink-secondary">Chaque choix est enregistré immédiatement. Un bus ou un membre d'équipage ne peut être que sur une mission {{ $direction }}.</p>
+            <p class="text-[13px] text-ink-secondary">Chaque choix est enregistré immédiatement et historisé. Un bus, un convoyeur : un bus ou un membre d'équipage ne peut être que sur une mission {{ $direction }}. L'affectation peut changer dans la journée ; le convoyeur voit aussitôt sa nouvelle mission dans l'app pro.</p>
         </div>
 
         @foreach ($missionsByPoint as $pointLabel => $missions)
@@ -43,6 +43,9 @@
                                 <x-ui.badge tone="success">Prête</x-ui.badge>
                             @else
                                 <x-ui.badge tone="warning">À compléter</x-ui.badge>
+                            @endif
+                            @if ($mission->assignment_changes_count > 0)
+                                <button type="button" wire:click="history({{ $mission->id }})" class="mt-1 block text-[12px] font-medium text-brand-text hover:underline">Historique ({{ $mission->assignment_changes_count }})</button>
                             @endif
                         </td>
                         <td class="tabular-nums whitespace-nowrap">{{ $mission->planned_departure_at->format('H\hi') }}</td>
@@ -134,4 +137,26 @@
             @endif
         </x-ui.card>
     @endif
+
+    <x-ui.sheet model="showHistory" :title="'Historique des affectations'" :subtitle="$historyMission ? $historyMission->boardingPoint->commune.' · '.$historyMission->offer->label().' n° '.$historyMission->sequence.' · '.$historyMission->direction->label() : null">
+        @if ($historyMission)
+            <ol class="divide-y divide-separator overflow-hidden rounded-[var(--radius-card)] bg-surface text-[14px] ring-1 ring-hairline">
+                @forelse ($historyMission->assignmentChanges as $change)
+                    <li wire:key="change-{{ $change->id }}" class="px-4 py-3">
+                        <div class="flex items-baseline justify-between gap-3">
+                            <p class="font-medium">{{ $change->fieldLabel() }}</p>
+                            <p class="shrink-0 text-[12px] text-ink-tertiary tabular-nums">{{ $change->created_at->translatedFormat('j M · H\hi') }}</p>
+                        </div>
+                        <p class="text-ink-secondary">
+                            <span @class(['line-through' => $change->previous_label])>{{ $change->previous_label ?? 'Aucun' }}</span>
+                            → <span class="font-medium text-ink">{{ $change->new_label ?? 'Retiré' }}</span>
+                        </p>
+                        <p class="text-[12px] text-ink-tertiary">par {{ $change->user?->name ?? 'le système' }}</p>
+                    </li>
+                @empty
+                    <li class="px-4 py-3 text-ink-tertiary">Aucun changement.</li>
+                @endforelse
+            </ol>
+        @endif
+    </x-ui.sheet>
 </div>

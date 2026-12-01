@@ -108,6 +108,7 @@ return [
         'UpdateProfileRequest.email' => ['Facultatif : adresse e-mail du spectateur. `null` pour l’effacer.', 'awa.kone@exemple.ci'],
         'CustomerResource.email' => ['Adresse e-mail du spectateur, si elle a été saisie.', 'awa.kone@exemple.ci'],
         'is_new_account' => ['`true` quand le compte spectateur vient d’être créé (`POST /auth/register/complete`).', false],
+        'password_change_suggested' => ['Personnel : mot de passe reçu par SMS de la compagnie ; proposer de le changer (8 chiffres), avec « Plus tard » : facultatif.', true],
         'must_change_password' => ['`true` pour un membre du personnel qui doit remplacer le mot de passe remis par l’exploitation : ouvrir l’écran de changement (`POST /auth/password`).', false],
         'expires_in' => ['Validité du code en secondes.', 300],
         'resend_in' => ['Délai en secondes avant de pouvoir redemander un code : à afficher en compte à rebours.', 60],

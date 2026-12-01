@@ -8,14 +8,18 @@ use App\Enums\StaffRole;
 use App\Models\Bus;
 use App\Models\Device;
 use App\Models\Mission;
+use App\Models\MissionAssignmentChange;
 use App\Models\Staff;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Affectation d'un bus, d'un chauffeur, d'un convoyeur et d'un terminal à une mission.
  *
  * Contrôles : ressources de la même compagnie, bon rôle, bus utilisable et assez grand pour les passagers
- * affectés, et pas de double affectation sur deux missions simultanées (même événement, même sens).
+ * affectés, et pas de double affectation sur deux missions simultanées (même événement, même sens). Un bus, un
+ * convoyeur : l'affectation peut changer au cours de la journée, chaque changement est historisé
+ * (mission_assignment_changes : avant, après, par qui, quand).
  */
 class MissionAssignment
 {
@@ -68,9 +72,47 @@ class MissionAssignment
             throw ValidationException::withMessages($errors);
         }
 
-        $mission->update(array_intersect_key($assignment, array_flip(['bus_id', 'driver_id', 'conveyor_id', 'device_id'])));
+        $changes = array_intersect_key($assignment, array_flip(['bus_id', 'driver_id', 'conveyor_id', 'device_id']));
+        $previous = $mission->only(array_keys($changes));
+
+        DB::transaction(function () use ($mission, $changes, $previous): void {
+            $mission->update($changes);
+
+            foreach ($changes as $field => $newId) {
+                if ($previous[$field] === $newId) {
+                    continue;
+                }
+
+                MissionAssignmentChange::query()->create([
+                    'mission_id' => $mission->id,
+                    'field' => $field,
+                    'previous_id' => $previous[$field],
+                    'new_id' => $newId,
+                    'previous_label' => $this->label($field, $previous[$field]),
+                    'new_label' => $this->label($field, $newId),
+                    'user_id' => auth('web')->id(),
+                    'created_at' => now(),
+                ]);
+            }
+        });
 
         return $mission;
+    }
+
+    /**
+     * Libellé figé pour l'historique : « Bus 40 · AB-123-CD », « Konan Yao · 07… », « PDA-3 ».
+     */
+    private function label(string $field, ?int $id): ?string
+    {
+        if ($id === null) {
+            return null;
+        }
+
+        return match ($field) {
+            'bus_id' => ($bus = Bus::query()->withoutGlobalScopes()->find($id)) ? trim("Bus {$bus->number} · {$bus->plate}", ' ·') : null,
+            'device_id' => Device::query()->withoutGlobalScopes()->find($id)?->label,
+            default => ($staff = Staff::query()->withoutGlobalScopes()->find($id)) ? "{$staff->fullName()} · {$staff->phone}" : null,
+        };
     }
 
     private function taken(Mission $mission, string $field, int $id): bool

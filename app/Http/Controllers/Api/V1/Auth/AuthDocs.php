@@ -36,7 +36,7 @@ MD;
 - **Login** : `POST /auth/login` avec `phone`, `audience` (`customer` ou `staff`), `password` et `device_name`.
 - **Register avec mot de passe** (spectateur) : `POST /auth/otp` puis `POST /auth/register`.
 - **Mot de passe oublié** : `POST /auth/otp` puis `POST /auth/password/reset`.
-- **Personnel** : mot de passe initial remis par l'exploitation. Tant que `must_change_password` vaut `true`, ouvrir l'écran de changement (`POST /auth/password`) : les autres appels répondent 403 `PASSWORD_CHANGE_REQUIRED`.
+- **Personnel** : mot de passe de **exactement 8 chiffres**, fixé par la compagnie et reçu par SMS. Si `password_change_suggested` vaut `true`, proposer de le changer (`POST /auth/password`, 8 chiffres) avec un bouton « Plus tard » : c'est facultatif. Si `must_change_password` vaut `true` (anciens comptes), le changement est obligatoire : les autres appels répondent 403 `PASSWORD_CHANGE_REQUIRED`.
 MD;
 
     public const ACCOUNT = 'Mon compte';

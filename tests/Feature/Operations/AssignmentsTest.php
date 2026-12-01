@@ -116,3 +116,35 @@ it('cloisonne les écrans entre directions', function () {
     $this->actingAs(userWithRole(Role::Operations, ['company_id' => $this->event->company_id]))
         ->get('/compagnie/ventes')->assertForbidden();
 });
+
+it('historise chaque changement d\'affectation dans la journée : le convoyeur change de bus', function () {
+    $bus40 = Bus::factory()->create(['company_id' => $this->event->company_id, 'number' => '40', 'capacity' => 50]);
+    $bus90 = Bus::factory()->create(['company_id' => $this->event->company_id, 'number' => '90', 'capacity' => 50]);
+    $konan = Staff::factory()->role(StaffRole::Conveyor)->create(['company_id' => $this->event->company_id, 'first_name' => 'Konan', 'last_name' => 'Yao']);
+    $awa = Staff::factory()->role(StaffRole::Conveyor)->create(['company_id' => $this->event->company_id, 'first_name' => 'Awa', 'last_name' => 'Koné']);
+
+    $component = Livewire::test(Assignments::class, ['eventId' => $this->event->id])
+        ->call('assign', $this->mission->id, 'bus_id', (string) $bus40->id)
+        ->call('assign', $this->mission->id, 'conveyor_id', (string) $konan->id);
+
+    $this->travel(3)->hours();
+    $component->call('assign', $this->mission->id, 'bus_id', (string) $bus90->id)
+        ->call('assign', $this->mission->id, 'conveyor_id', (string) $awa->id)
+        // Même valeur : pas de nouvelle ligne.
+        ->call('assign', $this->mission->id, 'conveyor_id', (string) $awa->id);
+
+    $changes = $this->mission->assignmentChanges()->orderBy('id')->get();
+
+    expect($changes)->toHaveCount(4)
+        ->and($changes[2]->only(['field', 'previous_id', 'new_id']))->toBe(['field' => 'bus_id', 'previous_id' => $bus40->id, 'new_id' => $bus90->id])
+        ->and($changes[2]->new_label)->toContain('Bus 90')
+        ->and($changes[3]->previous_label)->toContain('Konan Yao')
+        ->and($changes[3]->new_label)->toContain('Awa Koné')
+        ->and($changes[3]->user_id)->toBe(auth('web')->id());
+
+    $component->assertSee('Historique (4)')
+        ->call('history', $this->mission->id)
+        ->assertSet('showHistory', true)
+        ->assertSee('Konan Yao')
+        ->assertSee('Awa Koné');
+});

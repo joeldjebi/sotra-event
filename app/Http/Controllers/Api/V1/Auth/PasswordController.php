@@ -115,7 +115,7 @@ class PasswordController extends Controller
         if ($staff !== null && $staff->canSignIn()) {
             DB::transaction(function () use ($staff, $password): void {
                 $staff->tokens()->delete();
-                $staff->forceFill(['password' => $password, 'must_change_password' => false])->save();
+                $staff->forceFill(['password' => $password, 'must_change_password' => false, 'password_change_suggested' => false])->save();
             });
         }
 
@@ -125,8 +125,8 @@ class PasswordController extends Controller
     /**
      * Changer son mot de passe.
      *
-     * Obligatoire pour le personnel à la première connexion (`must_change_password`). Les autres appareils sont
-     * déconnectés ; celui-ci garde son jeton.
+     * Personnel : nouveau mot de passe de exactement 8 chiffres ; à proposer à la première connexion
+     * (`password_change_suggested`), sans l'imposer. Les autres appareils sont déconnectés ; celui-ci garde son jeton.
      */
     public function change(ChangePasswordRequest $request): JsonResponse
     {
@@ -143,7 +143,7 @@ class PasswordController extends Controller
             $account->tokens()->whereKeyNot($currentTokenId)->delete();
             $account->forceFill(array_merge(
                 ['password' => $request->string('password')->toString()],
-                $account instanceof Staff ? ['must_change_password' => false] : [],
+                $account instanceof Staff ? ['must_change_password' => false, 'password_change_suggested' => false] : [],
             ))->save();
         });
 

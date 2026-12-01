@@ -84,6 +84,7 @@ it('laisse l\'admin gérer dépôts, personnel et terminaux d\'une compagnie, et
         ->set('first_name', 'Moussa')
         ->set('last_name', 'Bamba')
         ->set('phone', '0700000009')
+        ->set('password', '40718263')
         ->call('save')
         ->assertHasNoErrors();
 

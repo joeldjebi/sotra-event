@@ -51,8 +51,8 @@
                             <x-ui.badge>Désactivé</x-ui.badge>
                         @elseif ($member->password === null)
                             <x-ui.badge tone="warning">Sans mot de passe</x-ui.badge>
-                        @elseif ($member->must_change_password)
-                            <x-ui.badge>Mot de passe à changer</x-ui.badge>
+                        @elseif ($member->must_change_password || $member->password_change_suggested)
+                            <x-ui.badge>Mot de passe initial</x-ui.badge>
                         @else
                             <x-ui.badge tone="success">Actif</x-ui.badge>
                         @endif

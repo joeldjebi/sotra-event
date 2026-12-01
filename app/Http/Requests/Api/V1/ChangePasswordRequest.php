@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Models\Staff;
+use App\Support\StaffPassword;
 use Illuminate\Foundation\Http\FormRequest;
 
 class ChangePasswordRequest extends FormRequest
@@ -18,7 +20,10 @@ class ChangePasswordRequest extends FormRequest
     {
         return [
             'current_password' => ['required', 'string', 'max:100'],
-            'password' => ['required', 'string', 'confirmed', 'different:current_password', SetPasswordRequest::passwordRule()],
+            // Personnel (app pro) : exactement 8 chiffres ; spectateur : 8 caractères avec lettres et chiffres.
+            'password' => $this->user('sanctum') instanceof Staff
+                ? ['required', 'string', 'confirmed', 'different:current_password', ...StaffPassword::rules()]
+                : ['required', 'string', 'confirmed', 'different:current_password', SetPasswordRequest::passwordRule()],
         ];
     }
 }

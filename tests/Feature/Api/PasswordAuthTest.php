@@ -102,15 +102,41 @@ it('connecte un convoyeur avec le mot de passe de l\'exploitation et l\'oblige �
 
     $this->getJson('/api/v1/me/missions', $headers)->assertStatus(403)->assertJsonPath('code', 'PASSWORD_CHANGE_REQUIRED');
 
-    $this->postJson('/api/v1/auth/password', ['current_password' => 'Faux2026xx', 'password' => 'Perso2026', 'password_confirmation' => 'Perso2026'], $headers)
+    $this->postJson('/api/v1/auth/password', ['current_password' => 'Faux2026xx', 'password' => '61829304', 'password_confirmation' => '61829304'], $headers)
         ->assertStatus(422)->assertJsonPath('code', 'INVALID_CURRENT_PASSWORD');
 
-    $this->postJson('/api/v1/auth/password', ['current_password' => 'Initial2026', 'password' => 'Perso2026', 'password_confirmation' => 'Perso2026'], $headers)
+    $this->postJson('/api/v1/auth/password', ['current_password' => 'Initial2026', 'password' => '61829304', 'password_confirmation' => '61829304'], $headers)
         ->assertOk();
 
     expect($staff->refresh()->must_change_password)->toBeFalse();
     $this->getJson('/api/v1/me/missions', $headers)->assertOk();
-    login('0700000001', 'Perso2026', 'staff')->assertOk()->assertJsonPath('data.must_change_password', false);
+    login('0700000001', '61829304', 'staff')->assertOk()->assertJsonPath('data.must_change_password', false);
+});
+
+it('connecte un convoyeur avec le mot de passe reçu par SMS et lui propose de le changer, en 8 chiffres', function () {
+    $staff = Staff::factory()->role(StaffRole::Conveyor)->create([
+        'phone' => '+2250700000003', 'password' => '40718263', 'password_change_suggested' => true,
+    ]);
+
+    $token = login('0700000003', '40718263', 'staff')
+        ->assertOk()
+        ->assertJsonPath('data.must_change_password', false)
+        ->assertJsonPath('data.password_change_suggested', true)
+        ->assertJsonPath('data.next_step', 'home')
+        ->json('data.token');
+    $headers = ['Authorization' => 'Bearer '.$token];
+
+    // Facultatif : l'app est utilisable tout de suite.
+    $this->getJson('/api/v1/me/missions', $headers)->assertOk();
+
+    $this->postJson('/api/v1/auth/password', ['current_password' => '40718263', 'password' => 'Perso2026', 'password_confirmation' => 'Perso2026'], $headers)
+        ->assertStatus(422)->assertJsonValidationErrors('password');
+
+    $this->postJson('/api/v1/auth/password', ['current_password' => '40718263', 'password' => '93017264', 'password_confirmation' => '93017264'], $headers)
+        ->assertOk();
+
+    expect($staff->refresh()->password_change_suggested)->toBeFalse();
+    login('0700000003', '93017264', 'staff')->assertOk()->assertJsonPath('data.password_change_suggested', false);
 });
 
 it('refuse le personnel désactivé ou chauffeur, même avec le bon mot de passe', function (Closure $makeStaff) {

@@ -55,6 +55,7 @@ trait IssuesAccessTokens
             isNewAccount: false,
             profileCompleted: true,
             nextStep: $staff->must_change_password ? 'change_password' : 'home',
+            passwordChangeSuggested: $staff->password_change_suggested,
         );
     }
 
@@ -69,6 +70,7 @@ trait IssuesAccessTokens
         bool $isNewAccount,
         bool $profileCompleted,
         string $nextStep,
+        bool $passwordChangeSuggested = false,
     ): JsonResponse {
         return response()->json([
             'data' => [
@@ -81,6 +83,8 @@ trait IssuesAccessTokens
                 'is_new_account' => $isNewAccount,
                 'profile_completed' => $profileCompleted,
                 'must_change_password' => $mustChangePassword,
+                /** Personnel : mot de passe reçu par SMS de la compagnie ; proposer de le changer (facultatif, « Plus tard »). */
+                'password_change_suggested' => $passwordChangeSuggested,
                 'user' => $user,
             ],
         ]);

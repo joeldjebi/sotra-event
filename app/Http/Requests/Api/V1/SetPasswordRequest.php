@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Enums\OtpAudience;
+use App\Support\StaffPassword;
 use Illuminate\Validation\Rules\Password;
 
 /**
@@ -15,12 +17,15 @@ class SetPasswordRequest extends VerifyOtpRequest
     public function rules(): array
     {
         return array_merge(parent::rules(), [
-            'password' => ['required', 'string', 'confirmed', self::passwordRule()],
+            // Personnel (app pro) : exactement 8 chiffres ; spectateur : 8 caractères avec lettres et chiffres.
+            'password' => $this->audience() === OtpAudience::Staff
+                ? ['required', 'string', 'confirmed', ...StaffPassword::rules()]
+                : ['required', 'string', 'confirmed', self::passwordRule()],
         ]);
     }
 
     /**
-     * Mot de passe des applications mobiles : 8 caractères au moins, avec des lettres et des chiffres.
+     * Mot de passe de l'app spectateur : 8 caractères au moins, avec des lettres et des chiffres.
      */
     public static function passwordRule(): Password
     {

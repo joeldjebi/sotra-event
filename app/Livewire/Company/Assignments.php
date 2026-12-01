@@ -47,6 +47,11 @@ class Assignments extends Component
 
     public string $sector = '';
 
+    /** Historique des affectations ouvert pour cette mission. */
+    public ?int $historyMissionId = null;
+
+    public bool $showHistory = false;
+
     protected function permission(): Permission
     {
         return Permission::FleetView;
@@ -78,6 +83,15 @@ class Assignments extends Component
             $this->notify((string) collect($exception->errors())->flatten()->first(), 'danger');
             $this->addError("mission.{$missionId}.{$field}", (string) collect($exception->errors())->flatten()->first());
         }
+    }
+
+    /**
+     * Historique d'une mission : chaque changement de bus, chauffeur, convoyeur ou terminal, par qui et quand.
+     */
+    public function history(int $missionId): void
+    {
+        $this->historyMissionId = Mission::query()->where('event_id', $this->eventId)->findOrFail($missionId)->id;
+        $this->showHistory = true;
     }
 
     public function addReserve(): void
@@ -151,7 +165,7 @@ class Assignments extends Component
 
         $missions = $event === null ? collect() : Mission::query()
             ->with(['boardingPoint', 'bus', 'driver', 'conveyor', 'device'])
-            ->withCount('outboundPasses')
+            ->withCount(['outboundPasses', 'assignmentChanges'])
             ->where('event_id', $event->id)
             ->where('direction', $direction)
             ->orderBy('boarding_point_id')
@@ -173,6 +187,9 @@ class Assignments extends Component
             'conveyors' => Staff::query()->where('role', StaffRole::Conveyor)->where('is_active', true)->orderBy('last_name')->get(),
             'devices' => Device::query()->where('status', DeviceStatus::Active)->orderBy('label')->get(),
             'reserves' => $reserves,
+            'historyMission' => $this->historyMissionId !== null
+                ? Mission::query()->with(['boardingPoint', 'assignmentChanges' => fn ($query) => $query->with('user')->latest('created_at')->latest('id')])->find($this->historyMissionId)
+                : null,
             'techAssignments' => $event?->techTeams()->with('techTeam.members')->get() ?? collect(),
             'teamOptions' => TechTeam::query()->orderBy('code')->get()->mapWithKeys(fn (TechTeam $team) => [$team->id => "Équipe {$team->code} · {$team->type->label()}"])->all(),
             'reserveOptions' => Bus::query()->whereNotIn('id', $usedBusIds)->whereNotIn('status', [BusStatus::Broken, BusStatus::OutOfService])
