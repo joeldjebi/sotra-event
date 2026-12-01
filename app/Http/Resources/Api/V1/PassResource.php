@@ -9,6 +9,7 @@ use App\Services\Finance\RefundPolicy;
 use App\Services\Quality\ReviewService;
 use App\Services\Sales\PassNotifier;
 use App\Services\Sales\PassTokenService;
+use App\Services\Sales\WalletPassService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -38,6 +39,8 @@ class PassResource extends JsonResource
             'qr_token' => $this->status === PassStatus::Valid || $this->status === PassStatus::OutboundUsed || $this->status === PassStatus::ReturnUsed
                 ? app(PassTokenService::class)->sign($this->resource) : null,
             'public_url' => $this->code ? PassNotifier::publicUrl($this->resource) : null,
+            /** Ajout au wallet du téléphone (`null` : Pass sans QR valide ou wallet non configuré). */
+            'wallet' => app(WalletPassService::class)->links($this->resource),
             'transferable' => $this->isTransferable(),
             'cancellation' => $this->cancellation(),
             'refund' => $this->refund ? [

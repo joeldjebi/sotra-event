@@ -13,6 +13,7 @@ use App\Http\Controllers\Web\PayoutDocumentController;
 use App\Http\Controllers\Web\Promoter\EventExportController as PromoterEventExportController;
 use App\Http\Controllers\Web\Promoter\PromoKitController;
 use App\Http\Controllers\Web\Promoter\ReportController as PromoterReportController;
+use App\Http\Controllers\Web\Site\AppleWalletPassController;
 use App\Http\Controllers\Web\Site\PaymentSimulatorController;
 use App\Http\Controllers\Web\Site\PublicPassController;
 use App\Http\Controllers\Web\SpaceRedirectController;
@@ -44,6 +45,7 @@ Route::get('/', SiteHome::class)->name('home');
 Route::get('/evenements/{slug}', ChoosePass::class)->name('site.events.show');
 Route::get('/connexion', SiteLogin::class)->middleware('guest:customer')->name('site.login');
 Route::get('/pass/{pass}', PublicPassController::class)->middleware('signed')->name('site.passes.public');
+Route::get('/wallet/apple/{pass}.pkpass', AppleWalletPassController::class)->middleware(['signed', 'throttle:20,1'])->name('wallet.apple');
 Route::get('/mon-trajet', SiteTrip::class)->name('site.trip');
 Route::get('/devenir-promoteur', BecomePromoter::class)->name('promoters.apply');
 

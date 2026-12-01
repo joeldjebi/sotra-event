@@ -137,6 +137,17 @@ Ne jamais considérer un paiement comme réussi à partir du retour de l'écran 
 
 Tout le paiement, étape par étape (appels, payloads, variables, réponses, statuts et règles), est dans la rubrique **« Processus de paiement »** du menu : ouvrir « Étape 1 · Créer la commande », puis les étapes suivantes.
 
+## Ajouter le Pass au wallet (Apple Wallet, Google Wallet)
+
+Chaque Pass de `GET /me/passes` et `GET /passes/{pass}` contient `wallet.apple_url` et `wallet.google_url`. Afficher le bouton officiel « Ajouter à Apple Wallet » sur iOS et « Ajouter à Google Wallet » sur Android, seulement quand le lien correspondant n'est pas `null`.
+
+| Plateforme | Action |
+|---|---|
+| iOS | Télécharger `wallet.apple_url` (fichier `.pkpass`, `Content-Type: application/vnd.apple.pkpass`) puis le présenter avec `PKAddPassesViewController`, ou ouvrir le lien dans Safari / `SFSafariViewController`, qui propose l'ajout. |
+| Android | Ouvrir `wallet.google_url` (navigateur ou intent) : Google Wallet propose d'enregistrer le Pass. |
+
+Le QR du Pass dans le wallet est **le même que dans l'application** (même jeton signé) : le convoyeur le scanne de la même façon, même hors ligne. Après un transfert (`POST /passes/{pass}/transfer`), l'ancien Pass du wallet n'est plus accepté et l'ancien lien répond **410** : le nouveau détenteur ajoute le sien. Un lien `apple_url` modifié répond **403**. Le pass Apple affiche aussi l'événement, le point d'embarquement et les heures de départ, et apparaît sur l'écran verrouillé près du point d'embarquement à l'heure du départ.
+
 ## Contrôle hors ligne (app convoyeur)
 
 L'application convoyeur doit tenir **une journée entière sans réseau**.
@@ -231,5 +242,6 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 30/11/2026 | Paiement par **FineoPay** : `GET /payment-methods` renvoie un seul moyen, `fineopay` (`type: checkout`) ; `POST /orders/{order}/pay` sans `method` ni `msisdn` renvoie `instructions.redirect_url`, la page de paiement à ouvrir ; puis suivre `GET /orders/{order}`. Nouveaux codes `PAYMENT_METHOD_UNAVAILABLE` et `PAYMENT_PROVIDER_UNAVAILABLE` (502). |
 | 30/11/2026 | Nouvelle rubrique **« Processus de paiement (FineoPay) »** : les 6 étapes du paiement, payloads, variables, réponses, statuts et règles. |
 | 01/12/2026 | Paiement FineoPay : la confirmation peut prendre **jusqu'à environ 7 minutes** (vérification automatique toutes les 5 minutes). Suivre `GET /orders/{order}` toutes les 5 s pendant 2 min puis toutes les 30 s jusqu'à 10 min ; ne proposer un nouveau paiement qu'après `echouee`. |
+| 01/12/2026 | **Wallet** : champ `wallet` (`apple_url`, `google_url`) dans chaque Pass, pour ajouter le Pass à Apple Wallet ou Google Wallet (même QR que l'application). |
 | 13/11/2026 | **Obligatoire** : `POST /orders` exige `accept_terms: true` (CGV et politique de confidentialité) ; liens dans `terms` du détail d'un événement. |
 | 13/11/2026 | Annulation et remboursement (`POST /passes/{pass}/cancel`, champs `cancellation` et `refund`), avis et réclamations, API du service technique, réponse 503 `SMS_NOT_SENT`. |

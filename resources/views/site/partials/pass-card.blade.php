@@ -37,3 +37,14 @@
     </div>
 </div>
 <p class="mt-4 text-center text-[14px] text-ink-secondary">Présentez ce code au convoyeur avant de monter. Fonctionne aussi sans connexion.</p>
+@php($walletLinks = app(\App\Services\Sales\WalletPassService::class)->links($pass))
+@if ($walletLinks['apple_url'] || $walletLinks['google_url'])
+    <div class="mt-4 flex flex-wrap justify-center gap-3">
+        @if ($walletLinks['apple_url'])
+            <a href="{{ $walletLinks['apple_url'] }}" class="inline-flex h-11 items-center gap-2 rounded-xl bg-black px-4 text-[14px] font-semibold text-white transition hover:opacity-85">Ajouter à Apple Wallet</a>
+        @endif
+        @if ($walletLinks['google_url'])
+            <a href="{{ $walletLinks['google_url'] }}" target="_blank" rel="noopener" class="inline-flex h-11 items-center gap-2 rounded-xl bg-black px-4 text-[14px] font-semibold text-white transition hover:opacity-85">Ajouter à Google Wallet</a>
+        @endif
+    </div>
+@endif
