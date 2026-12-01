@@ -78,9 +78,11 @@ class OrderController extends Controller
     /**
      * Étape 5 · Suivre la commande jusqu'au paiement.
      *
-     * Appeler toutes les 3 secondes pendant 2 minutes au plus, et dès la fermeture de la page FineoPay. `data.status` :
-     * `en_attente_paiement` (attendre), `payee` (Pass émis, codes dans `data.passes` : ouvrir « Mes Pass »), `echouee`
-     * (payer de nouveau, étape 2), `expiree` (recommencer à l'étape 1), `a_rembourser` (paiement tardif, remboursé).
+     * Appeler dès la fermeture de la page FineoPay, puis toutes les 5 secondes pendant 2 minutes et toutes les
+     * 30 secondes jusqu'à 10 minutes : la confirmation peut prendre jusqu'à environ 7 minutes. `data.status` :
+     * `en_attente_paiement` (attendre, sans proposer de nouveau paiement), `payee` (Pass émis, codes dans
+     * `data.passes` : ouvrir « Mes Pass »), `echouee` (payer de nouveau, étape 2), `expiree` (recommencer à
+     * l'étape 1), `a_rembourser` (paiement tardif, remboursé).
      */
     #[Group(self::PAYMENT_GROUP, self::PAYMENT_GROUP_DESCRIPTION, weight: 3)]
     public function show(Request $request, Order $order): OrderResource

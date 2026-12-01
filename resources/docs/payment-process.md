@@ -56,9 +56,9 @@ Un nouvel appel à l'étape 2 sur la même commande crée un nouveau lien (aprè
 
 **Étape 3 · Paiement sur la page FineoPay** : le spectateur choisit son opérateur et valide (code ou confirmation sur son téléphone, ou 3-D Secure pour la carte). La fermeture de la vue web ne dit **rien** du résultat : passer à l'étape 5 dans tous les cas.
 
-**Étape 4 · Confirmation par FineoPay** : automatique, de serveur à serveur. FineoPay appelle `POST /payments/webhook/fineopay` ; le serveur vérifie le jeton et le montant, marque la commande payée et émet les Pass (SMS et WhatsApp au spectateur). L'application **n'appelle jamais** cette adresse.
+**Étape 4 · Confirmation du paiement** : automatique, côté serveur, l'application n'a rien à appeler. Le serveur vérifie lui-même les transactions FineoPay **toutes les 5 minutes** (et accepte aussi la notification directe de FineoPay sur `POST /payments/webhook/fineopay` quand elle arrive) ; il contrôle le montant, marque la commande payée et émet les Pass (SMS et WhatsApp au spectateur). **Délai habituel : de quelques secondes à environ 7 minutes après le paiement.**
 
-**Étape 5 · Suivre la commande** : `GET /orders/{reference}`, toutes les 3 secondes pendant 2 minutes au plus, et dès la fermeture de la vue web.
+**Étape 5 · Suivre la commande** : `GET /orders/{reference}`, dès la fermeture de la vue web, puis toutes les 5 secondes pendant 2 minutes, puis toutes les 30 secondes jusqu'à 10 minutes. Pendant l'attente, afficher « Paiement en cours de vérification, cela peut prendre quelques minutes. Votre Pass vous sera aussi envoyé par SMS. »
 
 ```http
 GET /orders/CMD-ASHKQWCG
@@ -69,7 +69,7 @@ GET /orders/CMD-ASHKQWCG
 
 | `data.status` | Signification | Action de l'application |
 |---|---|---|
-| `en_attente_paiement` | Paiement pas encore confirmé | Continuer d'attendre ; après 2 minutes, proposer « Vérifier à nouveau » ou « Payer de nouveau » (étape 2). |
+| `en_attente_paiement` | Paiement pas encore confirmé | Continuer d'attendre. Après 10 minutes, laisser le spectateur quitter l'écran (le Pass arrivera par SMS et dans « Mes Pass ») avec un bouton « Vérifier à nouveau ». **Ne pas proposer de payer de nouveau** tant que le statut est en attente : risque de double paiement. |
 | `payee` | Paiement confirmé, Pass émis | Ouvrir « Mes Pass » ; `data.passes` contient les codes. |
 | `echouee` | Paiement refusé ou annulé | Proposer de payer de nouveau (étape 2). |
 | `expiree` | 15 minutes dépassées, places libérées | Recommencer la réservation (étape 1). |
@@ -81,5 +81,6 @@ GET /orders/CMD-ASHKQWCG
 
 - Ne jamais afficher « Paiement réussi » sur la seule foi de la page FineoPay : seul `status: payee` fait foi.
 - Garder la commande en cours (`reference`) si l'application passe en arrière-plan ou redémarre, et reprendre l'étape 5 au retour.
+- Ne relancer l'étape 2 (nouveau paiement) qu'après `echouee` : tant que la commande est `en_attente_paiement`, un paiement peut être en cours de confirmation.
 - `GET /payment-methods` renvoie un seul moyen, `fineopay` (`type: checkout`, `requires_msisdn: false`) : inutile d'afficher un choix de moyen de paiement.
 - Les remboursements (annulation de Pass, événement annulé) sont traités par ACCES TRANS ; l'application n'a rien à appeler côté FineoPay.
