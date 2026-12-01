@@ -7,6 +7,7 @@ use App\Contracts\PushSender;
 use App\Contracts\SmsSender;
 use App\Contracts\WhatsAppSender;
 use App\Enums\Role;
+use App\Integrations\Messaging\FcmPushSender;
 use App\Integrations\Messaging\LogPushSender;
 use App\Integrations\Messaging\LogWhatsAppSender;
 use App\Integrations\Payment\FakeAggregator;
@@ -46,6 +47,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->bind(PushSender::class, fn (): PushSender => match (config('eventtrans.drivers.push')) {
             'log' => new LogPushSender,
+            'fcm' => FcmPushSender::fromConfig(),
             default => throw new InvalidArgumentException('Pilote push inconnu : '.config('eventtrans.drivers.push')),
         });
 

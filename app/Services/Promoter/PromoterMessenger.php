@@ -72,7 +72,7 @@ class PromoterMessenger
             }
 
             if (in_array('push', $channels, true)) {
-                $this->push->send($pass->holder, $event->name, $body, ['event_id' => $event->id, 'code' => $pass->code]);
+                $this->push->send($pass->holder, $event->name, $body, ['type' => 'event_message', 'event_id' => $event->id, 'code' => $pass->code]);
             }
         }
 

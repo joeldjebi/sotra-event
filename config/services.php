@@ -83,6 +83,15 @@ return [
     /*
     | Google Wallet : lien « Enregistrer dans Google Wallet » (JWT signé par le compte de service).
     */
+    /*
+     * Notifications push (PUSH_DRIVER=fcm) : compte de service du projet Firebase des applications, au format JSON
+     * (Console Firebase › Paramètres du projet › Comptes de service › Générer une nouvelle clé privée).
+     */
+    'firebase' => [
+        'service_account_path' => env('FIREBASE_SERVICE_ACCOUNT_PATH'),
+        'project_id' => env('FIREBASE_PROJECT_ID'),
+    ],
+
     'google_wallet' => [
         'issuer_id' => env('GOOGLE_WALLET_ISSUER_ID'),
         'class_id' => env('GOOGLE_WALLET_CLASS_ID'),

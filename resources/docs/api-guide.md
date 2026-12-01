@@ -182,6 +182,25 @@ Chaque Pass de `GET /me/passes` et `GET /passes/{pass}` contient `wallet.apple_u
 
 Dans **Google Wallet**, le QR tourne comme dans l'application. **Apple Wallet** n'affiche qu'un QR fixe : il est accepté au scan, mais le convoyeur vérifie la pièce d'identité. Après un transfert (`POST /passes/{pass}/transfer`), l'ancien Pass du wallet n'est plus accepté et l'ancien lien répond **410** : le nouveau détenteur ajoute le sien. Un lien `apple_url` modifié répond **403**. Le pass Apple affiche aussi l'événement, le point d'embarquement et les heures de départ, et apparaît sur l'écran verrouillé près du point d'embarquement à l'heure du départ.
 
+## Notifications push (Firebase)
+
+Les notifications passent par **Firebase Cloud Messaging** (Android et iOS, projet Firebase fourni à ACCES TRANS).
+
+1. Après chaque connexion, et à chaque nouveau jeton FCM : `POST /me/devices` avec `{"token": "<jeton FCM>", "platform": "android" | "ios"}` (**201** la première fois, **200** ensuite).
+2. `POST /auth/logout` retire le téléphone : plus aucune notification. Pour seulement couper les notifications : `DELETE /me/devices` avec `{"token": "…"}`.
+3. Chaque notification a un titre et un texte affichés par le système, et des **données** (toutes en texte, exigence de FCM ; une liste arrive en JSON, ex. `codes: "[\"ET-2612-0001-YOP\"]"`). Ouvrir l'écran selon `data.type` :
+
+| `type` | Quand | Écran à ouvrir |
+|---|---|---|
+| `trip_step` | Étapes du bus (`step`, `codes`, `eta`, `stop_id`) | Le Pass ou « Mon trajet » |
+| `pass_ready` | Pass émis après paiement (`codes`) | Mes Pass |
+| `pass_shared` | Un Pass est partagé avec moi (`codes`) | Le Pass |
+| `bus_change`, `delay`, `reminder` | Changement de bus, retard, rappel la veille ou 2 h avant (`code`) | Le Pass |
+| `event_disruption`, `event_message` | Annulation, report, message de l'organisateur (`event_id`) | L'événement |
+| `refund` | Remboursement effectué (`code`) | Le Pass |
+
+Demander l'autorisation des notifications (iOS, Android 13 et plus) avant d'enregistrer le jeton.
+
 ## Suivre son bus et alertes de trajet
 
 Le convoyeur signale chaque étape de sa mission (départ du dépôt, bus au point, départ, arrivée) ; le serveur prévient les passagers concernés par **notification** (SMS en plus pour « bus au point », « bus parti sans vous » et « bus bientôt à votre arrêt »), avec l'heure d'arrivée estimée.
@@ -266,5 +285,6 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 01/12/2026 | **Points d'arrêt** : `stops` dans les points d'embarquement (événements, `GET /events/{event}/boarding-points`) et dans les missions (`waiting`) ; `boarding_stop_id` facultatif dans `POST /orders` ; champs `boarding_stop`, `stops`, `can_choose_stop` des Pass et `PUT /passes/{pass}/stop` ; nouvelle alerte `trip_step` `arret_proche` (GPS) ; codes `STOP_NOT_FOUND` et `STOP_NOT_EDITABLE`. Voir « Points d'arrêt (PA) ». |
 | 01/12/2026 | **QR tournant** : afficher le QR calculé à partir du champ `qr` de chaque Pass (`{token}.{timestamp}.{totp}`, TOTP RFC 6238 recalculé toutes les 30 s, même sans réseau) au lieu de `qr_token` seul. Un QR fixe (capture d'écran) est refusé au scan. Voir « QR tournant ». |
 | 01/12/2026 | **Pic de commandes** : lectures du catalogue servies depuis un cache de quelques secondes ; limite sans connexion portée à 3 000 appels par minute et par adresse IP. |
+| 01/12/2026 | **Notifications push réelles (Firebase)** : enregistrer le téléphone avec `POST /me/devices` (`token` FCM, `platform`) après chaque connexion ; `DELETE /me/devices` pour couper ; champ `type` dans les données de chaque notification. Voir « Notifications push ». |
 | 13/11/2026 | **Obligatoire** : `POST /orders` exige `accept_terms: true` (CGV et politique de confidentialité) ; liens dans `terms` du détail d'un événement. |
 | 13/11/2026 | Annulation et remboursement (`POST /passes/{pass}/cancel`, champs `cancellation` et `refund`), avis et réclamations, API du service technique, réponse 503 `SMS_NOT_SENT`. |

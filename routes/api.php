@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\Customer\FeedbackController;
 use App\Http\Controllers\Api\V1\Customer\OrderController;
 use App\Http\Controllers\Api\V1\Customer\PassController;
 use App\Http\Controllers\Api\V1\Customer\ProfileController;
+use App\Http\Controllers\Api\V1\DeviceController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\Staff\BreakdownController;
@@ -41,6 +42,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('me', MeController::class)->name('me');
+        // Notifications push (FCM) : app spectateur et app pro.
+        Route::post('me/devices', [DeviceController::class, 'store'])->middleware('throttle:30,1,me.devices.store')->name('me.devices.store');
+        Route::delete('me/devices', [DeviceController::class, 'destroy'])->middleware('throttle:30,1,me.devices.destroy')->name('me.devices.destroy');
     });
 
     // Catalogue public (SP-01 à SP-05)

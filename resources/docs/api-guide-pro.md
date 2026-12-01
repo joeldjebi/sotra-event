@@ -104,6 +104,16 @@ En ligne, `POST /scans` contrôle immédiatement. Rejouer un même `client_uuid`
 
 Garder l'heure du terminal juste (heure réseau automatique) : un écart de plus d'une minute fait refuser les QR.
 
+## Notifications push (Firebase)
+
+Les notifications passent par **Firebase Cloud Messaging** (même projet que l'app spectateur).
+
+1. Après chaque connexion, et à chaque nouveau jeton FCM : `POST /me/devices` avec `{"token": "<jeton FCM>", "platform": "android" | "ios"}`.
+2. `POST /auth/logout` retire le téléphone (un PDA partagé ne notifie plus l'agent précédent). `DELETE /me/devices` pour seulement couper.
+3. Données de la notification (en texte) : `type: breakdown_alert`, `alert_id`, `sound` (`1` : panne **urgente**, passagers à bord : sonnerie forte et écran d'alerte ; `0` : panne simple). Ouvrir l'alerte (`GET /tech/alerts`).
+
+Le convoyeur n'a rien à envoyer pour prévenir les passagers : chaque étape signalée et le GPS déclenchent leurs notifications côté serveur.
+
 ## Pannes (convoyeur et technicien)
 
 1. Le convoyeur envoie `POST /breakdowns` (jusqu'à 4 photos). L'alerte est **urgente** d'office s'il y a des passagers à bord, ou en cas d'accident. Sans data : SMS `PANNE <n° du bus> <TYPE> [précisions]` au numéro de secours, par exemple `PANNE 27 MOTEUR fumée`.
@@ -157,3 +167,5 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 
 | 01/12/2026 | **Documentation séparée** : l'app pro a sa propre documentation (/docs/api-pro). |
 | 01/12/2026 | **QR tournant** : `qr_secret_hex` dans chaque Pass du manifeste et bloc `qr` (période, tolérance, `rotation_required`) ; nouveaux motifs de scan `qr_expire` (rouge), `qr_fixe` et `code_saisi` (orange, vérifier la pièce). Voir « Contrôle hors ligne ». |
+
+| 01/12/2026 | **Notifications push réelles (Firebase)** : `POST /me/devices` (`token` FCM, `platform`) après chaque connexion, retiré par `POST /auth/logout` ; alertes de panne au technicien avec `type: breakdown_alert`, `alert_id`, `sound`. |

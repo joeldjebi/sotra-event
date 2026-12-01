@@ -52,7 +52,7 @@ class ApiDocumentationServiceProvider extends ServiceProvider
      * @var list<string>
      */
     private const array SHARED_ROUTES = [
-        'api.v1.health', 'api.v1.auth.login', 'api.v1.auth.logout', 'api.v1.auth.otp', 'api.v1.auth.password.change', 'api.v1.auth.password.reset', 'api.v1.me',
+        'api.v1.health', 'api.v1.auth.login', 'api.v1.auth.logout', 'api.v1.auth.otp', 'api.v1.auth.password.change', 'api.v1.auth.password.reset', 'api.v1.me', 'api.v1.me.devices.store', 'api.v1.me.devices.destroy',
     ];
 
     /**

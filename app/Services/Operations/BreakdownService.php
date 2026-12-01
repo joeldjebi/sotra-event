@@ -196,7 +196,7 @@ class BreakdownService
         $body = 'Bus '.($alert->bus->number ?? '?')." · {$alert->type->label()} · {$alert->passengers_on_board} ".Str::plural('passager', (int) $alert->passengers_on_board);
 
         foreach ($technicians as $technician) {
-            $this->push->sendToStaff($technician, $title, $body, ['alert_id' => $alert->id, 'sound' => $alert->urgency === BreakdownUrgency::Urgent]);
+            $this->push->sendToStaff($technician, $title, $body, ['type' => 'breakdown_alert', 'alert_id' => $alert->id, 'sound' => $alert->urgency === BreakdownUrgency::Urgent]);
         }
     }
 

@@ -230,6 +230,7 @@ return [
 
         // ------------------------------------------------------------ Pass
         'qr_token' => ['Partie fixe et signée du QR (`ET1.<données>.<signature>`), à **enregistrer sur le téléphone** (utilisable sans réseau). Ne pas l’afficher seule : afficher le QR tournant calculé avec `qr`. `null` pour un Pass annulé, remboursé, terminé ou offert à quelqu’un d’autre.'],
+        'registered' => ['`true` : le téléphone reçoit les notifications push.', true],
         'qr' => ['QR tournant (anti-capture) : afficher `{token}.{timestamp}.{totp}`, recalculé toutes les `period` secondes, même sans réseau. `null` si le Pass n’a pas de QR valide.'],
         'qr.format' => ['Contenu du QR à afficher.', '{token}.{timestamp}.{totp}'],
         'qr.token' => ['Partie fixe et signée (identique à `qr_token`).'],

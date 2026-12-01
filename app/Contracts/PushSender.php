@@ -6,7 +6,7 @@ use App\Models\Customer;
 use App\Models\Staff;
 
 /**
- * Notifications push (Firebase Cloud Messaging) vers l'app spectateur.
+ * Notifications push (Firebase Cloud Messaging) vers l'app spectateur et l'app pro (PUSH_DRIVER : log ou fcm).
  */
 interface PushSender
 {

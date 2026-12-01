@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Laravel\Sanctum\HasApiTokens;
 
@@ -78,5 +79,15 @@ class Staff extends Authenticatable
     public function fullName(): string
     {
         return $this->first_name.' '.$this->last_name;
+    }
+
+    /**
+     * Téléphones qui reçoivent les notifications push.
+     *
+     * @return MorphMany<PushDevice, $this>
+     */
+    public function pushDevices(): MorphMany
+    {
+        return $this->morphMany(PushDevice::class, 'owner');
     }
 }

@@ -93,7 +93,7 @@ class PassNotifier
 
         $this->sms->send($phone, $body);
         $this->whatsApp->send($phone, 'pass_shared', $body, ['code' => (string) $pass->code, 'url' => self::publicUrl($pass)]);
-        $this->push->send($recipient, 'Un Pass partagé avec vous', "{$from} · {$pass->event->name}", ['codes' => [$pass->code]]);
+        $this->push->send($recipient, 'Un Pass partagé avec vous', "{$from} · {$pass->event->name}", ['type' => 'pass_shared', 'codes' => [$pass->code]]);
         $this->sms->send(PhoneNumber::parse($owner->phone), "ACCES TRANS : votre Pass {$pass->code} est partagé avec le {$recipient->phone}. Vous le gardez dans vos Pass.");
     }
 
@@ -113,7 +113,7 @@ class PassNotifier
         );
         $phone = PhoneNumber::parse($refund->customer->phone);
         $this->sms->send($phone, $body);
-        $this->push->send($refund->customer, 'Remboursement effectué', $body, ['code' => $refund->pass->code]);
+        $this->push->send($refund->customer, 'Remboursement effectué', $body, ['type' => 'refund', 'code' => $refund->pass->code]);
     }
 
     /**
@@ -128,7 +128,7 @@ class PassNotifier
             $phone = PhoneNumber::parse($pass->holder->phone);
             $this->sms->send($phone, $text);
             $this->whatsApp->send($phone, $template, $text, ['event' => $pass->event_id]);
-            $this->push->send($pass->holder, $title, $body, ['event_id' => $pass->event_id]);
+            $this->push->send($pass->holder, $title, $body, ['type' => 'event_disruption', 'event_id' => $pass->event_id]);
         }
     }
 
@@ -144,7 +144,7 @@ class PassNotifier
             $phone = PhoneNumber::parse($pass->holder->phone);
             $this->sms->send($phone, $body);
             $this->whatsApp->send($phone, 'bus_replaced', $body, ['code' => $pass->code, 'bus' => $bus->number]);
-            $this->push->send($pass->holder, 'Changement de bus', $body, ['code' => $pass->code]);
+            $this->push->send($pass->holder, 'Changement de bus', $body, ['type' => 'bus_change', 'code' => $pass->code]);
         }
     }
 
@@ -159,7 +159,7 @@ class PassNotifier
             $body = "ACCES TRANS : votre bus ({$mission->boardingPoint->commune}, {$mission->direction->label()}) a {$minutes} min de retard. Nous nous en excusons : une réclamation collective est ouverte, inutile d'en déposer une.";
             $phone = PhoneNumber::parse($pass->holder->phone);
             $this->sms->send($phone, $body);
-            $this->push->send($pass->holder, 'Retard de votre bus', $body, ['code' => $pass->code]);
+            $this->push->send($pass->holder, 'Retard de votre bus', $body, ['type' => 'delay', 'code' => $pass->code]);
         }
     }
 
@@ -183,7 +183,7 @@ class PassNotifier
 
         $this->sms->send($phone, $body);
         $this->whatsApp->send($phone, 'pass_reminder_'.$kind, $body, ['code' => $pass->code]);
-        $this->push->send($pass->holder, $kind === 'h2' ? 'Votre bus part bientôt' : 'C\'est demain', $body, ['code' => $pass->code]);
+        $this->push->send($pass->holder, $kind === 'h2' ? 'Votre bus part bientôt' : 'C\'est demain', $body, ['type' => 'reminder', 'code' => $pass->code]);
     }
 
     /**
@@ -217,6 +217,6 @@ class PassNotifier
             $this->whatsApp->send($phone, 'pass_issued', $body, ['code' => $pass->code, 'url' => self::publicUrl($pass)]);
         }
 
-        $this->push->send($holder, 'Votre Pass est prêt', count($passes).' Pass pour '.$event->name, ['codes' => array_map(fn (Pass $pass) => $pass->code, $passes)]);
+        $this->push->send($holder, 'Votre Pass est prêt', count($passes).' Pass pour '.$event->name, ['type' => 'pass_ready', 'codes' => array_map(fn (Pass $pass) => $pass->code, $passes)]);
     }
 }
