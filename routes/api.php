@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Route;
 | Préfixe /api/v1. Documentation OpenAPI générée par Scramble sur /docs/api.
 */
 Route::prefix('v1')->name('api.v1.')->group(function () {
-    Route::get('health', HealthController::class)->middleware('throttle:60,1')->name('health');
+    Route::get('health', HealthController::class)->middleware('throttle:60,1,health')->name('health');
 
     Route::prefix('auth')->name('auth.')->group(function () {
         // Ordre repris dans la documentation : inscription ou connexion par code SMS d'abord.
@@ -35,7 +35,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('login', [PasswordController::class, 'login'])->middleware('throttle:login')->name('login');
         Route::post('register', [PasswordController::class, 'register'])->middleware('throttle:otp-verify')->name('register');
         Route::post('password/reset', [PasswordController::class, 'reset'])->middleware('throttle:otp-verify')->name('password.reset');
-        Route::post('password', [PasswordController::class, 'change'])->middleware(['auth:sanctum', 'throttle:10,1'])->name('password.change');
+        Route::post('password', [PasswordController::class, 'change'])->middleware(['auth:sanctum', 'throttle:10,1,password.change'])->name('password.change');
         Route::post('logout', [OtpController::class, 'logout'])->middleware('auth:sanctum')->name('logout');
     });
 
@@ -54,23 +54,23 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     // Spectateur connecté
     Route::middleware(['auth:sanctum', 'abilities:'.TokenAbility::Customer->value])->group(function () {
         Route::post('orders/quote', [OrderController::class, 'quote'])->name('orders.quote');
-        Route::post('orders', [OrderController::class, 'store'])->middleware('throttle:30,1')->name('orders.store');
-        Route::post('orders/{order}/pay', [OrderController::class, 'pay'])->middleware('throttle:10,1')->name('orders.pay');
+        Route::post('orders', [OrderController::class, 'store'])->middleware('throttle:30,1,orders.store')->name('orders.store');
+        Route::post('orders/{order}/pay', [OrderController::class, 'pay'])->middleware('throttle:10,1,orders.pay')->name('orders.pay');
         Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
 
         Route::get('me/passes', [PassController::class, 'index'])->name('passes.index');
         Route::get('passes/{pass}', [PassController::class, 'show'])->name('passes.show');
-        Route::post('passes/{pass}/transfer', [PassController::class, 'transfer'])->middleware('throttle:10,1')->name('passes.transfer');
-        Route::post('passes/{pass}/share', [PassController::class, 'share'])->middleware('throttle:10,1')->name('passes.share');
-        Route::delete('passes/{pass}/share', [PassController::class, 'unshare'])->middleware('throttle:10,1')->name('passes.unshare');
-        Route::put('passes/{pass}/stop', [PassController::class, 'chooseStop'])->middleware('throttle:20,1')->name('passes.stop');
+        Route::post('passes/{pass}/transfer', [PassController::class, 'transfer'])->middleware('throttle:10,1,passes.transfer')->name('passes.transfer');
+        Route::post('passes/{pass}/share', [PassController::class, 'share'])->middleware('throttle:10,1,passes.share')->name('passes.share');
+        Route::delete('passes/{pass}/share', [PassController::class, 'unshare'])->middleware('throttle:10,1,passes.unshare')->name('passes.unshare');
+        Route::put('passes/{pass}/stop', [PassController::class, 'chooseStop'])->middleware('throttle:20,1,passes.stop')->name('passes.stop');
         Route::get('passes/{pass}/trip', [PassController::class, 'trip'])->name('passes.trip');
-        Route::post('passes/{pass}/cancel', [PassController::class, 'cancel'])->middleware('throttle:10,1')->name('passes.cancel');
-        Route::post('passes/{pass}/review', [FeedbackController::class, 'review'])->middleware('throttle:10,1')->name('passes.review');
-        Route::post('passes/{pass}/complaints', [FeedbackController::class, 'complain'])->middleware('throttle:10,1')->name('passes.complaints');
+        Route::post('passes/{pass}/cancel', [PassController::class, 'cancel'])->middleware('throttle:10,1,passes.cancel')->name('passes.cancel');
+        Route::post('passes/{pass}/review', [FeedbackController::class, 'review'])->middleware('throttle:10,1,passes.review')->name('passes.review');
+        Route::post('passes/{pass}/complaints', [FeedbackController::class, 'complain'])->middleware('throttle:10,1,passes.complaints')->name('passes.complaints');
         Route::get('me/complaints', [FeedbackController::class, 'complaints'])->name('complaints.index');
-        Route::put('me/profile', [ProfileController::class, 'update'])->middleware('throttle:20,1')->name('me.profile');
-        Route::delete('me', AccountDeletionController::class)->middleware('throttle:5,1')->name('me.destroy');
+        Route::put('me/profile', [ProfileController::class, 'update'])->middleware('throttle:20,1,me.profile')->name('me.profile');
+        Route::delete('me', AccountDeletionController::class)->middleware('throttle:5,1,me.destroy')->name('me.destroy');
     });
 
     // App convoyeur (CV-01 à CV-19) : missions, manifeste hors ligne, scans, positions.
@@ -83,17 +83,17 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('missions/{mission}/boarding-started', [MissionController::class, 'boardingStarted'])->name('missions.boarding-started');
         Route::post('missions/{mission}/depart', [MissionController::class, 'depart'])->name('missions.depart');
         Route::post('missions/{mission}/arrive', [MissionController::class, 'arrive'])->name('missions.arrive');
-        Route::post('missions/{mission}/positions', [MissionController::class, 'positions'])->middleware('throttle:120,1')->name('missions.positions');
-        Route::post('scans', [ScanController::class, 'store'])->middleware('throttle:240,1')->name('scans.store');
-        Route::post('scans/sync', [ScanController::class, 'sync'])->middleware('throttle:60,1')->name('scans.sync');
-        Route::post('breakdowns', [BreakdownController::class, 'store'])->middleware('throttle:20,1')->name('breakdowns.store');
+        Route::post('missions/{mission}/positions', [MissionController::class, 'positions'])->middleware('throttle:120,1,missions.positions')->name('missions.positions');
+        Route::post('scans', [ScanController::class, 'store'])->middleware('throttle:240,1,scans.store')->name('scans.store');
+        Route::post('scans/sync', [ScanController::class, 'sync'])->middleware('throttle:60,1,scans.sync')->name('scans.sync');
+        Route::post('breakdowns', [BreakdownController::class, 'store'])->middleware('throttle:20,1,breakdowns.store')->name('breakdowns.store');
     });
 
     // App service technique (ST-01 à ST-16)
     Route::prefix('tech')->name('tech.')->middleware(['auth:sanctum', 'abilities:'.TokenAbility::Tech->value, 'staff.password', 'staff.device'])->group(function () {
         Route::get('team', [TechController::class, 'team'])->name('team');
         Route::patch('team', [TechController::class, 'updateTeam'])->name('team.update');
-        Route::post('position', [TechController::class, 'position'])->middleware('throttle:120,1')->name('position');
+        Route::post('position', [TechController::class, 'position'])->middleware('throttle:120,1,position')->name('position');
         Route::get('alerts', [TechController::class, 'alerts'])->name('alerts');
         Route::post('alerts/{alert}/take', [TechController::class, 'take'])->whereNumber('alert')->name('alerts.take');
         Route::get('reserve-buses', [TechController::class, 'reserveBuses'])->name('reserve-buses');
@@ -104,8 +104,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     });
 
     // Passerelle SMS : alerte panne en mode dégradé (CV-19)
-    Route::post('sms/inbound', InboundSmsController::class)->middleware('throttle:60,1')->name('sms.inbound');
+    Route::post('sms/inbound', InboundSmsController::class)->middleware('throttle:60,1,sms.inbound')->name('sms.inbound');
 
     // Agrégateur de paiement (PA-02)
-    Route::post('payments/webhook/{provider}', PaymentWebhookController::class)->middleware('throttle:120,1')->name('payments.webhook');
+    Route::post('payments/webhook/{provider}', PaymentWebhookController::class)->middleware('throttle:120,1,payments.webhook')->name('payments.webhook');
 });

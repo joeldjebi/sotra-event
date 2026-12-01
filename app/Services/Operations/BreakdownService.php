@@ -22,6 +22,7 @@ use App\Models\Staff;
 use App\Models\TechTeam;
 use Clickbar\Magellan\Data\Geometries\Point;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -192,7 +193,7 @@ class BreakdownService
             ->get();
 
         $title = $alert->urgency === BreakdownUrgency::Urgent ? 'Panne urgente · passagers à bord' : 'Nouvelle panne';
-        $body = 'Bus '.($alert->bus->number ?? '?')." · {$alert->type->label()} · {$alert->passengers_on_board} passagers";
+        $body = 'Bus '.($alert->bus->number ?? '?')." · {$alert->type->label()} · {$alert->passengers_on_board} ".Str::plural('passager', (int) $alert->passengers_on_board);
 
         foreach ($technicians as $technician) {
             $this->push->sendToStaff($technician, $title, $body, ['alert_id' => $alert->id, 'sound' => $alert->urgency === BreakdownUrgency::Urgent]);

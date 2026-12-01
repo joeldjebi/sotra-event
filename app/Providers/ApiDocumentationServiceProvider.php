@@ -483,7 +483,10 @@ class ApiDocumentationServiceProvider extends ServiceProvider
      */
     private function tooManyRequests(array $middleware): Response
     {
-        $specific = collect($middleware)->map(fn (string $name): ?string => self::LIMITS[$name] ?? null)->filter()->implode(' ');
+        // « throttle:10,1,orders.pay » : la 3e partie est le compteur propre à la route, sans effet sur la limite.
+        $specific = collect($middleware)
+            ->map(fn (string $name): string => preg_replace('/^(throttle:\d+,\d+),[\w.\-]+$/', '$1', $name) ?? $name)
+            ->map(fn (string $name): ?string => self::LIMITS[$name] ?? null)->filter()->implode(' ');
         $general = 'Limite générale : 300 appels par minute et par compte (3 000 par adresse IP sans connexion).';
 
         $body = (new ObjectType)

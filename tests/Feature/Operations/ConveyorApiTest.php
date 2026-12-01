@@ -241,3 +241,12 @@ it('envoie les rappels J-1 et H-2 une seule fois (SP-21)', function () {
 
     expect(SmsMessage::query()->where('body', 'like', '%rappel%')->count())->toBe(6);
 });
+
+it('garde un compteur de limite par appel : un embarquement chargé n\'empêche pas de signaler une panne', function () {
+    // 60 scans dans la minute (limite des scans : 240), puis la panne (limite propre : 20) reste possible.
+    foreach (range(1, 60) as $attempt) {
+        scanInput('ET-2611-9999-YOP')->assertOk();
+    }
+
+    $this->postJson('/api/v1/breakdowns', ['mission_id' => $this->mission->id, 'type' => 'moteur'])->assertCreated();
+});
