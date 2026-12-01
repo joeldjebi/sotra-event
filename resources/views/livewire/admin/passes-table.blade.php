@@ -13,6 +13,7 @@
             <th>Événement</th>
             <th>Détenteur</th>
             <th>Point · offre</th>
+            <th class="text-right">Montant</th>
             <th>Statut</th>
             <th></th>
         </x-slot:head>
@@ -22,11 +23,15 @@
                 <td><p>{{ $pass->event->name }}</p><p class="text-[12px] text-ink-secondary">{{ $pass->event->starts_at->format('d/m/Y') }}</p></td>
                 <td class="whitespace-nowrap">{{ $phone($pass->holder->phone) }}</td>
                 <td><p>{{ $pass->boardingPoint->commune }}</p><p class="text-[12px] text-ink-secondary">{{ $pass->offer->label() }} · {{ $pass->pass_type->label() }}</p></td>
+                <td class="text-right whitespace-nowrap tabular-nums">
+                    <p class="font-medium">{{ number_format($pass->price + $pass->fee_amount, 0, ',', ' ') }} FCFA</p>
+                    <p class="text-[12px] text-ink-secondary">dont {{ number_format($pass->fee_amount, 0, ',', ' ') }} de frais</p>
+                </td>
                 <td><x-ui.badge :tone="$pass->status->tone()">{{ $pass->status->label() }}</x-ui.badge></td>
                 <td class="text-right"><x-ui.button variant="secondary" size="sm" type="button" wire:click="show({{ $pass->id }})">Détails</x-ui.button></td>
             </tr>
         @empty
-            <tr><td colspan="6"><x-ui.empty-state icon="ticket" title="Aucun Pass" description="Cherchez un Pass par son code (ET-…) ou par le téléphone de son détenteur." /></td></tr>
+            <tr><td colspan="7"><x-ui.empty-state icon="ticket" title="Aucun Pass" description="Cherchez un Pass par son code (ET-…) ou par le téléphone de son détenteur." /></td></tr>
         @endforelse
         @if ($passes->hasPages())
             <x-slot:footer>{{ $passes->links() }}</x-slot:footer>

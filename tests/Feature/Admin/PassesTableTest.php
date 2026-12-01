@@ -46,3 +46,13 @@ it('réserve Pass & ventes à la console ACCES EVENT', function () {
     $this->actingAs(userWithRole(Role::Commercial, ['company_id' => $this->event->company_id]))->get('/admin/pass')->assertForbidden();
     $this->actingAs(userWithRole(Role::Operator))->get('/admin/pass')->assertOk()->assertSee('Pass &amp; ventes', false);
 });
+
+it('affiche le montant payé de chaque Pass dans la liste', function () {
+    $this->actingAs(userWithRole(Role::Operator));
+
+    // Aller-retour zone 1 : 3 000 FCFA + 2 % de frais.
+    Livewire::test(PassesTable::class)
+        ->assertSee('Montant')
+        ->assertSee('3 060 FCFA')
+        ->assertSee('dont 60 de frais');
+});
