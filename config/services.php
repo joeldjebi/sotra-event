@@ -52,7 +52,7 @@ return [
     | /api/v1/payments/webhook/fineopay protégé par FINEOPAY_CALLBACK_TOKEN. Identifiants dans .env, jamais journalisés.
     */
     'fineopay' => [
-        'base_url' => env('FINEOPAY_BASE_URL', 'https://dev.fineopay.com/api/v1/business/dev'),
+        'base_url' => env('FINEOPAY_BASE_URL', 'https://api.fineopay.com/api/v1/business/dev'),
         'checkout_path' => env('FINEOPAY_CHECKOUT_PATH', '/checkout-link'),
         'business_code' => env('FINEOPAY_BUSINESS_CODE'),
         'api_key' => env('FINEOPAY_API_KEY'),
