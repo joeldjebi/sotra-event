@@ -3,6 +3,8 @@
 namespace App\Http\Resources\Api\V1;
 
 use App\Enums\Direction;
+use App\Enums\MissionStatus;
+use App\Enums\MissionStep;
 use App\Models\Mission;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -35,11 +37,55 @@ class MissionResource extends JsonResource
             'bus' => $this->bus ? ['id' => $this->bus->id, 'number' => $this->bus->number, 'plate' => $this->bus->plate] : null,
             'driver' => $this->driver ? ['name' => $this->driver->shortName(), 'phone' => $this->driver->phone] : null,
             'planned_departure_at' => $this->planned_departure_at->toIso8601String(),
+            'left_depot_at' => $this->left_depot_at?->toIso8601String(),
+            'at_stop_at' => $this->at_stop_at?->toIso8601String(),
+            /** Étapes du trajet signalées par le convoyeur, dans l'ordre ; `done` : étape passée. */
+            'steps' => $this->steps(),
+            /** Prochaine action à proposer en bouton (`null` : trajet terminé ou en panne). */
+            'next_action' => $this->nextAction(),
             'actual_departure_at' => $this->actual_departure_at?->toIso8601String(),
             'arrived_at' => $this->arrived_at?->toIso8601String(),
             'capacity' => $this->capacity(),
             'on_board' => $this->onBoardCount(),
             'depot_phone' => $this->bus?->depot?->phone,
         ];
+    }
+
+    /**
+     * @return list<array{step: string, label: string, at: string|null, done: bool}>
+     */
+    private function steps(): array
+    {
+        $steps = [
+            [MissionStep::LeftDepot, $this->left_depot_at],
+            [MissionStep::AtStop, $this->at_stop_at],
+            [MissionStep::Departed, $this->actual_departure_at],
+            [MissionStep::Arrived, $this->arrived_at],
+        ];
+
+        return array_map(fn (array $step): array => [
+            'step' => $step[0]->value,
+            'label' => $step[0]->label($this->direction),
+            'at' => $step[1]?->toIso8601String(),
+            'done' => $step[1] !== null,
+        ], $steps);
+    }
+
+    /**
+     * @return array{step: string, label: string, method: string, path: string}|null
+     */
+    private function nextAction(): ?array
+    {
+        $outbound = $this->direction === Direction::Outbound;
+
+        [$step, $label, $path] = match ($this->status) {
+            MissionStatus::Planned => [MissionStep::LeftDepot, $outbound ? 'Je quitte le dépôt' : 'Je pars vers la zone de reprise', 'leave-depot'],
+            MissionStatus::Approaching => [MissionStep::AtStop, $outbound ? 'Je suis au point d\'embarquement' : 'Je suis à la zone de reprise', 'at-stop'],
+            MissionStatus::Boarding => [MissionStep::Departed, 'Départ du bus', 'depart'],
+            MissionStatus::OnRoute => [MissionStep::Arrived, $outbound ? 'Arrivé au lieu de l\'événement' : 'Arrivé dans la commune', 'arrive'],
+            default => [null, null, null],
+        };
+
+        return $step === null ? null : ['step' => $step->value, 'label' => $label, 'method' => 'POST', 'path' => "/missions/{$this->id}/{$path}"];
     }
 }

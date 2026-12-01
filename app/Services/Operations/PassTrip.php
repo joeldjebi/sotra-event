@@ -24,7 +24,10 @@ class PassTrip
         $pass->loadMissing(['boardingPoint', 'event.dropZones', 'event.venue', 'outboundMission.bus']);
         $point = $pass->boardingPoint;
         $event = $pass->event;
-        $outbound = $pass->outboundMission;
+        $outbound = $pass->outboundMission ?? $this->candidate($pass, Direction::Outbound);
+        $return = $pass->return_mission_id !== null
+            ? Mission::query()->withoutGlobalScopes()->find($pass->return_mission_id)
+            : $this->candidate($pass, Direction::Return);
         $steps = [];
 
         if ($pass->includesOutbound()) {
@@ -33,7 +36,8 @@ class PassTrip
             $departed = $outbound?->actual_departure_at !== null;
             $arrived = $outbound?->arrived_at !== null;
 
-            $steps[] = ['label' => "Embarquement à {$point->place}", 'at' => $point->boardingCallAt()->toIso8601String(), 'done' => $boarding];
+            $steps[] = ['label' => 'Votre bus a quitté le dépôt', 'at' => $outbound?->left_depot_at?->toIso8601String(), 'done' => $outbound?->left_depot_at !== null || $boarding];
+            $steps[] = ['label' => "Bus à {$point->place} · embarquement", 'at' => ($outbound->at_stop_at ?? $point->boardingCallAt())->toIso8601String(), 'done' => $boarding];
             $steps[] = ['label' => 'Départ du bus', 'at' => ($outbound->actual_departure_at ?? $point->departure_at)->toIso8601String(), 'done' => $departed];
             $steps[] = [
                 'label' => 'Arrivée au '.$event->venue->name,
@@ -46,10 +50,16 @@ class PassTrip
             $pickup = $event->dropZones->firstWhere('usage', DropZoneUsage::PickUp);
             $returned = in_array($pass->status, [PassStatus::ReturnUsed, PassStatus::Completed], true) && $pass->return_mission_id !== null;
 
+            $returnAtStop = $return?->at_stop_at !== null || $returned;
+            $steps[] = [
+                'label' => 'Bus retour en route'.($pickup ? ' vers '.$pickup->name : ''),
+                'at' => $return?->left_depot_at?->toIso8601String(),
+                'done' => $return?->left_depot_at !== null || $returnAtStop,
+            ];
             $steps[] = [
                 'label' => 'Votre bus retour vous attend'.($pickup ? ' · '.$pickup->name : ''),
-                'at' => $point->return_departure_at->toIso8601String(),
-                'done' => $returned,
+                'at' => ($return->at_stop_at ?? $point->return_departure_at)->toIso8601String(),
+                'done' => $returnAtStop,
             ];
             $steps[] = [
                 'label' => "Dépose à {$point->commune}",
@@ -71,9 +81,14 @@ class PassTrip
      */
     private function live(Pass $pass): ?array
     {
-        $mission = $pass->return_mission_id !== null
-            ? Mission::query()->withoutGlobalScopes()->with(['bus', 'boardingPoint', 'event'])->find($pass->return_mission_id)
-            : $pass->outboundMission;
+        // Aller pas encore terminé : le bus de l'aller ; ensuite celui du retour (le sien, sinon celui de son point).
+        $outboundDone = ! $pass->includesOutbound() || in_array($pass->status, [PassStatus::OutboundUsed, PassStatus::Completed], true)
+            && ($pass->outboundMission?->arrived_at !== null);
+        $mission = $outboundDone && $pass->includesReturn()
+            ? ($pass->return_mission_id !== null
+                ? Mission::query()->withoutGlobalScopes()->with(['bus', 'boardingPoint', 'event'])->find($pass->return_mission_id)
+                : $this->candidate($pass, Direction::Return))
+            : ($pass->outboundMission ?? $this->candidate($pass, Direction::Outbound));
 
         if ($mission === null) {
             return null;
@@ -91,7 +106,30 @@ class PassTrip
             'longitude' => $position?->location->getLongitude(),
             'recorded_at' => $position?->recorded_at->toIso8601String(),
             'eta_minutes' => $this->tracker->etaMinutes($mission),
-            'destination' => $mission->direction === Direction::Outbound ? $mission->event->venue->name : $mission->boardingPoint->commune,
+            'destination' => match (true) {
+                $mission->status === MissionStatus::Approaching && $mission->direction === Direction::Outbound => $mission->boardingPoint->place,
+                $mission->status === MissionStatus::Approaching => $mission->event->dropZones()->where('usage', DropZoneUsage::PickUp)->value('name') ?? $mission->event->venue->name,
+                $mission->direction === Direction::Outbound => $mission->event->venue->name,
+                default => $mission->boardingPoint->commune,
+            },
         ];
+    }
+
+    /**
+     * Bus de ce point, de cette offre et de ce sens, quand le Pass n'y est pas encore rattaché : celui qui est en
+     * cours (en route, au point, parti), sinon le premier prévu.
+     */
+    private function candidate(Pass $pass, Direction $direction): ?Mission
+    {
+        return Mission::query()->withoutGlobalScopes()
+            ->with(['bus', 'boardingPoint', 'event'])
+            ->where('event_id', $pass->event_id)
+            ->where('boarding_point_id', $pass->boarding_point_id)
+            ->where('offer', $pass->offer)
+            ->where('direction', $direction)
+            ->whereNull('replaced_by_mission_id')
+            ->orderByRaw("case status when 'embarquement' then 0 when 'vers_point' then 1 when 'en_route' then 2 when 'planifiee' then 3 else 4 end")
+            ->orderBy('sequence')
+            ->first();
     }
 }

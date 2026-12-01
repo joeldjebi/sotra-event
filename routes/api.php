@@ -77,6 +77,8 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('me/missions', [MissionController::class, 'index'])->name('missions.index');
         Route::get('missions/{mission}/manifest', [MissionController::class, 'manifest'])->name('missions.manifest');
         Route::get('missions/{mission}/boarding', [MissionController::class, 'boarding'])->name('missions.boarding');
+        Route::post('missions/{mission}/leave-depot', [MissionController::class, 'leaveDepot'])->name('missions.leave-depot');
+        Route::post('missions/{mission}/at-stop', [MissionController::class, 'atStop'])->name('missions.at-stop');
         Route::post('missions/{mission}/boarding-started', [MissionController::class, 'boardingStarted'])->name('missions.boarding-started');
         Route::post('missions/{mission}/depart', [MissionController::class, 'depart'])->name('missions.depart');
         Route::post('missions/{mission}/arrive', [MissionController::class, 'arrive'])->name('missions.arrive');

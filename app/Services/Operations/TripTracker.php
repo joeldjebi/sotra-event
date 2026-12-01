@@ -5,7 +5,9 @@ namespace App\Services\Operations;
 use App\Enums\Direction;
 use App\Enums\DropZoneUsage;
 use App\Enums\MissionStatus;
+use App\Enums\MissionStep;
 use App\Events\MissionUpdated;
+use App\Jobs\SendMissionStepNotifications;
 use App\Models\Mission;
 use App\Models\Position;
 use Clickbar\Magellan\Data\Geometries\Point;
@@ -49,6 +51,7 @@ class TripTracker
 
         if ($last !== null && $mission->status === MissionStatus::OnRoute && $this->hasArrived($mission, $last)) {
             $mission->update(['status' => MissionStatus::Arrived, 'arrived_at' => $last->recorded_at]);
+            SendMissionStepNotifications::dispatch($mission->id, MissionStep::Arrived);
         }
 
         MissionUpdated::dispatch($mission->fresh());
@@ -115,6 +118,13 @@ class TripTracker
 
     public function destination(Mission $mission): ?Point
     {
+        // En route vers le point de montée : le point d'embarquement à l'aller, la zone de reprise au retour.
+        if ($mission->status === MissionStatus::Approaching) {
+            return $mission->direction === Direction::Outbound
+                ? $mission->boardingPoint->location
+                : ($mission->event->dropZones()->where('usage', DropZoneUsage::PickUp)->first()->location ?? $mission->event->venue->location);
+        }
+
         if ($mission->direction === Direction::Return) {
             return $mission->boardingPoint->location;
         }

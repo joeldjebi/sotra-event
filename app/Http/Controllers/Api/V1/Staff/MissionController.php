@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Api\V1\Staff;
 
 use App\Enums\Direction;
 use App\Enums\MissionStatus;
+use App\Enums\MissionStep;
 use App\Enums\PassStatus;
 use App\Enums\PassType;
 use App\Events\MissionUpdated;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\MissionResource;
+use App\Jobs\SendMissionStepNotifications;
 use App\Models\Mission;
 use App\Models\Pass;
 use App\Models\Scan;
@@ -124,30 +126,53 @@ class MissionController extends Controller
     }
 
     /**
-     * Passer à l'embarquement.
+     * Étape 0 · Le bus quitte le dépôt, en route vers le point d'embarquement (ou la zone de reprise au retour).
+     *
+     * Les passagers concernés sont prévenus avec l'heure d'arrivée estimée au point. Le GPS doit être envoyé dès
+     * cette étape (`POST /missions/{mission}/positions`).
      */
-    public function boardingStarted(Request $request, Mission $mission): MissionResource
+    public function leaveDepot(Request $request, Mission $mission): MissionResource
     {
-        return $this->transition($request, $mission, [MissionStatus::Planned], MissionStatus::Boarding);
+        return $this->transition($request, $mission, [MissionStatus::Planned], MissionStatus::Approaching, ['left_depot_at' => now()], MissionStep::LeftDepot);
     }
 
     /**
-     * Confirmer le départ du bus (CV-14) : heure réelle enregistrée pour la ponctualité, mission « En route ».
+     * Étape 1 · Le bus est au point d'embarquement (ou à la zone de reprise) : l'embarquement commence.
+     *
+     * Les passagers concernés sont prévenus (notification et SMS). Le premier scan d'un Pass vaut aussi cette étape.
+     */
+    public function atStop(Request $request, Mission $mission): MissionResource
+    {
+        return $this->transition($request, $mission, [MissionStatus::Planned, MissionStatus::Approaching], MissionStatus::Boarding, ['at_stop_at' => now()], MissionStep::AtStop);
+    }
+
+    /**
+     * Passer à l'embarquement (ancien nom de l'étape 1, conservé : préférer `POST /missions/{mission}/at-stop`).
+     */
+    public function boardingStarted(Request $request, Mission $mission): MissionResource
+    {
+        return $this->atStop($request, $mission);
+    }
+
+    /**
+     * Étape 2 · Confirmer le départ du bus (CV-14) : heure réelle enregistrée pour la ponctualité, mission « En route ».
+     *
+     * Les passagers à bord reçoivent l'heure d'arrivée estimée ; ceux restés à quai sont prévenus (« bus parti sans vous »).
      */
     public function depart(Request $request, Mission $mission, DelayMonitor $delays): MissionResource
     {
-        $resource = $this->transition($request, $mission, [MissionStatus::Planned, MissionStatus::Boarding], MissionStatus::OnRoute, ['actual_departure_at' => now()]);
+        $resource = $this->transition($request, $mission, [MissionStatus::Planned, MissionStatus::Approaching, MissionStatus::Boarding], MissionStatus::OnRoute, ['actual_departure_at' => now()], MissionStep::Departed);
         $delays->check($mission);
 
         return $resource;
     }
 
     /**
-     * Confirmer l'arrivée (si la détection GPS n'a pas suffi).
+     * Étape 3 · Confirmer l'arrivée (si la détection GPS n'a pas suffi). Les passagers à bord sont prévenus.
      */
     public function arrive(Request $request, Mission $mission): MissionResource
     {
-        return $this->transition($request, $mission, [MissionStatus::OnRoute], MissionStatus::Arrived, ['arrived_at' => now()]);
+        return $this->transition($request, $mission, [MissionStatus::OnRoute], MissionStatus::Arrived, ['arrived_at' => now()], MissionStep::Arrived);
     }
 
     /**
@@ -175,7 +200,7 @@ class MissionController extends Controller
      * @param  list<MissionStatus>  $from
      * @param  array<string, mixed>  $extra
      */
-    private function transition(Request $request, Mission $mission, array $from, MissionStatus $to, array $extra = []): MissionResource
+    private function transition(Request $request, Mission $mission, array $from, MissionStatus $to, array $extra = [], ?MissionStep $step = null): MissionResource
     {
         $this->ensureConveyor($request, $mission);
 
@@ -185,6 +210,10 @@ class MissionController extends Controller
 
         $mission->update(['status' => $to] + $extra);
         MissionUpdated::dispatch($mission);
+
+        if ($step !== null) {
+            SendMissionStepNotifications::dispatch($mission->id, $step);
+        }
 
         return new MissionResource($mission->load(['event.venue', 'boardingPoint', 'bus.depot', 'driver']));
     }

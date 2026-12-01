@@ -4,11 +4,13 @@ namespace App\Services\Operations;
 
 use App\Enums\Direction;
 use App\Enums\MissionStatus;
+use App\Enums\MissionStep;
 use App\Enums\PassStatus;
 use App\Enums\PassType;
 use App\Enums\ScanReason;
 use App\Enums\ScanResult;
 use App\Enums\Segment;
+use App\Jobs\SendMissionStepNotifications;
 use App\Models\Mission;
 use App\Models\Pass;
 use App\Models\Scan;
@@ -67,8 +69,10 @@ class ScanValidator
                 $this->board($pass, $mission, $segment);
             }
 
-            if ($mission->status === MissionStatus::Planned) {
-                $mission->update(['status' => MissionStatus::Boarding]);
+            // Premier scan sans « arrivé au point » : le bus est au point, l'embarquement a commencé.
+            if (in_array($mission->status, [MissionStatus::Planned, MissionStatus::Approaching], true)) {
+                $mission->update(['status' => MissionStatus::Boarding, 'at_stop_at' => $mission->at_stop_at ?? now()]);
+                SendMissionStepNotifications::dispatch($mission->id, MissionStep::AtStop)->afterCommit();
             }
 
             return $scan;

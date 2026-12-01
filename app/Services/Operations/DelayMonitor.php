@@ -59,7 +59,7 @@ class DelayMonitor
 
         Mission::query()->withoutGlobalScopes()
             ->with(['bus', 'boardingPoint'])
-            ->whereIn('status', [MissionStatus::Planned, MissionStatus::Boarding])
+            ->whereIn('status', [MissionStatus::Planned, MissionStatus::Approaching, MissionStatus::Boarding])
             ->whereNull('actual_departure_at')
             ->whereNull('replaced_by_mission_id')
             ->whereBetween('planned_departure_at', [now()->subHours(6), now()->subMinutes($threshold + 1)])

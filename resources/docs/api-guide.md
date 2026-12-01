@@ -172,6 +172,25 @@ Chaque Pass de `GET /me/passes` et `GET /passes/{pass}` contient `wallet.apple_u
 
 Le QR du Pass dans le wallet est **le même que dans l'application** (même jeton signé) : le convoyeur le scanne de la même façon, même hors ligne. Après un transfert (`POST /passes/{pass}/transfer`), l'ancien Pass du wallet n'est plus accepté et l'ancien lien répond **410** : le nouveau détenteur ajoute le sien. Un lien `apple_url` modifié répond **403**. Le pass Apple affiche aussi l'événement, le point d'embarquement et les heures de départ, et apparaît sur l'écran verrouillé près du point d'embarquement à l'heure du départ.
 
+## Étapes du trajet (app convoyeur) et alertes aux passagers
+
+Le convoyeur signale chaque étape de sa mission d'un appui. Chaque étape **prévient les passagers concernés** (notification dans l'app spectateur, SMS pour les plus importantes), avec l'**heure d'arrivée estimée** (GPS du bus, sinon horaires prévus).
+
+| # | Étape | Appel (convoyeur) | Statut après | Passagers prévenus |
+|---|---|---|---|---|
+| 0 | Le bus quitte le dépôt (vers le point d'embarquement ; au retour, vers la zone de reprise) | `POST /missions/{mission}/leave-depot` | `vers_point` | Ceux qui n'ont pas encore embarqué, heure d'arrivée estimée au point |
+| 1 | Le bus est au point : embarquement | `POST /missions/{mission}/at-stop` (le premier scan d'un Pass vaut aussi cette étape) | `embarquement` | Ceux qui n'ont pas encore embarqué, **notification + SMS** |
+| 2 | Départ | `POST /missions/{mission}/depart` | `en_route` | À bord : heure d'arrivée estimée ; restés à quai : « bus parti sans vous » (**notification + SMS**) |
+| 3 | Arrivée (aussi détectée par le GPS) | `POST /missions/{mission}/arrive` | `arrivee` | À bord |
+
+- **Bouton à afficher** : la mission (`GET /me/missions`) contient `next_action` (`label` prêt à afficher, `path` à appeler en `POST`) et `steps` (`step`, `label`, `at`, `done`). Quand `next_action` vaut `null`, il n'y a plus d'étape à signaler.
+- **GPS** : envoyer les positions (`POST /missions/{mission}/positions`) **dès l'étape 0**, pour l'heure d'arrivée estimée au point.
+- Une étape ne se signale qu'une fois : un second appui répond **409** `MISSION_STATUS_INVALID`. `boarding-started` reste accepté (ancien nom de l'étape 1).
+
+**Ciblage, côté serveur** : seuls les Pass de ce bus (ou, s'ils n'ont pas encore de bus, ceux du même point et de la même offre), dont le trajet de ce sens a été acheté et qui ne sont ni annulés ni remboursés. Une seule notification par personne et par étape, même avec plusieurs Pass. Sont prévenus : le détenteur, la personne avec qui il partage le Pass et l'acheteur d'un Pass offert (notification seule, sans SMS).
+
+**App spectateur** : la notification porte dans ses données `type: "trip_step"`, `step` (`depart_depot`, `au_point`, `depart`, `arrivee`, `manque`), `direction` (`aller`, `retour`), `mission_id`, `codes` (les Pass concernés, pour ouvrir le bon Pass) et `eta` (heure estimée ISO 8601 ou `null`). `GET /passes/{pass}/trip` affiche ces étapes (« Votre bus a quitté le dépôt », « Bus à … · embarquement », « Départ du bus », « Arrivée… », puis au retour « Bus retour en route… », « Votre bus retour vous attend… ») et suit le bus en direct dès l'étape 0, y compris le bus retour avant d'y être monté.
+
 ## Contrôle hors ligne (app convoyeur)
 
 L'application convoyeur doit tenir **une journée entière sans réseau**.
@@ -271,5 +290,6 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 01/12/2026 | **Partager un Pass** : `POST /passes/{pass}/share` et `DELETE /passes/{pass}/share` ; champs `ownership` et `sharing` dans chaque Pass ; `GET /me/passes` inclut les Pass partagés avec moi. Nouveaux codes `PASS_NOT_SHAREABLE` et `PASS_NOT_OWNED`. |
 | 01/12/2026 | Renvoi du code SMS : `OTP_RESEND_TOO_SOON` (429) renvoie désormais `retry_after` (secondes restantes) et l'en-tête `Retry-After` ; afficher un compte à rebours sur « Renvoyer le code ». |
 | 01/12/2026 | **Pass offert** : l'acheteur (ou l'ancien détenteur après un transfert) garde le Pass dans `GET /me/passes` avec `ownership: gifted`, sans QR ni action ; champ `gift` (`offered_by`, `offered_to`) dans chaque Pass. |
+| 01/12/2026 | **Étapes du trajet** : `POST /missions/{mission}/leave-depot` (étape 0, statut `vers_point`) et `POST /missions/{mission}/at-stop` (étape 1) ; `steps` et `next_action` dans chaque mission ; notifications `trip_step` aux passagers concernés à chaque étape (SMS pour « bus au point » et « bus parti sans vous ») ; `GET /passes/{pass}/trip` enrichi. |
 | 13/11/2026 | **Obligatoire** : `POST /orders` exige `accept_terms: true` (CGV et politique de confidentialité) ; liens dans `terms` du détail d'un événement. |
 | 13/11/2026 | Annulation et remboursement (`POST /passes/{pass}/cancel`, champs `cancellation` et `refund`), avis et réclamations, API du service technique, réponse 503 `SMS_NOT_SENT`. |

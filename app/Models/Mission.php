@@ -31,6 +31,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon $planned_departure_at
  * @property Carbon|null $actual_departure_at
  * @property Carbon|null $arrived_at
+ * @property Carbon|null $left_depot_at départ du dépôt (étape 0)
+ * @property Carbon|null $at_stop_at arrivée au point d'embarquement ou à la zone de reprise (étape 1)
  * @property MissionStatus $status
  * @property int|null $replaced_by_mission_id
  * @property-read Event $event
@@ -42,7 +44,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable([
     'event_id', 'company_id', 'boarding_point_id', 'offer', 'direction', 'sequence', 'seats', 'bus_id', 'driver_id',
-    'conveyor_id', 'device_id', 'planned_departure_at', 'actual_departure_at', 'arrived_at', 'status', 'replaced_by_mission_id',
+    'conveyor_id', 'device_id', 'planned_departure_at', 'actual_departure_at', 'left_depot_at', 'at_stop_at', 'arrived_at', 'status', 'replaced_by_mission_id',
 ])]
 class Mission extends Model
 {
@@ -58,6 +60,8 @@ class Mission extends Model
             'planned_departure_at' => 'datetime',
             'actual_departure_at' => 'datetime',
             'arrived_at' => 'datetime',
+            'left_depot_at' => 'datetime',
+            'at_stop_at' => 'datetime',
             'status' => MissionStatus::class,
         ];
     }

@@ -213,10 +213,12 @@ it('donne au spectateur la chronologie et la position de son bus (SP-18)', funct
 
     $this->getJson("/api/v1/passes/{$pass->code}/trip")
         ->assertOk()
+        ->assertJsonPath('data.steps.0.label', 'Votre bus a quitté le dépôt')
         ->assertJsonPath('data.steps.0.done', true)
-        ->assertJsonPath('data.steps.1.label', 'Départ du bus')
         ->assertJsonPath('data.steps.1.done', true)
-        ->assertJsonPath('data.steps.2.current', true)
+        ->assertJsonPath('data.steps.2.label', 'Départ du bus')
+        ->assertJsonPath('data.steps.2.done', true)
+        ->assertJsonPath('data.steps.3.current', true)
         ->assertJsonPath('data.live.status', 'en_route')
         ->assertJsonPath('data.live.latitude', 5.4)
         ->assertJsonPath('data.live.eta_minutes', fn ($eta) => $eta > 0);

@@ -44,7 +44,7 @@ class InboundSmsController extends Controller
         $mission = $staff === null ? null : Mission::query()->withoutGlobalScopes()
             ->with('bus')
             ->where('conveyor_id', $staff->id)
-            ->whereIn('status', [MissionStatus::Boarding, MissionStatus::OnRoute, MissionStatus::Planned])
+            ->whereIn('status', [MissionStatus::Boarding, MissionStatus::OnRoute, MissionStatus::Approaching, MissionStatus::Planned])
             ->when($parts[1] !== '', fn ($query) => $query->whereHas('bus', fn ($bus) => $bus->withoutGlobalScopes()->where('number', ltrim($parts[1], '0') ?: '0')->orWhere('number', $parts[1])))
             ->orderByRaw("case status when 'en_route' then 0 when 'embarquement' then 1 else 2 end")
             ->first();
