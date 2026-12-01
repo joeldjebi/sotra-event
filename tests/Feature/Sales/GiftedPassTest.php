@@ -49,6 +49,7 @@ it('montre le Pass offert à l\'acheteur, sans QR ni action, et au bénéficiair
     Sanctum::actingAs($this->beneficiary, ['customer']);
     $this->getJson('/api/v1/me/passes')
         ->assertJsonPath('data.0.ownership', 'owner')
+        ->assertJsonPath('data.0.gift.received', true)
         ->assertJsonPath('data.0.gift.offered_by.name', 'Awa Koné')
         ->assertJsonPath('data.0.gift.offered_by.phone', '+2250700000099')
         ->assertJsonPath('data.0.qr_token', fn ($token) => is_string($token) && $token !== '');
@@ -80,5 +81,6 @@ it('affiche le Pass offert sur le site : sans QR chez l\'acheteur, « offert par
         ->assertDontSee('Faire une réclamation');
 
     $this->actingAs($this->beneficiary, 'customer');
+    Livewire::test(PassesIndex::class)->assertSee('Cadeau de Awa Koné');
     Livewire::test(PassShow::class, ['pass' => $this->pass->fresh()])->assertSee('Pass offert par')->assertSee('Awa Koné');
 });

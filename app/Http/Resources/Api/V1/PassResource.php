@@ -109,7 +109,7 @@ class PassResource extends JsonResource
      * Cadeau : pour le détenteur (ou la personne qui le partage), qui le lui a offert ; pour la personne qui l'a
      * offert, à qui.
      *
-     * @return array{offered_by: array{name: string|null, phone: string}|null, offered_to: array{name: string|null, phone: string}|null}
+     * @return array{received: bool, offered_by: array{name: string|null, phone: string}|null, offered_to: array{name: string|null, phone: string}|null}
      */
     private function gift(bool $gifted): array
     {
@@ -118,8 +118,12 @@ class PassResource extends JsonResource
             'phone' => $customer->phone,
         ];
 
+        $offeredBy = $gifted ? null : $this->offeredBy();
+
         return [
-            'offered_by' => $gifted ? null : $person($this->offeredBy()),
+            /** Pass reçu en cadeau : afficher un badge « Cadeau de … » dans la liste. */
+            'received' => $offeredBy !== null,
+            'offered_by' => $person($offeredBy),
             'offered_to' => $gifted ? $person($this->holder) : null,
         ];
     }

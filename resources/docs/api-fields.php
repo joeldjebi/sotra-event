@@ -148,6 +148,7 @@ return [
         'category.slug' => ['Identifiant texte de la catégorie, utilisable dans `?category=`.', 'concert'],
         'ownership' => ['`owner` : mon Pass ; `shared_with_me` : Pass qu’un autre spectateur partage avec moi (même QR, sans partager, offrir ni annuler) ; `gifted` : Pass que j’ai offert (consultation seule, sans QR).', 'owner'],
         'gift' => ['Pass offert : `offered_by` (pour le bénéficiaire, qui le lui a offert) et `offered_to` (pour la personne qui l’a offert, à qui).'],
+        'gift.received' => ['Pass reçu en cadeau : afficher un badge « Cadeau de {nom} » dans la liste des Pass.', false],
         'gift.offered_by' => ['Personne qui a offert ce Pass (`name` peut être `null`). Afficher « Offert par … ».'],
         'gift.offered_to' => ['Bénéficiaire du Pass que j’ai offert. Afficher « Offert à … » ; je n’ai pas le QR.'],
         'sharing' => ['Partage du Pass avec une autre personne, qui le voit aussi dans ses Pass.'],

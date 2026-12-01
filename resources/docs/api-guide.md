@@ -141,7 +141,7 @@ Tout le paiement, étape par étape (appels, payloads, variables, réponses, sta
 
 Quand un spectateur achète un Pass pour quelqu'un (`beneficiary_phone` dans `POST /orders`) ou l'offre (`POST /passes/{pass}/transfer`) :
 
-- **Le bénéficiaire** en devient le détenteur (`ownership: owner`) avec le QR. Il voit qui le lui a offert dans `gift.offered_by` (`name`, `phone`) : afficher « Offert par {nom} ». Il est prévenu par SMS et WhatsApp, même sans compte, et retrouve le Pass en se connectant avec son numéro.
+- **Le bénéficiaire** en devient le détenteur (`ownership: owner`) avec le QR. `gift.received` vaut `true` et `gift.offered_by` (`name`, `phone`) indique qui le lui a offert : dans la liste des Pass, afficher un badge bien visible « Cadeau de {nom} » (icône cadeau), et « Offert par {nom} · {numéro} » sur le Pass. Il est prévenu par SMS et WhatsApp, même sans compte, et retrouve le Pass en se connectant avec son numéro.
 - **La personne qui l'a offert** le garde dans `GET /me/passes` avec `ownership: gifted` : `gift.offered_to` indique à qui. Elle le voit **sans QR** (`qr_token`, `public_url` et `wallet` à `null`) et sans action (pas de partage, d'offre, d'annulation, d'avis ni de réclamation) : elle ne peut plus le faire scanner. Afficher « Offert à {nom} ».
 
 ## Partager un Pass
