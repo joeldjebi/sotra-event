@@ -86,7 +86,9 @@ it('crée le lien de paiement FineoPay et renvoie la page à ouvrir, sans moyen 
         && $request['amount'] === $order->total
         && $request['syncRef'] === $payment->provider_reference
         && $request['callbackUrl'] === route('api.v1.payments.webhook', ['provider' => 'fineopay']).'?token=jeton-callback'
-        && str_starts_with($request['title'], 'ACCES TRANS · '));
+        && str_starts_with($request['title'], 'ACCES TRANS · ')
+        && str_ends_with($request['title'], ' · 2 Pass · '.$payment->provider_reference)
+        && mb_strlen($request['title']) <= 100);
 });
 
 it('ne propose que FineoPay comme moyen de paiement et refuse un autre moyen', function () {
@@ -194,4 +196,89 @@ it('redirige le site vers la page FineoPay puis reprend l\'attente au retour', f
     Livewire::test(PayOrder::class, ['order' => $order->fresh()])
         ->assertSet('paymentId', Payment::query()->sole()->id)
         ->assertSee('Rouvrir la page de paiement');
+});
+
+/**
+ * Transaction telle que la renvoie GET /transactions.
+ *
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function fineoTransaction(Payment $payment, array $overrides = []): array
+{
+    return $overrides + [
+        'reference' => 'TRXGMA1796071957697',
+        'amount' => $payment->amount,
+        'description' => 'Paiement',
+        'fees' => 0,
+        'clientAccountNumber' => '0707080839',
+        'direction' => 'cashin',
+        'canal' => 'wave',
+        'date' => now()->toIso8601String(),
+        'formValue' => [],
+        'status' => 'success',
+        'payLink' => ['title' => 'ACCES TRANS · Concert · 2 Pass · '.$payment->provider_reference, 'inputs' => null, 'redirectUrl' => ''],
+    ];
+}
+
+/**
+ * @param  list<array<string, mixed>>  $transactions
+ */
+function fakeFineoTransactions(array $transactions): void
+{
+    Http::fake([
+        'https://dev.fineopay.com/api/v1/business/dev/transactions*' => Http::response([
+            'success' => true, 'message' => 'Liste des transactions récupérée avec succès',
+            'data' => ['transactions' => $transactions, 'total' => count($transactions)],
+        ]),
+    ]);
+}
+
+it('confirme seul un paiement réussi lu dans les transactions FineoPay, sans callback', function () {
+    $order = fineoOrder();
+    $this->postJson("/api/v1/orders/{$order->reference}/pay");
+    $payment = Payment::query()->sole();
+    $other = ['reference' => 'TRXAUTRE', 'amount' => 300000, 'status' => 'success', 'date' => now()->toIso8601String(), 'payLink' => ['title' => 'Event | TRINITY ASSINIE | PayOut']];
+    fakeFineoTransactions([$other, fineoTransaction($payment)]);
+
+    $this->travel(3)->minutes();
+    $this->artisan('payments:reconcile')->assertSuccessful();
+
+    expect($order->fresh()->status)->toBe(OrderStatus::Paid)
+        ->and($order->passes()->count())->toBe(2)
+        ->and($payment->fresh()->operator_reference)->toBe('TRXGMA1796071957697');
+
+    Http::assertSent(fn (HttpRequest $request) => str_contains($request->url(), '/transactions?')
+        && $request->header('businessCode') === ['acces_trans']);
+});
+
+it('laisse en attente un paiement encore en cours, absent ou au montant différent chez FineoPay', function (string $case) {
+    $order = fineoOrder();
+    $this->postJson("/api/v1/orders/{$order->reference}/pay");
+    $payment = Payment::query()->sole();
+
+    fakeFineoTransactions(match ($case) {
+        'en cours' => [fineoTransaction($payment, ['status' => 'pending'])],
+        'absent' => [],
+        'montant différent' => [fineoTransaction($payment, ['amount' => 100])],
+    });
+
+    $this->travel(3)->minutes();
+    $this->artisan('payments:reconcile')->assertSuccessful();
+
+    expect($payment->fresh()->status)->toBe(PaymentStatus::Pending)
+        ->and($order->fresh()->status)->toBe(OrderStatus::PendingPayment);
+})->with(['en cours', 'absent', 'montant différent']);
+
+it('marque en échec un paiement refusé lu dans les transactions FineoPay', function () {
+    $order = fineoOrder();
+    $this->postJson("/api/v1/orders/{$order->reference}/pay");
+    $payment = Payment::query()->sole();
+    fakeFineoTransactions([fineoTransaction($payment, ['status' => 'failed'])]);
+
+    $this->travel(3)->minutes();
+    $this->artisan('payments:reconcile')->assertSuccessful();
+
+    expect($payment->fresh()->status)->toBe(PaymentStatus::Failed)
+        ->and($order->fresh()->isPayable())->toBeTrue();
 });
