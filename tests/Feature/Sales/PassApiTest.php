@@ -64,7 +64,11 @@ it('offre un Pass : nouveau détenteur, nouvelle version, ancien lien invalide (
 
     $this->get($oldUrl)->assertStatus(410);
     $this->get(PassNotifier::publicUrl($pass))->assertOk();
-    $this->getJson("/api/v1/passes/{$pass->code}")->assertNotFound();
+    // L'ancien détenteur le voit toujours, comme Pass offert, mais sans QR.
+    $this->getJson("/api/v1/passes/{$pass->code}")
+        ->assertOk()
+        ->assertJsonPath('data.ownership', 'gifted')
+        ->assertJsonPath('data.qr_token', null);
 });
 
 it('refuse d\'offrir un Pass dont l\'aller est scanné', function () {

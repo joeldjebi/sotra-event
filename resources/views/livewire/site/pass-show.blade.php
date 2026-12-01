@@ -4,12 +4,26 @@
         $ghost = 'inline-flex h-12 items-center justify-center gap-2 rounded-full text-[15px] font-medium text-white ring-1 ring-white/25 transition hover:bg-white/10 active:scale-[0.98]';
     @endphp
     <div class="mb-5 flex items-center justify-between gap-3">
-        <h1 class="text-[28px] font-bold tracking-tight text-white">{{ $isOwner ? 'Mon Pass' : 'Pass partagé' }}</h1>
+        <h1 class="text-[28px] font-bold tracking-tight text-white">{{ match ($role) { 'gifted' => 'Pass offert', 'shared_with_me' => 'Pass partagé', default => 'Mon Pass' } }}</h1>
         <x-ui.badge :tone="$pass->status->tone()" class="px-3 py-1 text-[13px]">{{ $pass->pass_type->label() }} · {{ mb_strtolower($pass->status->label()) }}</x-ui.badge>
     </div>
 
+    {{-- Cadeau --}}
+    @if ($role === 'gifted')
+        <div class="mb-5 flex items-center gap-3 rounded-[18px] bg-white/[0.08] px-4 py-3 text-white ring-1 ring-white/10">
+            <span class="grid size-9 shrink-0 place-items-center rounded-full bg-white/15"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7Zm0 0h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7Z"/></svg></span>
+            <p class="text-[14px] leading-snug">Vous avez offert ce Pass à <span class="font-semibold">{{ $person($pass->holder) }}</span>@if ($person($pass->holder) !== $pass->holder->phone) <span class="text-white/60">· {{ $pass->holder->phone }}</span>@endif.
+                <span class="block text-white/60">Le QR est sur son téléphone : vous ne pouvez plus le faire scanner.</span></p>
+        </div>
+    @elseif ($offeredBy)
+        <div class="mb-5 flex items-center gap-3 rounded-[18px] bg-white/[0.08] px-4 py-3 text-white ring-1 ring-white/10">
+            <span class="grid size-9 shrink-0 place-items-center rounded-full bg-white/15 text-[14px] font-semibold">{{ mb_strtoupper(mb_substr($person($offeredBy), 0, 1)) }}</span>
+            <p class="text-[14px] leading-snug">Pass offert par <span class="font-semibold">{{ $person($offeredBy) }}</span>@if ($person($offeredBy) !== $offeredBy->phone) <span class="text-white/60">· {{ $offeredBy->phone }}</span>@endif</p>
+        </div>
+    @endif
+
     {{-- Partage --}}
-    @if (! $isOwner)
+    @if ($role === 'shared_with_me')
         <div class="mb-5 flex items-center gap-3 rounded-[18px] bg-white/[0.08] px-4 py-3 text-white ring-1 ring-white/10">
             <span class="grid size-9 shrink-0 place-items-center rounded-full bg-white/15 text-[14px] font-semibold">{{ mb_strtoupper(mb_substr($person($pass->holder), 0, 1)) }}</span>
             <p class="text-[14px] leading-snug"><span class="font-semibold">{{ $person($pass->holder) }}</span> partage ce Pass avec vous.<span class="block text-white/60">Même QR : un seul passage par trajet.</span></p>
@@ -24,11 +38,11 @@
     @endif
 
     <div class="[&_p.mt-4]:text-white/70">
-        @include('site.partials.pass-card', ['pass' => $pass])
+        @include('site.partials.pass-card', ['pass' => $pass, 'showQr' => $role !== 'gifted'])
     </div>
 
     <div class="mt-6 grid gap-3 {{ $isOwner && ($pass->isShareable() || $pass->isTransferable()) ? 'grid-cols-2' : '' }}">
-        <a href="{{ route('site.trip', ['pass' => $pass->code]) }}" class="col-span-full inline-flex h-12 items-center justify-center rounded-full bg-white text-[15px] font-semibold text-[#0a2540] transition hover:bg-white/90 active:scale-[0.98]">Suivre mon bus</a>
+        <a href="{{ route('site.trip', ['pass' => $pass->code]) }}" class="col-span-full inline-flex h-12 items-center justify-center rounded-full bg-white text-[15px] font-semibold text-[#0a2540] transition hover:bg-white/90 active:scale-[0.98]">{{ $role === 'gifted' ? 'Suivre le bus' : 'Suivre mon bus' }}</a>
         @if ($isOwner && $pass->isShareable())
             <button type="button" wire:click="$set('showShare', true)" class="{{ $ghost }}">
                 <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
@@ -59,6 +73,7 @@
         <p class="mt-5 rounded-2xl bg-white/10 px-4 py-3 text-[14px] text-white" role="status">{{ $notice }}</p>
     @endif
 
+    @if ($role !== 'gifted')
     <div class="mt-6 rounded-[22px] bg-white/[0.06] p-5 text-white ring-1 ring-white/10">
         <div class="flex items-center justify-between gap-3">
             <div>
@@ -95,6 +110,7 @@
             </ul>
         @endif
     </div>
+    @endif
 
     @if ($isOwner && $cancellation['allowed'])
         <div class="mt-4 text-center">
@@ -121,6 +137,7 @@
     </x-ui.sheet>
     @endif
 
+    @if ($role !== 'gifted')
     <x-ui.sheet model="showReview" title="Donner mon avis" subtitle="Une note de 1 à 5 par critère.">
         <form id="review-form" wire:submit="sendReview" class="space-y-4">
             @foreach ($criteria as $key => $label)
@@ -154,6 +171,7 @@
             <x-ui.button form="complaint-form">Envoyer</x-ui.button>
         </x-slot:footer>
     </x-ui.sheet>
+    @endif
 
     @if ($isOwner)
     <x-ui.sheet model="showShare" title="Partager ce Pass" subtitle="Vous gardez ce Pass. La personne le voit aussi dans ses Pass, avec le même QR (un seul passage par trajet). Elle est prévenue par SMS et WhatsApp, même sans compte.">

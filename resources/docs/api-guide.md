@@ -137,6 +137,13 @@ Ne jamais considérer un paiement comme réussi à partir du retour de l'écran 
 
 Tout le paiement, étape par étape (appels, payloads, variables, réponses, statuts et règles), est dans la rubrique **« Processus de paiement »** du menu : ouvrir « Étape 1 · Créer la commande », puis les étapes suivantes.
 
+## Pass offert (acheté pour quelqu'un ou transféré)
+
+Quand un spectateur achète un Pass pour quelqu'un (`beneficiary_phone` dans `POST /orders`) ou l'offre (`POST /passes/{pass}/transfer`) :
+
+- **Le bénéficiaire** en devient le détenteur (`ownership: owner`) avec le QR. Il voit qui le lui a offert dans `gift.offered_by` (`name`, `phone`) : afficher « Offert par {nom} ». Il est prévenu par SMS et WhatsApp, même sans compte, et retrouve le Pass en se connectant avec son numéro.
+- **La personne qui l'a offert** le garde dans `GET /me/passes` avec `ownership: gifted` : `gift.offered_to` indique à qui. Elle le voit **sans QR** (`qr_token`, `public_url` et `wallet` à `null`) et sans action (pas de partage, d'offre, d'annulation, d'avis ni de réclamation) : elle ne peut plus le faire scanner. Afficher « Offert à {nom} ».
+
 ## Partager un Pass
 
 Le détenteur d'un Pass peut le **partager** avec une autre personne, par son numéro : il **le garde** dans ses Pass, et la personne le voit aussi dans les siens, avec **le même QR** (un seul passage par trajet : le premier scan vaut pour l'aller, puis pour le retour). C'est différent d'**offrir** (`POST /passes/{pass}/transfer`), où le Pass change de détenteur et l'ancien QR devient invalide.
@@ -263,5 +270,6 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 01/12/2026 | **Wallet** : champ `wallet` (`apple_url`, `google_url`) dans chaque Pass, pour ajouter le Pass à Apple Wallet ou Google Wallet (même QR que l'application). |
 | 01/12/2026 | **Partager un Pass** : `POST /passes/{pass}/share` et `DELETE /passes/{pass}/share` ; champs `ownership` et `sharing` dans chaque Pass ; `GET /me/passes` inclut les Pass partagés avec moi. Nouveaux codes `PASS_NOT_SHAREABLE` et `PASS_NOT_OWNED`. |
 | 01/12/2026 | Renvoi du code SMS : `OTP_RESEND_TOO_SOON` (429) renvoie désormais `retry_after` (secondes restantes) et l'en-tête `Retry-After` ; afficher un compte à rebours sur « Renvoyer le code ». |
+| 01/12/2026 | **Pass offert** : l'acheteur (ou l'ancien détenteur après un transfert) garde le Pass dans `GET /me/passes` avec `ownership: gifted`, sans QR ni action ; champ `gift` (`offered_by`, `offered_to`) dans chaque Pass. |
 | 13/11/2026 | **Obligatoire** : `POST /orders` exige `accept_terms: true` (CGV et politique de confidentialité) ; liens dans `terms` du détail d'un événement. |
 | 13/11/2026 | Annulation et remboursement (`POST /passes/{pass}/cancel`, champs `cancellation` et `refund`), avis et réclamations, API du service technique, réponse 503 `SMS_NOT_SENT`. |

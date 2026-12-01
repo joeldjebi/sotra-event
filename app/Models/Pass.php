@@ -119,19 +119,62 @@ class Pass extends Model
         return $this->belongsTo(Customer::class, 'shared_with_id');
     }
 
+    /** Rôles d'un spectateur face à un Pass. */
+    public const ROLE_OWNER = 'owner';
+
+    public const ROLE_SHARED_WITH_ME = 'shared_with_me';
+
+    public const ROLE_GIFTED = 'gifted';
+
     /**
-     * Pass visibles par un spectateur : les siens et ceux qu'on lui partage.
+     * Pass visibles par un spectateur : les siens, ceux qu'on lui partage, et ceux qu'il a offerts (achetés pour
+     * quelqu'un d'autre ou transférés), qu'il voit en consultation, sans QR.
      *
      * @param  Builder<Pass>  $query
      */
     public function scopeVisibleTo(Builder $query, Customer $customer): void
     {
-        $query->where(fn (Builder $query) => $query->where('holder_id', $customer->id)->orWhere('shared_with_id', $customer->id));
+        $query->where(fn (Builder $query) => $query
+            ->where('holder_id', $customer->id)
+            ->orWhere('shared_with_id', $customer->id)
+            ->orWhereHas('order', fn (Builder $order) => $order->withoutGlobalScopes()->where('customer_id', $customer->id))
+            ->orWhereHas('transfers', fn (Builder $transfer) => $transfer->where('from_customer_id', $customer->id)));
     }
 
     public function isVisibleTo(Customer $customer): bool
     {
-        return $this->holder_id === $customer->id || $this->shared_with_id === $customer->id;
+        return $this->roleFor($customer) !== null;
+    }
+
+    /**
+     * Rôle du spectateur : détenteur, destinataire d'un partage, ou personne qui l'a offert (sans QR).
+     */
+    public function roleFor(Customer $customer): ?string
+    {
+        return match (true) {
+            $this->holder_id === $customer->id => self::ROLE_OWNER,
+            $this->shared_with_id === $customer->id => self::ROLE_SHARED_WITH_ME,
+            $this->order()->withoutGlobalScopes()->where('customer_id', $customer->id)->exists(),
+            $this->transfers()->where('from_customer_id', $customer->id)->exists() => self::ROLE_GIFTED,
+            default => null,
+        };
+    }
+
+    /**
+     * Personne qui a offert ce Pass à son détenteur actuel : le dernier transfert vers lui, sinon l'acheteur s'il a
+     * acheté pour quelqu'un d'autre ; null si le détenteur l'a acheté lui-même.
+     */
+    public function offeredBy(): ?Customer
+    {
+        $transfer = $this->transfers()->where('to_customer_id', $this->holder_id)->latest('id')->with('from')->first();
+
+        if ($transfer !== null) {
+            return $transfer->from;
+        }
+
+        $buyer = $this->order()->withoutGlobalScopes()->with('customer')->first()?->customer;
+
+        return $buyer !== null && $buyer->id !== $this->holder_id ? $buyer : null;
     }
 
     /**

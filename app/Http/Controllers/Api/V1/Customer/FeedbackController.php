@@ -68,7 +68,8 @@ class FeedbackController extends Controller
 
     private function ensureHolder(Request $request, Pass $pass): void
     {
-        abort_unless($pass->isVisibleTo($this->customer($request)), 404);
+        // Le détenteur et la personne avec qui il partage le Pass (pas celle qui l'a offert).
+        abort_unless(in_array($pass->roleFor($this->customer($request)), [Pass::ROLE_OWNER, Pass::ROLE_SHARED_WITH_ME], true), 404);
     }
 
     private function customer(Request $request): Customer

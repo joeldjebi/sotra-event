@@ -5,6 +5,8 @@
     $event = $pass->event;
     $pickup = $event->dropZones->firstWhere('usage', \App\Enums\DropZoneUsage::PickUp);
     $usable = in_array($pass->status, [\App\Enums\PassStatus::Valid, \App\Enums\PassStatus::OutboundUsed, \App\Enums\PassStatus::ReturnUsed], true);
+    // Pass offert par la personne qui le consulte : pas de QR chez elle (seul le bénéficiaire peut le faire scanner).
+    $showQr = $showQr ?? true;
     $outboundScanned = in_array($pass->status, [\App\Enums\PassStatus::OutboundUsed, \App\Enums\PassStatus::Completed], true);
 @endphp
 <div class="overflow-hidden rounded-[28px] bg-surface text-ink shadow-[var(--shadow-float)]">
@@ -15,7 +17,9 @@
     </div>
 
     <div class="mt-5 flex flex-col items-center px-6">
-        @if ($usable && $pass->code)
+        @if (! $showQr)
+            <div class="grid size-60 place-items-center rounded-2xl bg-fill px-6 text-center text-[15px] text-ink-secondary">Pass offert : le QR est chez {{ $pass->holder->fullName() ?: $pass->holder->phone }}</div>
+        @elseif ($usable && $pass->code)
             <div class="rounded-2xl bg-white p-3 ring-1 ring-hairline [&>svg]:size-56">{!! \App\Services\Sales\QrCode::svg(app(\App\Services\Sales\PassTokenService::class)->sign($pass), 224) !!}</div>
         @else
             <div class="grid size-60 place-items-center rounded-2xl bg-fill text-center text-[15px] text-ink-secondary">Pass {{ mb_strtolower($pass->status->label()) }}</div>
@@ -36,8 +40,10 @@
         </dl>
     </div>
 </div>
+@if ($showQr)
 <p class="mt-4 text-center text-[14px] text-ink-secondary">Présentez ce code au convoyeur avant de monter. Fonctionne aussi sans connexion.</p>
-@php($walletLinks = app(\App\Services\Sales\WalletPassService::class)->links($pass))
+@endif
+@php($walletLinks = $showQr ? app(\App\Services\Sales\WalletPassService::class)->links($pass) : ['apple_url' => null, 'google_url' => null])
 @if ($walletLinks['apple_url'] || $walletLinks['google_url'])
     <div class="mt-4 flex flex-wrap justify-center gap-3">
         @if ($walletLinks['apple_url'])

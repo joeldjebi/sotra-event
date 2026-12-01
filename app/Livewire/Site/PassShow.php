@@ -54,9 +54,13 @@ class PassShow extends Component
 
     public string $details = '';
 
-    /** Détenteur du Pass (sinon : Pass partagé avec moi, en consultation). */
+    /** Détenteur du Pass (sinon : Pass partagé avec moi, ou offert par moi, en consultation). */
     #[Locked]
     public bool $isOwner = true;
+
+    /** owner, shared_with_me ou gifted (Pass offert par moi : sans QR). */
+    #[Locked]
+    public string $role = Pass::ROLE_OWNER;
 
     public bool $showShare = false;
 
@@ -67,7 +71,8 @@ class PassShow extends Component
         $customer = auth('customer')->user();
         abort_unless($customer instanceof Customer && $pass->isVisibleTo($customer), 404);
         $this->pass = $pass;
-        $this->isOwner = $pass->holder_id === $customer->id;
+        $this->role = (string) $pass->roleFor($customer);
+        $this->isOwner = $this->role === Pass::ROLE_OWNER;
     }
 
     /**
@@ -150,6 +155,7 @@ class PassShow extends Component
      */
     public function sendReview(ReviewService $reviews): void
     {
+        abort_if($this->role === Pass::ROLE_GIFTED, 403);
         $rules = array_fill_keys(array_map(fn (string $key): string => "ratings.{$key}", array_keys(Review::CRITERIA)), ['required', 'integer', 'between:1,5']);
         $this->validate($rules + ['comment' => ['nullable', 'string', 'max:1000']], ['ratings.*.required' => 'Donnez une note.']);
 
@@ -172,6 +178,7 @@ class PassShow extends Component
      */
     public function sendComplaint(ComplaintService $complaints): void
     {
+        abort_if($this->role === Pass::ROLE_GIFTED, 403);
         $this->validate([
             'category' => ['required', Rule::enum(ComplaintCategory::class)],
             'details' => ['required', 'string', 'min:10', 'max:2000'],
@@ -193,6 +200,7 @@ class PassShow extends Component
     {
         return view('livewire.site.pass-show', [
             'pass' => $this->pass->load(['event.venue', 'event.dropZones', 'boardingPoint', 'holder', 'sharedWith']),
+            'offeredBy' => $this->role === Pass::ROLE_GIFTED ? null : $this->pass->offeredBy(),
             'canReview' => app(ReviewService::class)->canReview($this->pass),
             'cancellation' => app(RefundPolicy::class)->quote($this->pass),
             'refund' => $this->pass->refund,

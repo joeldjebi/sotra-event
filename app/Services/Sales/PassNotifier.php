@@ -195,7 +195,8 @@ class PassNotifier
         $first = $passes[0];
         $event = $first->event;
         $point = $first->boardingPoint;
-        $intro = $offeredBy !== null ? "Le {$offeredBy->phone} vous offre " : 'Votre ';
+        $giver = $offeredBy === null ? null : ($offeredBy->fullName() !== '' ? "{$offeredBy->fullName()} ({$offeredBy->phone})" : "Le {$offeredBy->phone}");
+        $intro = $giver !== null ? "{$giver} vous offre un " : 'Votre ';
 
         foreach ($passes as $pass) {
             $body = sprintf(

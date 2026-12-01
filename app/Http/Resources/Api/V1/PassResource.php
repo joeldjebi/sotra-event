@@ -29,7 +29,11 @@ class PassResource extends JsonResource
         $point = $this->boardingPoint;
         $pickup = $this->event->dropZones->firstWhere('usage', DropZoneUsage::PickUp);
         $viewer = $request->user('sanctum') ?? $request->user('customer');
-        $isOwner = ! $viewer instanceof Customer || $this->holder_id === $viewer->id;
+        $role = $viewer instanceof Customer ? ($this->roleFor($viewer) ?? Pass::ROLE_OWNER) : Pass::ROLE_OWNER;
+        $isOwner = $role === Pass::ROLE_OWNER;
+        // Pass offert par le spectateur : consultation seule, sans QR (il ne peut plus le faire scanner).
+        $gifted = $role === Pass::ROLE_GIFTED;
+        $usable = in_array($this->status, [PassStatus::Valid, PassStatus::OutboundUsed, PassStatus::ReturnUsed], true);
 
         return [
             'code' => $this->code,
@@ -39,14 +43,14 @@ class PassResource extends JsonResource
             'offer_label' => $this->offer->label(),
             'pass_type' => $this->pass_type->value,
             'pass_type_label' => $this->pass_type->label(),
-            'qr_token' => $this->status === PassStatus::Valid || $this->status === PassStatus::OutboundUsed || $this->status === PassStatus::ReturnUsed
-                ? app(PassTokenService::class)->sign($this->resource) : null,
-            'public_url' => $this->code ? PassNotifier::publicUrl($this->resource) : null,
-            /** Ajout au wallet du téléphone (`null` : Pass sans QR valide ou wallet non configuré). */
-            'wallet' => app(WalletPassService::class)->links($this->resource),
-            /** `owner` : mon Pass ; `shared_with_me` : Pass qu'un autre spectateur partage avec moi (même QR). */
-            'ownership' => $isOwner ? 'owner' : 'shared_with_me',
-            'sharing' => $this->sharing($isOwner),
+            'qr_token' => $usable && ! $gifted ? app(PassTokenService::class)->sign($this->resource) : null,
+            'public_url' => $this->code && ! $gifted ? PassNotifier::publicUrl($this->resource) : null,
+            /** Ajout au wallet du téléphone (`null` : Pass sans QR valide, offert à quelqu'un d'autre, ou wallet non configuré). */
+            'wallet' => $gifted ? ['apple_url' => null, 'google_url' => null] : app(WalletPassService::class)->links($this->resource),
+            /** `owner` : mon Pass ; `shared_with_me` : partagé avec moi (même QR) ; `gifted` : Pass que j'ai offert (sans QR). */
+            'ownership' => $role,
+            'gift' => $this->gift($gifted),
+            'sharing' => $this->sharing($role),
             'transferable' => $isOwner && $this->isTransferable(),
             'cancellation' => $this->cancellation($isOwner),
             'refund' => $this->refund ? [
@@ -102,11 +106,12 @@ class PassResource extends JsonResource
     }
 
     /**
-     * Partage du Pass : pour le détenteur, avec qui il est partagé ; pour le destinataire, qui le partage.
+     * Cadeau : pour le détenteur (ou la personne qui le partage), qui le lui a offert ; pour la personne qui l'a
+     * offert, à qui.
      *
-     * @return array<string, mixed>
+     * @return array{offered_by: array{name: string|null, phone: string}|null, offered_to: array{name: string|null, phone: string}|null}
      */
-    private function sharing(bool $isOwner): array
+    private function gift(bool $gifted): array
     {
         $person = fn (?Customer $customer): ?array => $customer === null ? null : [
             'name' => $customer->fullName() !== '' ? $customer->fullName() : null,
@@ -114,10 +119,29 @@ class PassResource extends JsonResource
         ];
 
         return [
+            'offered_by' => $gifted ? null : $person($this->offeredBy()),
+            'offered_to' => $gifted ? $person($this->holder) : null,
+        ];
+    }
+
+    /**
+     * Partage du Pass : pour le détenteur, avec qui il est partagé ; pour le destinataire, qui le partage.
+     *
+     * @return array<string, mixed>
+     */
+    private function sharing(string $role): array
+    {
+        $isOwner = $role === Pass::ROLE_OWNER;
+        $person = fn (?Customer $customer): ?array => $customer === null ? null : [
+            'name' => $customer->fullName() !== '' ? $customer->fullName() : null,
+            'phone' => $customer->phone,
+        ];
+
+        return [
             'shareable' => $isOwner && $this->isShareable(),
-            'shared' => $this->shared_with_id !== null,
+            'shared' => $this->shared_with_id !== null && $role !== Pass::ROLE_GIFTED,
             'shared_with' => $isOwner ? $person($this->sharedWith) : null,
-            'shared_by' => $isOwner ? null : $person($this->holder),
+            'shared_by' => $role === Pass::ROLE_SHARED_WITH_ME ? $person($this->holder) : null,
             'shared_at' => $this->shared_at?->toIso8601String(),
         ];
     }
