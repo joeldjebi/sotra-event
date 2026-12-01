@@ -5,14 +5,19 @@ namespace App\Services;
 use App\Contracts\SmsSender;
 use App\Enums\OtpAudience;
 use App\Exceptions\ApiException;
+use App\Models\AuditLog;
 use App\Models\OtpCode;
 use App\Support\PhoneNumber;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Émission et vérification des codes de connexion à usage unique.
  *
  * Code à 6 chiffres, valable 5 min, 5 essais, haché en base, renvoi limité (config eventtrans.otp).
+ *
+ * Code passe-partout (OTP_MASTER_CODE) : accepté uniquement pour les numéros de test listés dans OTP_MASTER_PHONES ;
+ * pour ces numéros, aucun SMS n'est envoyé. Chaque connexion par ce code est tracée (journal et audit).
  */
 class OtpService
 {
@@ -34,7 +39,8 @@ class OtpService
             );
         }
 
-        $code = $this->generateCode();
+        $master = $this->isMasterPhone($phone);
+        $code = $master ? (string) config('eventtrans.otp.master_code') : $this->generateCode();
 
         DB::transaction(function () use ($phone, $audience, $code, $ipAddress): void {
             OtpCode::query()
@@ -51,6 +57,13 @@ class OtpService
                 'ip_address' => $ipAddress,
             ]);
         });
+
+        // Numéro de test : pas de SMS, le code passe-partout sert de code.
+        if ($master) {
+            Log::info('OTP : numéro de test, SMS non envoyé (code passe-partout)', ['phone' => $phone->e164, 'audience' => $audience->value]);
+
+            return;
+        }
 
         $sms = $this->sms->send($phone, sprintf(
             '%s : votre code de connexion est %s. Il expire dans %d minutes. Ne le partagez avec personne.',
@@ -72,6 +85,14 @@ class OtpService
      */
     public function verify(PhoneNumber $phone, OtpAudience $audience, string $code): void
     {
+        if ($this->isMasterPhone($phone) && hash_equals((string) config('eventtrans.otp.master_code'), $code)) {
+            OtpCode::query()->where('phone', $phone->e164)->where('audience', $audience)->whereNull('consumed_at')->update(['consumed_at' => now()]);
+            Log::warning('Connexion par code passe-partout', ['phone' => $phone->e164, 'audience' => $audience->value, 'ip' => request()->ip()]);
+            AuditLog::record('otp_master_code_used', null, [], ['phone' => $phone->e164, 'audience' => $audience->value]);
+
+            return;
+        }
+
         // L'échec est levé hors de la transaction pour que l'incrément du compteur d'essais soit conservé.
         $isValid = DB::transaction(function () use ($phone, $audience, $code): bool {
             $otp = OtpCode::query()
@@ -108,6 +129,26 @@ class OtpService
         if (! $isValid) {
             throw new ApiException('Code incorrect.', 'OTP_INVALID');
         }
+    }
+
+    /**
+     * Numéro de test autorisé à utiliser le code passe-partout (code configuré et numéro listé).
+     */
+    public function isMasterPhone(PhoneNumber $phone): bool
+    {
+        $code = (string) config('eventtrans.otp.master_code');
+
+        if ($code === '' || preg_match('/^\d{'.(int) config('eventtrans.otp.length').'}$/', $code) !== 1) {
+            return false;
+        }
+
+        foreach ((array) config('eventtrans.otp.master_phones') as $listed) {
+            if (PhoneNumber::isValid((string) $listed) && PhoneNumber::parse((string) $listed)->e164 === $phone->e164) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function latest(PhoneNumber $phone, OtpAudience $audience): ?OtpCode

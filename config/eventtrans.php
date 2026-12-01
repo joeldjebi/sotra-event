@@ -25,6 +25,10 @@ return [
         'ttl_minutes' => 5,
         'max_attempts' => 5,
         'resend_cooldown_seconds' => 60,
+        // Code passe-partout pour des numéros de test (comptes de démonstration, revue App Store / Google Play) :
+        // valable seulement pour les numéros listés, jamais pour les autres. Vide : désactivé. Chaque usage est tracé.
+        'master_code' => env('OTP_MASTER_CODE'),
+        'master_phones' => array_values(array_filter(array_map('trim', explode(',', (string) env('OTP_MASTER_PHONES', ''))))),
     ],
 
     /*

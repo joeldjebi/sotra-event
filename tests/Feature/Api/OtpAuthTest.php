@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\StaffRole;
+use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\OtpCode;
 use App\Models\SmsMessage;
@@ -251,4 +252,29 @@ it('limite le nombre de demandes de code par numéro', function () {
     }
 
     requestOtp('0707080839')->assertStatus(429);
+});
+
+it('accepte le code passe-partout seulement pour les numéros de test, sans SMS et en le traçant', function () {
+    config(['eventtrans.otp.master_code' => '019999', 'eventtrans.otp.master_phones' => ['07 00 00 00 99', '+33612345678']]);
+
+    // Numéro de test : pas de SMS envoyé, connexion avec 019999.
+    requestOtp('0700000099')->assertStatus(202);
+    expect(SmsMessage::query()->where('to', '+2250700000099')->exists())->toBeFalse();
+    verifyOtp('0700000099', '019999')->assertOk();
+
+    // Même sans avoir demandé de code au préalable.
+    verifyOtp('+33 6 12 34 56 78', '019999')->assertOk();
+
+    expect(AuditLog::query()->where('action', 'otp_master_code_used')->count())->toBe(2);
+
+    // Un vrai client : le code passe-partout est refusé.
+    requestOtp('0707080839')->assertStatus(202);
+    verifyOtp('0707080839', '019999')->assertStatus(422)->assertJsonPath('code', 'OTP_INVALID');
+});
+
+it('désactive le code passe-partout quand il n\'est pas configuré', function () {
+    config(['eventtrans.otp.master_code' => null, 'eventtrans.otp.master_phones' => ['0700000099']]);
+
+    requestOtp('0700000099')->assertStatus(202);
+    verifyOtp('0700000099', '019999')->assertStatus(422)->assertJsonPath('code', 'OTP_INVALID');
 });
