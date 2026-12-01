@@ -139,7 +139,7 @@ it('prévient les passagers d\'un arrêt avec l\'heure de passage, puis à l\'ap
 
     // Bus au point : seuls ceux du point sont convoqués. Départ : pas de « parti sans vous » pour ceux de l'arrêt.
     $this->postJson("/api/v1/missions/{$mission->id}/at-stop")->assertOk();
-    $this->postJson('/api/v1/scans', ['mission_id' => $mission->id, 'input' => app(PassTokenService::class)->sign($atPoint->passes->first()->fresh()), 'client_uuid' => (string) Str::uuid()])->assertOk();
+    $this->postJson('/api/v1/scans', ['mission_id' => $mission->id, 'input' => app(PassTokenService::class)->rotating($atPoint->passes->first()->fresh()), 'client_uuid' => (string) Str::uuid()])->assertOk();
     $this->postJson("/api/v1/missions/{$mission->id}/depart")->assertOk();
 
     $steps = stopPushesTo($atStop->customer)->pluck('meta')->pluck('step')->all();
@@ -166,7 +166,7 @@ it('prévient les passagers d\'un arrêt avec l\'heure de passage, puis à l\'ap
         ->assertJsonFragment(['label' => 'Passage à votre arrêt · Carrefour Lavage']);
 
     Sanctum::actingAs($conveyor, ['conveyor']);
-    $this->postJson('/api/v1/scans', ['mission_id' => $mission->id, 'input' => app(PassTokenService::class)->sign($atStop->passes->first()->fresh()), 'client_uuid' => (string) Str::uuid()])
+    $this->postJson('/api/v1/scans', ['mission_id' => $mission->id, 'input' => app(PassTokenService::class)->rotating($atStop->passes->first()->fresh()), 'client_uuid' => (string) Str::uuid()])
         ->assertOk()->assertJsonPath('data.result', 'vert');
 });
 

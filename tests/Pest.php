@@ -132,7 +132,7 @@ function boardMission(Mission $mission, iterable $passes): void
     Sanctum::actingAs(Staff::query()->findOrFail($mission->conveyor_id), ['conveyor']);
 
     foreach ($passes as $pass) {
-        test()->postJson('/api/v1/scans', ['mission_id' => $mission->id, 'input' => app(PassTokenService::class)->sign($pass->fresh()), 'client_uuid' => (string) Str::uuid()])
+        test()->postJson('/api/v1/scans', ['mission_id' => $mission->id, 'input' => app(PassTokenService::class)->rotating($pass->fresh()), 'client_uuid' => (string) Str::uuid()])
             ->assertOk();
     }
 }

@@ -29,6 +29,7 @@ RUN apk add --no-cache nginx supervisor postgresql17-client bash su-exec icu-lib
     && apk del .build-deps
 
 COPY docker/production/php.ini /usr/local/etc/php/conf.d/zz-eventtrans.ini
+COPY docker/production/php-fpm.conf /usr/local/etc/php-fpm.d/zzz-eventtrans.conf
 COPY docker/production/nginx.conf /etc/nginx/http.d/default.conf
 COPY docker/production/supervisord.conf /etc/supervisord.conf
 COPY docker/production/entrypoint.sh /usr/local/bin/eventtrans-entrypoint

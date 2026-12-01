@@ -71,14 +71,18 @@ class CreateOrder
         }
 
         $quote = $this->pricing->quote($event, $point, $offer, $type, $quantity);
+        // Préparé hors du verrou : sous le verrou de l'offre, le moins de requêtes possible (tenue de charge, NF-05).
+        $reference = $this->reference();
 
-        return DB::transaction(function () use ($buyer, $holder, $event, $point, $offer, $type, $quantity, $channel, $quote, $boardingStopId): Order {
-            if ($this->capacity->lockOffer($event, $offer) === null) {
+        return DB::transaction(function () use ($buyer, $holder, $event, $point, $offer, $type, $quantity, $channel, $quote, $boardingStopId, $reference): Order {
+            $lockedOffer = $this->capacity->lockOffer($event, $offer);
+
+            if ($lockedOffer === null) {
                 throw new ApiException("L'offre {$offer->label()} n'est pas proposée pour cet événement.", 'OFFER_UNAVAILABLE');
             }
 
             // Capacité pas encore fixée (bus et places se décident vers J-2) : pas de limite de places.
-            $remaining = $this->capacity->remaining($event, $offer, $type);
+            $remaining = $this->capacity->remaining($event, $offer, $type, $lockedOffer);
 
             if ($remaining !== null && $remaining < $quantity) {
                 throw new ApiException(
@@ -89,7 +93,7 @@ class CreateOrder
             }
 
             $order = Order::query()->create([
-                'reference' => $this->reference(),
+                'reference' => $reference,
                 // L'acceptation des CGV est vérifiée avant l'appel (case du site, champ accept_terms de l'API).
                 'terms_accepted_at' => now(),
                 'terms_version' => (string) config('eventtrans.legal.terms_version'),

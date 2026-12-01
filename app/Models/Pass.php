@@ -31,6 +31,7 @@ use LogicException;
  * @property PassType $pass_type
  * @property string|null $code
  * @property int $token_version
+ * @property string|null $qr_secret secret TOTP du QR tournant (hexadécimal), renouvelé quand le Pass est offert
  * @property PassStatus $status
  * @property int $price
  * @property int $fee_amount
@@ -47,7 +48,7 @@ use LogicException;
  * @property-read Customer|null $sharedWith
  */
 #[Fillable([
-    'order_id', 'event_id', 'boarding_point_id', 'boarding_stop_id', 'holder_id', 'shared_with_id', 'shared_at', 'outbound_mission_id', 'return_mission_id', 'offer', 'pass_type', 'code', 'token_version',
+    'order_id', 'event_id', 'boarding_point_id', 'boarding_stop_id', 'holder_id', 'shared_with_id', 'shared_at', 'outbound_mission_id', 'return_mission_id', 'offer', 'pass_type', 'code', 'token_version', 'qr_secret',
     'status', 'price', 'fee_amount', 'commission_amount', 'company_amount', 'issued_at',
 ])]
 class Pass extends Model
@@ -59,6 +60,24 @@ class Pass extends Model
     protected $attributes = [
         'token_version' => 1,
     ];
+
+    /** @var list<string> */
+    protected $hidden = ['qr_secret'];
+
+    /**
+     * Chaque Pass reçoit son secret de QR tournant à la création.
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (Pass $pass): void {
+            $pass->qr_secret ??= self::newQrSecret();
+        });
+    }
+
+    public static function newQrSecret(): string
+    {
+        return bin2hex(random_bytes(20));
+    }
 
     protected function casts(): array
     {

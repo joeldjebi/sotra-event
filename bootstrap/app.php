@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CachePublicResponse;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsurePromoterApproved;
 use App\Http\Middleware\EnsureSpace;
@@ -34,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureUserIsActive::class,
             'staff.device' => ResolveStaffDevice::class,
             'staff.password' => EnsureStaffPasswordChanged::class,
+            'cache.public' => CachePublicResponse::class,
         ]);
 
         $middleware->append(SecurityHeaders::class);

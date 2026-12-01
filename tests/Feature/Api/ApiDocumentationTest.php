@@ -11,11 +11,21 @@ use Illuminate\Support\Facades\Route as Router;
 /**
  * Document OpenAPI généré une seule fois pour le fichier : la génération analyse tout le code de l'API.
  */
-function openApiDocument(): array
+function openApiDocument(string $api = Scramble::DEFAULT_API): array
 {
-    static $document = null;
+    static $documents = [];
 
-    return $document ??= app(Generator::class)(Scramble::getGeneratorConfig(Scramble::DEFAULT_API));
+    return $documents[$api] ??= app(Generator::class)(Scramble::getGeneratorConfig($api));
+}
+
+/**
+ * Opérations des deux documentations (app spectateur et app pro).
+ *
+ * @return list<array{method: string, path: string, operation: array<string, mixed>}>
+ */
+function allOpenApiOperations(): array
+{
+    return [...openApiOperations(openApiDocument()), ...openApiOperations(openApiDocument(ApiDocumentationServiceProvider::PRO_API))];
 }
 
 /**
@@ -36,24 +46,31 @@ function openApiOperations(array $document): array
     return $operations;
 }
 
-it('documente toutes les routes de l’API mobile', function () {
+it('documente toutes les routes de l’API mobile, réparties entre l’app spectateur et l’app pro', function () {
     $routes = collect(Router::getRoutes()->getRoutes())
         ->filter(fn (Route $route) => str_starts_with($route->uri(), 'api/v1/'))
         ->flatMap(fn (Route $route) => collect($route->methods())->reject(fn (string $m) => $m === 'HEAD')->map(fn (string $m) => $m.' /'.substr($route->uri(), strlen('api/v1/'))))
         ->sort()->values()->all();
 
-    $documented = collect(openApiOperations(openApiDocument()))->map(fn (array $op) => $op['method'].' '.$op['path'])->sort()->values()->all();
+    $documented = collect(allOpenApiOperations())->map(fn (array $op) => $op['method'].' '.$op['path'])->unique()->sort()->values()->all();
+    $spectator = collect(openApiOperations(openApiDocument()))->map(fn (array $op) => $op['method'].' '.$op['path']);
+    $pro = collect(openApiOperations(openApiDocument(ApiDocumentationServiceProvider::PRO_API)))->map(fn (array $op) => $op['method'].' '.$op['path']);
 
-    expect($documented)->toBe($routes);
+    expect($documented)->toBe($routes)
+        ->and($spectator)->toContain('POST /orders', 'GET /me/passes', 'POST /auth/login')->not->toContain('POST /scans', 'GET /me/missions', 'GET /tech/alerts')
+        ->and($pro)->toContain('POST /scans', 'GET /me/missions', 'GET /tech/alerts', 'POST /auth/login', 'POST /auth/password')->not->toContain('POST /orders', 'GET /me/passes', 'POST /auth/register');
 });
 
 it('donne à chaque opération un titre, son application, un groupe et une réponse 429', function () {
     $document = openApiDocument();
     $groups = collect($document['tags'])->pluck('name')->all();
+    $proGroups = collect(openApiDocument(ApiDocumentationServiceProvider::PRO_API)['tags'])->pluck('name')->all();
 
-    expect($groups)->toBe(['Register / login par OTP (spectateur)', 'Connexion par mot de passe', 'Mon compte', 'Événements', 'Processus de paiement', 'Commandes', 'Pass', 'Avis et réclamations', 'Convoyeur', 'Service technique', 'Webhooks', 'Supervision']);
+    expect($groups)->toBe(['Register / login par OTP (spectateur)', 'Connexion par mot de passe', 'Mon compte', 'Événements', 'Processus de paiement', 'Commandes', 'Pass', 'Avis et réclamations', 'Supervision'])
+        ->and($proGroups)->toBe(['Register / login par OTP (spectateur)', 'Connexion par mot de passe', 'Mon compte', 'Convoyeur', 'Service technique', 'Webhooks', 'Supervision']);
+    $groups = [...$groups, ...$proGroups];
 
-    foreach (openApiOperations($document) as ['method' => $method, 'path' => $path, 'operation' => $operation]) {
+    foreach (allOpenApiOperations() as ['method' => $method, 'path' => $path, 'operation' => $operation]) {
         $where = "$method $path";
 
         expect($operation['summary'] ?? '')->not->toBe('', "$where : titre manquant")
@@ -74,20 +91,22 @@ it('déclare le jeton Bearer et ne l’exige que sur les routes protégées', fu
         ->map(fn (Route $route) => '/'.substr($route->uri(), strlen('api/v1/')))
         ->unique()->values()->all();
 
-    foreach (openApiOperations($document) as ['path' => $path, 'operation' => $operation]) {
+    foreach (allOpenApiOperations() as ['path' => $path, 'operation' => $operation]) {
         expect(($operation['security'] ?? null) === [])->toBe(! in_array($path, $protected, true), "$path : sécurité incohérente");
     }
 });
 
-it('documente les en-têtes des terminaux, les envois de photos et le guide d’intégration', function () {
-    $document = openApiDocument();
+it('documente les en-têtes des terminaux, les envois de photos et les deux guides d’intégration', function () {
+    $document = openApiDocument(ApiDocumentationServiceProvider::PRO_API);
     $scan = $document['paths']['/scans']['post'];
     $breakdown = $document['paths']['/breakdowns']['post']['requestBody']['content']['multipart/form-data']['schema'];
 
     expect(collect($scan['parameters'])->pluck('name')->all())->toContain('X-Device-Serial', 'X-App-Version')
         ->and($scan['description'])->toContain('App convoyeur')
         ->and(array_keys($breakdown['properties']))->toContain('mission_id', 'type', 'photos[0]')
-        ->and($document['info']['description'])->toContain('## Contrôle hors ligne', '`accept_terms: true`', 'ALERT_ALREADY_TAKEN')
+        ->and($document['info']['title'])->toBe('ACCES TRANS — API app pro v1')
+        ->and($document['info']['description'])->toContain('## Contrôle hors ligne', 'QR tournant', 'ALERT_ALREADY_TAKEN', '8 chiffres')->not->toContain('`accept_terms: true`')
+        ->and(openApiDocument()['info']['description'])->toContain('`accept_terms: true`', '## QR tournant')->not->toContain('ALERT_ALREADY_TAKEN')
         ->and(ApiDocumentationServiceProvider::documentedAbilities())->toBe(['customer', 'conveyor', 'tech']);
 });
 

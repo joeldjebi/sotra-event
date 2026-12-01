@@ -42,7 +42,7 @@ beforeEach(function () {
 
     // Un Pass présenté une deuxième fois : refusé (rouge).
     Sanctum::actingAs($this->busA->conveyor()->first(), ['conveyor']);
-    $this->postJson('/api/v1/scans', ['mission_id' => $this->busA->id, 'input' => app(PassTokenService::class)->sign($this->first->fresh()), 'client_uuid' => (string) Str::uuid()])
+    $this->postJson('/api/v1/scans', ['mission_id' => $this->busA->id, 'input' => app(PassTokenService::class)->rotating($this->first->fresh()), 'client_uuid' => (string) Str::uuid()])
         ->assertJsonPath('data.result', 'rouge');
 
     $this->quality = userWithRole(Role::Quality, ['company_id' => $this->event->company_id]);

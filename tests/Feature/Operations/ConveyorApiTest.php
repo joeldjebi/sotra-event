@@ -44,7 +44,7 @@ function scanInput(string $input, ?int $missionId = null): TestResponse
 
 function tokenOf(Pass $pass): string
 {
-    return app(PassTokenService::class)->sign($pass->fresh());
+    return app(PassTokenService::class)->rotating($pass->fresh());
 }
 
 it('liste les missions du jour du convoyeur (CV-01 à CV-03)', function () {
@@ -90,8 +90,10 @@ it('valide un Pass une seule fois par segment (CV-08, RG-03)', function () {
     scanInput($pass->code)->assertJsonPath('data.reason', 'deja_utilise');
 });
 
-it('accepte la saisie manuelle du code (CV-10)', function () {
-    scanInput(strtolower($this->order->passes->first()->code))->assertJsonPath('data.result', 'vert');
+it('accepte la saisie manuelle du code (CV-10), en orange pour faire vérifier la pièce', function () {
+    scanInput(strtolower($this->order->passes->first()->code))
+        ->assertJsonPath('data.result', 'orange')
+        ->assertJsonPath('data.reason', 'code_saisi');
 });
 
 it('refuse un QR falsifié, un code inconnu et l\'ancien QR d\'un Pass offert', function () {
@@ -151,7 +153,8 @@ it('synchronise 500 scans hors ligne sans perte ni doublon et signale les confli
     $start = now()->subHour();
     $scans = $passes->values()->map(fn (Pass $pass, int $index) => [
         'mission_id' => $this->mission->id,
-        'input' => tokenOf($pass),
+        // QR tournant affiché au moment du scan hors ligne.
+        'input' => app(PassTokenService::class)->rotating($pass, $start->copy()->addSeconds($index * 2)->getTimestamp()),
         'client_uuid' => (string) Str::uuid(),
         'scanned_at' => $start->copy()->addSeconds($index * 2)->toIso8601String(),
     ])->all();
@@ -167,7 +170,11 @@ it('synchronise 500 scans hors ligne sans perte ni doublon et signale les confli
         ->and(Pass::query()->whereIn('id', $passes->pluck('id'))->where('status', PassStatus::OutboundUsed)->count())->toBe(500);
 
     // Un second appareil avait scanné hors ligne 5 de ces Pass PLUS TÔT (copie de QR) : il l'emporte, les premiers sont signalés.
-    $copies = collect($scans)->take(5)->map(fn (array $scan) => ['client_uuid' => (string) Str::uuid(), 'scanned_at' => $start->copy()->subMinutes(10)->toIso8601String()] + $scan)->all();
+    $copies = collect($scans)->take(5)->values()->map(fn (array $scan, int $index) => [
+        'client_uuid' => (string) Str::uuid(),
+        'scanned_at' => $start->copy()->subMinutes(10)->toIso8601String(),
+        'input' => app(PassTokenService::class)->rotating($passes->values()[$index], $start->copy()->subMinutes(10)->getTimestamp()),
+    ] + $scan)->all();
     $this->postJson('/api/v1/scans/sync', ['scans' => $copies])->assertOk()->assertJsonPath('data.conflicts', 0);
 
     expect(Scan::query()->where('conflict', true)->count())->toBe(5)

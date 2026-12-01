@@ -66,7 +66,7 @@ it('envoie aussi un SMS au détenteur quand le bus est au point d\'embarquement'
 
 it('au départ, prévient les passagers à bord et ceux restés à quai', function () {
     $aboard = $this->first->passes->first();
-    $this->postJson('/api/v1/scans', ['mission_id' => $this->mission->id, 'input' => app(PassTokenService::class)->sign($aboard->fresh()), 'client_uuid' => (string) Str::uuid()])->assertOk();
+    $this->postJson('/api/v1/scans', ['mission_id' => $this->mission->id, 'input' => app(PassTokenService::class)->rotating($aboard->fresh()), 'client_uuid' => (string) Str::uuid()])->assertOk();
     $this->postJson("/api/v1/missions/{$this->mission->id}/depart")->assertOk();
 
     expect(pushesTo($this->first->customer)->pluck('body')->implode(' | '))->toContain('est parti. Arrivée estimée')

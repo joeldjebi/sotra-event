@@ -29,23 +29,26 @@ Schedule::call(fn () => Cache::forever(HealthController::SCHEDULER_HEARTBEAT, no
  * qui s'ouvre d'un double clic sans serveur. À relancer après chaque changement de l'API.
  */
 Artisan::command('api:docs', function () {
-    $document = app(Generator::class)(Scramble::getGeneratorConfig(Scramble::DEFAULT_API));
-    $document['servers'] = [['url' => rtrim((string) config('app.url'), '/').'/api/v1', 'description' => 'Serveur configuré (APP_URL)']];
-    $json = (string) json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    // App spectateur (docs/api/openapi.json, swagger.html) et app pro (openapi-pro.json, swagger-pro.html).
+    foreach ([Scramble::DEFAULT_API => ['openapi.json', 'swagger.html', 'app spectateur'], ApiDocumentationServiceProvider::PRO_API => ['openapi-pro.json', 'swagger-pro.html', 'app pro']] as $api => [$jsonFile, $htmlFile, $label]) {
+        $document = app(Generator::class)(Scramble::getGeneratorConfig($api));
+        $document['servers'] = [['url' => rtrim((string) config('app.url'), '/').'/api/v1', 'description' => 'Serveur configuré (APP_URL)']];
+        $json = (string) json_encode($document, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-    File::ensureDirectoryExists(base_path('docs/api'));
-    File::put(base_path('docs/api/openapi.json'), $json."\n");
-    // Sans serveur, Swagger UI ne peut pas suivre les références « $ref » : on intègre une copie où chacune est remplacée par son contenu.
-    $inline = (string) json_encode(ApiDocumentationServiceProvider::inlineReferences($document, $document), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
-    File::put(base_path('docs/api/swagger.html'), view('docs.swagger-standalone', ['spec' => $inline])->render());
+        File::ensureDirectoryExists(base_path('docs/api'));
+        File::put(base_path("docs/api/{$jsonFile}"), $json."\n");
+        // Sans serveur, Swagger UI ne peut pas suivre les références « $ref » : on intègre une copie où chacune est remplacée par son contenu.
+        $inline = (string) json_encode(ApiDocumentationServiceProvider::inlineReferences($document, $document), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
+        File::put(base_path("docs/api/{$htmlFile}"), view('docs.swagger-standalone', ['spec' => $inline])->render());
 
-    $operations = 0;
+        $operations = 0;
 
-    foreach (is_array($document['paths'] ?? null) ? $document['paths'] : [] as $methods) {
-        foreach (is_array($methods) ? $methods : [] as $operation) {
-            $operations += is_array($operation) && isset($operation['responses']) ? 1 : 0;
+        foreach (is_array($document['paths'] ?? null) ? $document['paths'] : [] as $methods) {
+            foreach (is_array($methods) ? $methods : [] as $operation) {
+                $operations += is_array($operation) && isset($operation['responses']) ? 1 : 0;
+            }
         }
-    }
 
-    $this->components->info("Documentation exportée : {$operations} opérations → docs/api/openapi.json et docs/api/swagger.html");
-})->purpose('Exporte la documentation de l’API mobile (OpenAPI JSON et page Swagger UI autonome)');
+        $this->components->info("Documentation {$label} exportée : {$operations} opérations → docs/api/{$jsonFile} et docs/api/{$htmlFile}");
+    }
+})->purpose('Exporte la documentation de l’API mobile, app spectateur et app pro (OpenAPI JSON et pages Swagger UI autonomes)');

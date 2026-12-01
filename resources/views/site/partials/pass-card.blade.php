@@ -20,7 +20,23 @@
         @if (! $showQr)
             <div class="grid size-60 place-items-center rounded-2xl bg-fill px-6 text-center text-[15px] text-ink-secondary">Pass offert : le QR est chez {{ $pass->holder->fullName() ?: $pass->holder->phone }}</div>
         @elseif ($usable && $pass->code)
-            <div class="rounded-2xl bg-white p-3 ring-1 ring-hairline [&>svg]:size-56">{!! \App\Services\Sales\QrCode::svg(app(\App\Services\Sales\PassTokenService::class)->sign($pass), 224) !!}</div>
+            {{-- QR tournant (NF-02) : recalculé toutes les 30 s dans le navigateur, même hors ligne. Rendu serveur en attendant le script. --}}
+            <div wire:ignore
+                 x-data="rotatingQr({{ \Illuminate\Support\Js::from([
+                     'token' => app(\App\Services\Sales\PassTokenService::class)->sign($pass),
+                     'secret' => $pass->qr_secret,
+                     'period' => \App\Services\Sales\PassTokenService::period(),
+                     'digits' => (int) config('eventtrans.qr.digits'),
+                 ]) }})"
+                 class="flex flex-col items-center">
+                <div x-ref="qr" class="rounded-2xl bg-white p-3 ring-1 ring-hairline [&>svg]:size-56">{!! \App\Services\Sales\QrCode::svg(app(\App\Services\Sales\PassTokenService::class)->rotating($pass), 224) !!}</div>
+                <div class="mt-3 flex items-center gap-2 text-[12px] text-ink-tertiary" aria-live="off">
+                    <span class="relative size-4">
+                        <svg viewBox="0 0 36 36" class="size-4 -rotate-90"><circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="5"/><circle cx="18" cy="18" r="15" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="94.2" x-bind:stroke-dashoffset="94.2 * (1 - remaining / {{ \App\Services\Sales\PassTokenService::period() }})" class="text-brand transition-[stroke-dashoffset] duration-1000 ease-linear"/></svg>
+                    </span>
+                    <span>QR sécurisé · change toutes les {{ \App\Services\Sales\PassTokenService::period() }} s</span>
+                </div>
+            </div>
         @else
             <div class="grid size-60 place-items-center rounded-2xl bg-fill text-center text-[15px] text-ink-secondary">Pass {{ mb_strtolower($pass->status->label()) }}</div>
         @endif
@@ -41,7 +57,7 @@
     </div>
 </div>
 @if ($showQr)
-<p class="mt-4 text-center text-[14px] text-ink-secondary">Présentez ce code au convoyeur avant de monter. Fonctionne aussi sans connexion.</p>
+<p class="mt-4 text-center text-[14px] text-ink-secondary">Présentez ce QR au convoyeur avant de monter, depuis votre téléphone : une capture d'écran n'est pas acceptée. Fonctionne aussi sans connexion.</p>
 @endif
 @php($walletLinks = $showQr ? app(\App\Services\Sales\WalletPassService::class)->links($pass) : ['apple_url' => null, 'google_url' => null])
 @if ($walletLinks['apple_url'] || $walletLinks['google_url'])

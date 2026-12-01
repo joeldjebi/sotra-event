@@ -49,7 +49,7 @@ class TransferPass
                 'previous_token_version' => $pass->token_version,
             ]);
 
-            $pass->update(['holder_id' => $recipient->id, 'token_version' => $pass->token_version + 1, 'shared_with_id' => null, 'shared_at' => null]);
+            $pass->update(['holder_id' => $recipient->id, 'token_version' => $pass->token_version + 1, 'qr_secret' => Pass::newQrSecret(), 'shared_with_id' => null, 'shared_at' => null]);
 
             AuditLog::record('pass_transferred', $pass, ['holder_id' => $from->id], ['holder_id' => $recipient->id]);
 

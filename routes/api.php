@@ -44,12 +44,12 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     });
 
     // Catalogue public (SP-01 à SP-05)
-    Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');
-    Route::get('events', [EventController::class, 'index'])->name('events.index');
-    Route::get('events/{event}', [EventController::class, 'show'])->whereNumber('event')->name('events.show');
-    Route::get('events/{event}/boarding-points', [EventController::class, 'boardingPoints'])->whereNumber('event')->name('events.boarding-points');
-    Route::get('events/{event}/offers', [EventController::class, 'offers'])->whereNumber('event')->name('events.offers');
-    Route::get('payment-methods', [OrderController::class, 'paymentMethods'])->name('payment-methods');
+    Route::get('categories', [CategoryController::class, 'index'])->middleware('cache.public')->name('categories.index');
+    Route::get('events', [EventController::class, 'index'])->middleware('cache.public')->name('events.index');
+    Route::get('events/{event}', [EventController::class, 'show'])->whereNumber('event')->middleware('cache.public')->name('events.show');
+    Route::get('events/{event}/boarding-points', [EventController::class, 'boardingPoints'])->whereNumber('event')->middleware('cache.public')->name('events.boarding-points');
+    Route::get('events/{event}/offers', [EventController::class, 'offers'])->whereNumber('event')->middleware('cache.public')->name('events.offers');
+    Route::get('payment-methods', [OrderController::class, 'paymentMethods'])->middleware('cache.public')->name('payment-methods');
 
     // Spectateur connecté
     Route::middleware(['auth:sanctum', 'abilities:'.TokenAbility::Customer->value])->group(function () {

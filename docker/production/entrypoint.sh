@@ -9,6 +9,12 @@ cd /var/www/html
 # Tout tourne sous www-data, propriétaire de storage/ et bootstrap/cache (nginx et supervisord exceptés).
 as_app() { su-exec www-data "$@"; }
 
+# Processus PHP-FPM (docker/production/php-fpm.conf) : 32 par défaut (≈ 2 Go de mémoire).
+export PHP_FPM_MAX_CHILDREN="${PHP_FPM_MAX_CHILDREN:-32}"
+export PHP_FPM_START_SERVERS="${PHP_FPM_START_SERVERS:-8}"
+export PHP_FPM_MIN_SPARE_SERVERS="${PHP_FPM_MIN_SPARE_SERVERS:-8}"
+export PHP_FPM_MAX_SPARE_SERVERS="${PHP_FPM_MAX_SPARE_SERVERS:-16}"
+
 as_app php artisan optimize --quiet
 as_app php artisan storage:link --quiet 2>/dev/null || true
 

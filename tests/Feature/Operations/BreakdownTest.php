@@ -61,7 +61,7 @@ function boardAll(): void
     Sanctum::actingAs(test()->conveyor, ['conveyor']);
 
     foreach (test()->order->passes as $pass) {
-        test()->postJson('/api/v1/scans', ['mission_id' => test()->mission->id, 'input' => app(PassTokenService::class)->sign($pass->fresh()), 'client_uuid' => (string) Str::uuid()]);
+        test()->postJson('/api/v1/scans', ['mission_id' => test()->mission->id, 'input' => app(PassTokenService::class)->rotating($pass->fresh()), 'client_uuid' => (string) Str::uuid()]);
     }
 }
 
@@ -176,7 +176,7 @@ it('remplace le bus : Pass transférés, scan de contrôle, passagers prévenus 
     // Scan de contrôle à la montée dans le bus de réserve : vert, sans consommer le segment.
     Sanctum::actingAs($this->conveyor, ['conveyor']);
     $pass = $this->order->passes->first();
-    $scan = fn () => $this->postJson('/api/v1/scans', ['mission_id' => $replacement->id, 'input' => app(PassTokenService::class)->sign($pass->fresh()), 'client_uuid' => (string) Str::uuid()]);
+    $scan = fn () => $this->postJson('/api/v1/scans', ['mission_id' => $replacement->id, 'input' => app(PassTokenService::class)->rotating($pass->fresh()), 'client_uuid' => (string) Str::uuid()]);
 
     $scan()->assertJsonPath('data.result', 'vert')->assertJsonPath('data.on_board', 1);
     $scan()->assertJsonPath('data.result', 'rouge');

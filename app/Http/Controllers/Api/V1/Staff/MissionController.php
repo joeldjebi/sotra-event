@@ -50,8 +50,9 @@ class MissionController extends Controller
     }
 
     /**
-     * Manifeste pour le contrôle hors ligne : Pass de l'événement pour l'offre du bus (avec la version du QR),
-     * Pass attendus dans ce bus, Pass refusés (annulés, remboursés) et clé publique de vérification des QR.
+     * Manifeste pour le contrôle hors ligne : Pass de l'événement pour l'offre du bus (avec la version du QR et
+     * le secret de son code tournant), Pass attendus dans ce bus, Pass refusés (annulés, remboursés), clé publique
+     * de vérification des QR et règles du QR tournant.
      */
     public function manifest(Request $request, Mission $mission, PassTokenService $tokens): JsonResponse
     {
@@ -73,6 +74,7 @@ class MissionController extends Controller
             'id' => $pass->id,
             'code' => $pass->code,
             'token_version' => $pass->token_version,
+            'qr_secret_hex' => $pass->qr_secret,
             'pass_type' => $pass->pass_type->value,
             'boarding_point_id' => $pass->boarding_point_id,
             'passenger' => ScanValidator::passengerName($pass),
@@ -87,6 +89,14 @@ class MissionController extends Controller
         return response()->json(['data' => [
             'mission' => new MissionResource($mission->load(['event.venue', 'boardingPoint.stops', 'bus.depot', 'driver'])),
             'public_key' => $tokens->publicKeyBase64(),
+            // QR tournant : TOTP (RFC 6238) du secret du Pass, accepté à `tolerance_periods` périodes près.
+            'qr' => [
+                'algorithm' => 'SHA1',
+                'digits' => (int) config('eventtrans.qr.digits'),
+                'period' => PassTokenService::period(),
+                'tolerance_periods' => (int) config('eventtrans.qr.tolerance_periods'),
+                'rotation_required' => (bool) config('eventtrans.qr.rotation_required'),
+            ],
             'generated_at' => now()->toIso8601String(),
             'version' => sha1((string) json_encode($rows)),
             'passes' => $rows,

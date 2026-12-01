@@ -20,6 +20,12 @@ enum ScanReason: string
     case UnknownCode = 'code_inconnu';
     case BusFull = 'bus_plein';
     case NotTransferred = 'non_transfere';
+    /** QR fixe ou code tournant périmé : capture d'écran probable. */
+    case QrExpired = 'qr_expire';
+    /** QR fixe d'Apple Wallet : accepté, pièce à vérifier. */
+    case StaticWalletQr = 'qr_fixe';
+    /** Code du Pass saisi à la main : accepté, pièce à vérifier. */
+    case ManualCode = 'code_saisi';
 
     public function label(): string
     {
@@ -37,6 +43,9 @@ enum ScanReason: string
             self::UnknownCode => 'Code inconnu',
             self::BusFull => 'Bus plein',
             self::NotTransferred => 'Passager absent du bus en panne',
+            self::QrExpired => 'QR expiré ou capture d\'écran : ouvrir le Pass dans l\'application',
+            self::StaticWalletQr => 'Valide · QR fixe (Apple Wallet) : vérifier la pièce',
+            self::ManualCode => 'Valide · code saisi : vérifier la pièce',
         };
     }
 }

@@ -23,7 +23,9 @@ use Illuminate\Support\Facades\DB;
  * Validation d'un scan par le convoyeur (CV-06 à CV-10, RG-03, RG-05, RG-09, NF-01).
  *
  * Vert : Pass valide pour ce bus. Orange (montée autorisée) : valide mais prévu dans un autre bus ou à un
- * autre point. Rouge : refusé, avec un motif. Chaque segment ne se scanne qu'une fois.
+ * autre point, ou pièce à vérifier (QR fixe d'Apple Wallet, code saisi à la main). Rouge : refusé, avec un
+ * motif (dont « QR expiré » : QR fixe ou code tournant périmé, capture d'écran probable, NF-02). Chaque segment
+ * ne se scanne qu'une fois.
  *
  * Le même traitement s'applique aux scans en ligne et aux scans faits hors ligne puis synchronisés :
  * - idempotence par client_uuid (un scan renvoyé n'est enregistré qu'une fois) ;
@@ -86,8 +88,16 @@ class ScanValidator
     {
         [$pass, $result, $reason] = $this->evaluate($mission, $input, $segment, $scannedAt, $offline);
 
+        // QR fixe d'Apple Wallet ou code saisi : montée acceptée, mais en orange pour faire vérifier la pièce.
+        if ($this->checkReason !== null && $result->accepted()) {
+            [$result, $reason] = [ScanResult::Orange, $this->checkReason];
+        }
+
         return [$pass, $result, $reason, $this->controlSegment ?? $segment];
     }
+
+    /** Motif « vérifier la pièce » à appliquer à une montée acceptée (QR fixe d'Apple Wallet, code saisi). */
+    private ?ScanReason $checkReason = null;
 
     /** Segment « contrôle » retenu pour un passager transféré depuis un bus en panne. */
     private ?Segment $controlSegment = null;
@@ -98,10 +108,12 @@ class ScanValidator
     private function evaluate(Mission $mission, string $input, Segment $segment, Carbon $scannedAt, bool $offline): array
     {
         $this->controlSegment = null;
+        $this->checkReason = null;
         $pass = null;
 
         if (str_starts_with($input, 'ET1.')) {
-            $payload = $this->tokens->verify($input);
+            ['token' => $token, 'timestamp' => $timestamp, 'code' => $code] = PassTokenService::split($input);
+            $payload = $this->tokens->verify($token);
 
             if ($payload === null) {
                 return [null, ScanResult::Red, ScanReason::Forged];
@@ -112,8 +124,24 @@ class ScanValidator
             if ($pass !== null && $pass->token_version !== (int) $payload['v']) {
                 return [$pass, ScanResult::Red, ScanReason::Outdated];
             }
+
+            // QR tournant (NF-02) : code du moment, à une période près de l'heure du scan.
+            if ($pass !== null && $timestamp !== null && $code !== null
+                && ! $this->tokens->rotationIsValid($pass, $timestamp, $code, $scannedAt->getTimestamp())) {
+                return [$pass, ScanResult::Red, ScanReason::QrExpired];
+            }
+
+            // QR fixe : celui d'Apple Wallet passe en orange ; tout autre (capture du QR de l'app) est refusé.
+            if ($pass !== null && $timestamp === null && (bool) config('eventtrans.qr.rotation_required')) {
+                if (! isset($payload['w'])) {
+                    return [$pass, ScanResult::Red, ScanReason::QrExpired];
+                }
+
+                $this->checkReason = ScanReason::StaticWalletQr;
+            }
         } elseif (preg_match(self::CODE_PATTERN, strtoupper($input)) === 1) {
             $pass = Pass::query()->lockForUpdate()->where('code', strtoupper($input))->first();
+            $this->checkReason = ScanReason::ManualCode;
         }
 
         if ($pass === null) {

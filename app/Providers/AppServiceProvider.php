@@ -98,7 +98,9 @@ class AppServiceProvider extends ServiceProvider
         // partagées des opérateurs mobiles (NAT) ; les routes sensibles ont leur propre limite plus stricte.
         RateLimiter::for('api', fn (Request $request): Limit => $request->user('sanctum')
             ? Limit::perMinute(300)->by('api-user:'.$request->user('sanctum')->getMorphClass().':'.$request->user('sanctum')->getAuthIdentifier())
-            : Limit::perMinute(600)->by('api-ip:'.$request->ip()));
+            // Sans connexion, par adresse IP : assez haut pour les opérateurs mobiles qui font sortir des milliers
+            // d'abonnés par la même adresse (CGNAT) ; le catalogue public est servi depuis le cache.
+            : Limit::perMinute((int) config('eventtrans.performance.public_rate_per_ip'))->by('api-ip:'.$request->ip()));
 
         // Connexion par mot de passe : 5 essais par minute pour un numéro, 30 par adresse IP.
         RateLimiter::for('login', function (Request $request): array {

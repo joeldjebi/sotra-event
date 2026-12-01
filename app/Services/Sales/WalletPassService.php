@@ -153,7 +153,8 @@ class WalletPassService
         $pass->loadMissing(['event.venue', 'boardingPoint', 'holder']);
         $config = (array) config('services.apple_wallet');
         $point = $pass->boardingPoint;
-        $token = $this->tokens->sign($pass);
+        // Apple Wallet n'affiche qu'un QR fixe : marqué « wallet », accepté en orange (pièce à vérifier).
+        $token = $this->tokens->sign($pass, wallet: true);
 
         return [
             'formatVersion' => 1,
@@ -214,7 +215,18 @@ class WalletPassService
             'cardTitle' => $text($pass->event->name),
             'subheader' => $text("Pass {$pass->offer->label()} · {$pass->pass_type->label()}"),
             'header' => $text($this->holderName($pass)),
-            'barcode' => ['type' => 'QR_CODE', 'value' => $this->tokens->sign($pass), 'alternateText' => (string) $pass->code],
+            // QR tournant recalculé par Google Wallet (TOTP du secret du Pass) ; QR fixe « wallet » en secours.
+            'rotatingBarcode' => [
+                'type' => 'QR_CODE',
+                'valuePattern' => $this->tokens->sign($pass).'.{totp_timestamp_seconds}.{totp_value_0}',
+                'alternateText' => (string) $pass->code,
+                'totpDetails' => [
+                    'periodMillis' => (string) (PassTokenService::period() * 1000),
+                    'algorithm' => 'TOTP_SHA1',
+                    'parameters' => [['key' => (string) $pass->qr_secret, 'valueLength' => (int) config('eventtrans.qr.digits')]],
+                ],
+            ],
+            'barcode' => ['type' => 'QR_CODE', 'value' => $this->tokens->sign($pass, wallet: true), 'alternateText' => (string) $pass->code],
             'textModulesData' => array_values(array_filter([
                 ['id' => 'date', 'header' => 'Date', 'body' => $pass->event->starts_at->translatedFormat('l j F Y, H\hi')],
                 ['id' => 'point', 'header' => 'Embarquement', 'body' => "{$point->commune} · {$point->place}"],

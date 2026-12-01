@@ -77,7 +77,7 @@ it('achète un Pass sur le site, paie et l\'affiche (P2 sur le web)', function (
 
     Livewire::test(PassShow::class, ['pass' => $firstPass])
         ->assertSee($firstPass->code)
-        ->assertSee('Présentez ce code au convoyeur')
+        ->assertSee('Présentez ce QR au convoyeur')
         ->assertSeeHtml('<svg');
 });
 

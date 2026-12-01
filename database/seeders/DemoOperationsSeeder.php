@@ -573,7 +573,7 @@ class DemoOperationsSeeder extends Seeder
             }
 
             Carbon::setTestNow($scannedAt);
-            $this->scans->validate($mission, $mission->conveyor, $this->tokens->sign($pass->fresh() ?? $pass), (string) Str::uuid(), $scannedAt);
+            $this->scans->validate($mission, $mission->conveyor, $this->tokens->rotating($pass->fresh() ?? $pass, $scannedAt->getTimestamp()), (string) Str::uuid(), $scannedAt);
         }
     }
 
@@ -587,7 +587,7 @@ class DemoOperationsSeeder extends Seeder
         foreach ($scanned as $scan) {
             if ($scan->pass !== null && $mission->conveyor !== null) {
                 Carbon::setTestNow($scan->scanned_at->copy()->addMinutes(8));
-                $this->scans->validate($mission, $mission->conveyor, $this->tokens->sign($scan->pass), (string) Str::uuid());
+                $this->scans->validate($mission, $mission->conveyor, $this->tokens->rotating($scan->pass), (string) Str::uuid());
             }
         }
     }

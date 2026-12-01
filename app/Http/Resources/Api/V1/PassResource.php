@@ -44,7 +44,18 @@ class PassResource extends JsonResource
             'offer_label' => $this->offer->label(),
             'pass_type' => $this->pass_type->value,
             'pass_type_label' => $this->pass_type->label(),
+            /** Partie fixe (signée) du QR, à garder sur le téléphone (utilisable sans réseau). Ne pas l'afficher seule : afficher le QR tournant décrit par `qr`. */
             'qr_token' => $usable && ! $gifted ? app(PassTokenService::class)->sign($this->resource) : null,
+            /** QR tournant (NF-02) à recalculer toutes les `period` secondes, même sans réseau (voir « QR tournant »). */
+            'qr' => $usable && ! $gifted ? [
+                'format' => '{token}.{timestamp}.{totp}',
+                'token' => app(PassTokenService::class)->sign($this->resource),
+                'totp_secret_hex' => $this->qr_secret,
+                'algorithm' => 'SHA1',
+                'digits' => (int) config('eventtrans.qr.digits'),
+                'period' => PassTokenService::period(),
+                'server_time' => now()->getTimestamp(),
+            ] : null,
             'public_url' => $this->code && ! $gifted ? PassNotifier::publicUrl($this->resource) : null,
             /** Ajout au wallet du téléphone (`null` : Pass sans QR valide, offert à quelqu'un d'autre, ou wallet non configuré). */
             'wallet' => $gifted ? ['apple_url' => null, 'google_url' => null] : app(WalletPassService::class)->links($this->resource),

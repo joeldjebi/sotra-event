@@ -69,7 +69,8 @@ it('génère un pass Apple Wallet signé, avec le même QR que l\'application', 
     expect($passJson['passTypeIdentifier'])->toBe('pass.com.bwan.mysignal.privilegecard')
         ->and($passJson['teamIdentifier'])->toBe('PXVBM79B5Q')
         ->and($passJson['eventTicket']['primaryFields'][0]['value'])->toBe($this->event->name)
-        ->and($passJson['barcodes'][0]['message'])->toBe(app(PassTokenService::class)->sign($this->pass))
+        // Apple Wallet : QR fixe marqué « wallet » (accepté en orange au scan).
+        ->and($passJson['barcodes'][0]['message'])->toBe(app(PassTokenService::class)->sign($this->pass, wallet: true))
         ->and($manifest['pass.json'])->toBe(sha1($zip->getFromName('pass.json')))
         ->and($zip->getFromName('signature'))->not->toBeEmpty()
         ->and($zip->getFromName('icon.png'))->not->toBeFalse();
@@ -101,7 +102,11 @@ it('génère un lien Google Wallet signé par le compte de service', function ()
         ->and($payload['typ'])->toBe('savetowallet')
         ->and($object['classId'])->toBe('3388000000023162364.privilegecard')
         ->and($object['id'])->toStartWith('3388000000023162364.accestrans_')
-        ->and($object['barcode']['value'])->toBe(app(PassTokenService::class)->sign($this->pass));
+        ->and($object['barcode']['value'])->toBe(app(PassTokenService::class)->sign($this->pass, wallet: true))
+        // Google Wallet : QR tournant (TOTP du secret du Pass).
+        ->and($object['rotatingBarcode']['valuePattern'])->toBe(app(PassTokenService::class)->sign($this->pass).'.{totp_timestamp_seconds}.{totp_value_0}')
+        ->and($object['rotatingBarcode']['totpDetails']['parameters'][0]['key'])->toBe($this->pass->fresh()->qr_secret)
+        ->and($object['rotatingBarcode']['totpDetails']['periodMillis'])->toBe('30000');
 });
 
 it('renvoie les liens wallet dans l\'API, et aucun pour un Pass annulé', function () {

@@ -27,19 +27,34 @@ use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
 use Dedoc\Scramble\Support\Generator\Types\Type;
 use Dedoc\Scramble\Support\RouteInfo;
+use Illuminate\Routing\Route as IlluminateRoute;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
 /**
- * Documentation OpenAPI de l'API mobile (/docs/api), générée depuis le code par Scramble puis complétée :
+ * Documentation OpenAPI de l'API mobile, générée depuis le code par Scramble puis complétée, en deux documents :
+ * app spectateur (/docs/api, guide resources/docs/api-guide.md) et app pro, convoyeurs et techniciens
+ * (/docs/api-pro, guide resources/docs/api-guide-pro.md). Chacun reçoit :
  * guide d'intégration, schéma d'authentification Bearer, application et capacité requises route par route,
  * en-têtes des terminaux du personnel, limites (429), dictionnaire des champs (descriptions et exemples),
  * corps multipart des envois de photos, et page Swagger UI (/docs/swagger).
  */
 class ApiDocumentationServiceProvider extends ServiceProvider
 {
+    /** Documentation de l'app pro (convoyeurs, techniciens). */
+    public const PRO_API = 'pro';
+
+    /**
+     * Appels communs aux deux applications, présents aussi dans la documentation de l'app pro.
+     *
+     * @var list<string>
+     */
+    private const array SHARED_ROUTES = [
+        'api.v1.health', 'api.v1.auth.login', 'api.v1.auth.logout', 'api.v1.auth.otp', 'api.v1.auth.password.change', 'api.v1.auth.password.reset', 'api.v1.me',
+    ];
+
     /**
      * Limites d'appels propres à certaines routes, en plus de la limite générale de l'API.
      *
@@ -124,9 +139,58 @@ class ApiDocumentationServiceProvider extends ServiceProvider
                 $this->describe($openApi);
             });
 
+        // Deux documentations : app spectateur (/docs/api) et app pro, convoyeurs et techniciens (/docs/api-pro).
+        Scramble::configure()->routes(fn (IlluminateRoute $route): bool => self::isApiRoute($route) && ! self::isProRoute($route));
+
+        Scramble::registerApi(self::PRO_API, [
+            'ui' => ['title' => 'ACCES TRANS — API app pro v1'],
+            'info' => ['version' => config('scramble.info.version'), 'description' => 'API REST v1 de l’app pro : convoyeurs et techniciens.'],
+        ])
+            ->routes(fn (IlluminateRoute $route): bool => self::isApiRoute($route) && (self::isProRoute($route) || in_array($route->getName(), self::SHARED_ROUTES, true)))
+            ->expose(ui: 'docs/api-pro', document: 'docs/api-pro.json')
+            ->withDocumentTransformers(function (OpenApi $openApi): void {
+                $guide = resource_path('docs/api-guide-pro.md');
+                $openApi->info->description = File::exists($guide) ? File::get($guide) : $openApi->info->description;
+
+                if (isset($openApi->components->securitySchemes['sanctum'])) {
+                    $openApi->components->securitySchemes['sanctum']->setDescription('Jeton obtenu par `POST /auth/login` (`audience: staff`, mot de passe de 8 chiffres reçu par SMS), à envoyer dans l’en-tête `Authorization: Bearer <jeton>` avec `X-Device-Serial` et `X-App-Version`. Un jeton par appareil, sans expiration, révoqué par `POST /auth/logout`.');
+                }
+            });
+
         Route::middleware(['web', RestrictedDocsAccess::class])->get('docs/swagger', fn () => view('docs.swagger', [
             'specUrl' => url('docs/api.json'),
         ]))->name('docs.swagger');
+
+        Route::middleware(['web', RestrictedDocsAccess::class])->get('docs/swagger-pro', fn () => view('docs.swagger', [
+            'specUrl' => url('docs/api-pro.json'),
+        ]))->name('docs.swagger-pro');
+    }
+
+    /**
+     * Appels de l'API mobile v1.
+     */
+    public static function isApiRoute(IlluminateRoute $route): bool
+    {
+        return str_starts_with($route->uri(), 'api/v1/');
+    }
+
+    /**
+     * Appels de l'app pro : jeton convoyeur ou technicien, et SMS entrant du mode dégradé « panne ».
+     */
+    public static function isProRoute(IlluminateRoute $route): bool
+    {
+        if ($route->getName() === 'api.v1.sms.inbound') {
+            return true;
+        }
+
+        foreach (array_filter($route->gatherMiddleware(), 'is_string') as $middleware) {
+            if (preg_match('/^abilities?:/', $middleware) === 1
+                && array_intersect(explode(',', substr($middleware, strpos($middleware, ':') + 1)), ['conveyor', 'tech']) !== []) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -420,7 +484,7 @@ class ApiDocumentationServiceProvider extends ServiceProvider
     private function tooManyRequests(array $middleware): Response
     {
         $specific = collect($middleware)->map(fn (string $name): ?string => self::LIMITS[$name] ?? null)->filter()->implode(' ');
-        $general = 'Limite générale : 300 appels par minute et par compte (600 par adresse IP sans connexion).';
+        $general = 'Limite générale : 300 appels par minute et par compte (3 000 par adresse IP sans connexion).';
 
         $body = (new ObjectType)
             ->addProperty('message', (new StringType)->example('Trop de tentatives. Veuillez réessayer dans 60 secondes.'))

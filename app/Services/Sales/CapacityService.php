@@ -8,8 +8,7 @@ use App\Enums\PassStatus;
 use App\Enums\PassType;
 use App\Models\Event;
 use App\Models\EventOffer;
-use App\Models\Pass;
-use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Capacité restante par offre et par segment (RG-08, RG-05) :
@@ -23,22 +22,38 @@ class CapacityService
     /**
      * Places encore disponibles pour un type de Pass (null si la capacité n'est pas définie).
      */
-    public function remaining(Event $event, Offer $offer, PassType $type): ?int
+    /**
+     * @param  EventOffer|null  $lockedOffer  ligne déjà verrouillée par lockOffer (évite de la relire)
+     */
+    public function remaining(Event $event, Offer $offer, PassType $type, ?EventOffer $lockedOffer = null): ?int
     {
-        $capacity = $this->capacity($event, $offer);
+        return $this->remainingByType($event, $offer, $lockedOffer)[$type->value];
+    }
+
+    /**
+     * Places disponibles pour les trois types de Pass d'une offre, en deux requêtes (capacité, places prises) :
+     * le catalogue en affiche des dizaines à chaque ouverture des ventes.
+     *
+     * @param  EventOffer|null  $lockedOffer  ligne déjà verrouillée par lockOffer (évite de la relire)
+     * @return array<string, int|null>
+     */
+    public function remainingByType(Event $event, Offer $offer, ?EventOffer $lockedOffer = null): array
+    {
+        $capacity = $lockedOffer !== null ? $lockedOffer->capacity() : $this->capacity($event, $offer);
 
         if ($capacity === null) {
-            return null;
+            return array_fill_keys(array_map(fn (PassType $type): string => $type->value, PassType::cases()), null);
         }
 
-        $outbound = $capacity - $this->occupied($event, $offer, 'outbound');
-        $return = $capacity - $this->occupied($event, $offer, 'return');
+        ['outbound' => $outboundTaken, 'return' => $returnTaken] = $this->occupied($event, $offer);
+        $outbound = $capacity - $outboundTaken;
+        $return = $capacity - $returnTaken;
 
-        return max(0, match ($type) {
-            PassType::RoundTrip => min($outbound, $return),
-            PassType::Outbound => $outbound,
-            PassType::Return => $return,
-        });
+        return [
+            PassType::RoundTrip->value => max(0, min($outbound, $return)),
+            PassType::Outbound->value => max(0, $outbound),
+            PassType::Return->value => max(0, $return),
+        ];
     }
 
     /**
@@ -59,25 +74,30 @@ class CapacityService
      */
     public function occupiedSeats(Event $event, Offer $offer): int
     {
-        return max($this->occupied($event, $offer, 'outbound'), $this->occupied($event, $offer, 'return'));
+        return max($this->occupied($event, $offer));
     }
 
-    private function occupied(Event $event, Offer $offer, string $segment): int
+    /**
+     * Places prises à l'aller et au retour, en une requête : Pass payés ou en cours de paiement (commande non expirée).
+     *
+     * @return array{outbound: int, return: int}
+     */
+    private function occupied(Event $event, Offer $offer): array
     {
-        $types = $segment === 'outbound'
-            ? [PassType::RoundTrip, PassType::Outbound]
-            : [PassType::RoundTrip, PassType::Return];
+        $row = DB::table('passes')
+            ->leftJoin('orders', 'orders.id', '=', 'passes.order_id')
+            ->where('passes.event_id', $event->id)
+            ->where('passes.offer', $offer->value)
+            ->whereIn('passes.status', array_map(fn (PassStatus $status): string => $status->value, PassStatus::holdingSeat()))
+            ->where(fn ($query) => $query
+                ->where('passes.status', '!=', PassStatus::PendingPayment->value)
+                ->orWhere(fn ($query) => $query
+                    ->where('orders.status', OrderStatus::PendingPayment->value)
+                    ->where('orders.expires_at', '>', now())))
+            ->selectRaw('count(*) filter (where passes.pass_type in (?, ?)) as outbound_seats', [PassType::RoundTrip->value, PassType::Outbound->value])
+            ->selectRaw('count(*) filter (where passes.pass_type in (?, ?)) as return_seats', [PassType::RoundTrip->value, PassType::Return->value])
+            ->first();
 
-        return Pass::query()
-            ->where('event_id', $event->id)
-            ->where('offer', $offer)
-            ->whereIn('pass_type', $types)
-            ->whereIn('status', PassStatus::holdingSeat())
-            ->where(fn (Builder $query) => $query
-                ->where('status', '!=', PassStatus::PendingPayment)
-                ->orWhereHas('order', fn (Builder $order) => $order
-                    ->where('status', OrderStatus::PendingPayment)
-                    ->where('expires_at', '>', now())))
-            ->count();
+        return ['outbound' => (int) ($row->outbound_seats ?? 0), 'return' => (int) ($row->return_seats ?? 0)];
     }
 }

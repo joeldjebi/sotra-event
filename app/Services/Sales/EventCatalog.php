@@ -99,7 +99,7 @@ class EventCatalog
             $result[] = [
                 'offer' => $offer,
                 'prices' => $prices,
-                'remaining' => collect(PassType::cases())->mapWithKeys(fn (PassType $type) => [$type->value => $this->capacity->remaining($event, $offer, $type)])->all(),
+                'remaining' => $this->capacity->remainingByType($event, $offer),
             ];
         }
 

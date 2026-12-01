@@ -184,4 +184,25 @@ return [
         'secret_key' => env('PASS_SIGNING_SECRET_KEY'),
     ],
 
+    /*
+     * Tenue de charge (NF-05) : durée du cache des lectures publiques du catalogue (0 : désactivé).
+     */
+    'performance' => [
+        'catalog_cache_seconds' => (int) env('CATALOG_CACHE_SECONDS', 10),
+        // Appels sans connexion par minute et par adresse IP.
+        'public_rate_per_ip' => (int) env('API_PUBLIC_RATE_PER_IP', 3000),
+    ],
+
+    /*
+     * QR tournant (NF-02) : code TOTP (RFC 6238, HMAC-SHA1) ajouté au jeton signé, renouvelé toutes les `period`
+     * secondes ; un code est accepté une période avant ou après l'heure du scan. `rotation_required` : refuser un
+     * QR fixe (capture d'écran), sauf celui d'Apple Wallet, accepté en orange (« vérifier la pièce »).
+     */
+    'qr' => [
+        'period' => 30,
+        'digits' => 8,
+        'tolerance_periods' => 1,
+        'rotation_required' => (bool) env('QR_ROTATION_REQUIRED', true),
+    ],
+
 ];
