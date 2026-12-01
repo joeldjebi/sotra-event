@@ -10,6 +10,7 @@ use App\Enums\PaymentStatus;
 use App\Enums\SalesChannel;
 use App\Livewire\Site\PassesIndex;
 use App\Livewire\Site\PassShow;
+use App\Livewire\Site\Trip;
 use App\Models\Customer;
 use App\Models\Pass;
 use App\Models\SmsMessage;
@@ -83,4 +84,10 @@ it('affiche le Pass offert sur le site : sans QR chez l\'acheteur, « offert par
     $this->actingAs($this->beneficiary, 'customer');
     Livewire::test(PassesIndex::class)->assertSee('Cadeau de Awa Koné');
     Livewire::test(PassShow::class, ['pass' => $this->pass->fresh()])->assertSee('Pass offert par')->assertSee('Awa Koné');
+});
+
+it('laisse l\'acheteur suivre le bus du Pass qu\'il a offert', function () {
+    $this->actingAs($this->buyer, 'customer');
+
+    Livewire::test(Trip::class)->assertSee($this->pass->code);
 });

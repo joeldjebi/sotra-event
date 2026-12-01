@@ -32,7 +32,8 @@ class Trip extends Component
         if ($customer instanceof Customer) {
             $passes = Pass::query()
                 ->with(['event.venue', 'event.dropZones', 'boardingPoint'])
-                ->where('holder_id', $customer->id)
+                // Mes Pass, ceux partagés avec moi et ceux que j'ai offerts (un parent suit le bus de son enfant).
+                ->visibleTo($customer)
                 ->whereIn('status', PassStatus::sold())
                 ->whereHas('event', fn ($query) => $query->withoutGlobalScopes()->where('ends_at', '>=', now()->subHours(6)))
                 ->orderBy('id')
