@@ -129,13 +129,30 @@ Les applications convoyeur et technique envoient, sur **tous** leurs appels, deu
 
 Ne jamais considérer un paiement comme réussi à partir du retour de l'écran de paiement : seul le statut de la commande fait foi (webhook signé de l'agrégateur). En local et en recette sans agrégateur (pilote simulé), `instructions.simulator_url` ouvre une page pour accepter ou refuser le paiement ; avec FineoPay, ce champ vaut `null`.
 
-**Après l'achat** : offrir le Pass (`POST /passes/{pass}/transfer` ; l'ancien QR devient invalide, le retirer du téléphone), suivre son bus (`GET /passes/{pass}/trip`, toutes les 15 à 30 s), annuler (`POST /passes/{pass}/cancel`, selon `cancellation`), donner son avis (`review.available`), faire une réclamation (`POST /passes/{pass}/complaints`, suivi dans `GET /me/complaints`).
+**Après l'achat** : partager le Pass (voir « Partager un Pass »), offrir le Pass (`POST /passes/{pass}/transfer` ; l'ancien QR devient invalide, le retirer du téléphone), suivre son bus (`GET /passes/{pass}/trip`, toutes les 15 à 30 s), annuler (`POST /passes/{pass}/cancel`, selon `cancellation`), donner son avis (`review.available`), faire une réclamation (`POST /passes/{pass}/complaints`, suivi dans `GET /me/complaints`).
 
 **Annulation** : jusqu'à 24 h avant le départ aller, Pass non scanné, 8 % du total retenus (3 060 FCFA payés → 2 815 remboursés). Événement reporté : remboursement intégral, sans frais. Afficher les montants de `cancellation` et demander confirmation ; le bouton n'apparaît que si `cancellation.allowed`.
 
 ## Processus de paiement (FineoPay)
 
 Tout le paiement, étape par étape (appels, payloads, variables, réponses, statuts et règles), est dans la rubrique **« Processus de paiement »** du menu : ouvrir « Étape 1 · Créer la commande », puis les étapes suivantes.
+
+## Partager un Pass
+
+Le détenteur d'un Pass peut le **partager** avec une autre personne, par son numéro : il **le garde** dans ses Pass, et la personne le voit aussi dans les siens, avec **le même QR** (un seul passage par trajet : le premier scan vaut pour l'aller, puis pour le retour). C'est différent d'**offrir** (`POST /passes/{pass}/transfer`), où le Pass change de détenteur et l'ancien QR devient invalide.
+
+| Action | Appel | Qui |
+|---|---|---|
+| Partager (ou changer de personne) | `POST /passes/{pass}/share` avec `{"phone": "0555555555"}` | Détenteur, Pass encore utilisable (`sharing.shareable: true`) |
+| Arrêter le partage | `DELETE /passes/{pass}/share` | Détenteur |
+
+- **Une personne à la fois** : un nouveau numéro remplace le précédent.
+- **Même sans compte**, la personne est prévenue par SMS et WhatsApp (lien de son Pass, invitation à installer l'application). Quand elle se connecte ensuite avec **ce numéro** (`POST /auth/otp` puis `POST /auth/verify`, ou inscription), le Pass est déjà dans `GET /me/passes`.
+- Dans `GET /me/passes` et `GET /passes/{pass}`, chaque Pass indique :
+  - `ownership` : `owner` (mon Pass) ou `shared_with_me` (partagé avec moi) ;
+  - `sharing` : `shareable`, `shared`, `shared_with` (pour le détenteur : `name`, `phone`), `shared_by` (pour la personne : `name`, `phone`), `shared_at`.
+- Pour un Pass `shared_with_me` : afficher « Partagé par {nom} », le QR, le trajet, le wallet, l'avis et la réclamation ; **masquer** Partager, Offrir et Annuler (`transferable: false`, `cancellation.allowed: false`). Ces actions répondent **404** ou **403** (`PASS_NOT_OWNED`).
+- Offrir ou annuler le Pass met fin au partage.
 
 ## Ajouter le Pass au wallet (Apple Wallet, Google Wallet)
 
@@ -207,7 +224,8 @@ Une erreur a toujours un `message` lisible, à afficher tel quel.
 | `INVALID_MSISDN` | 422 | Numéro Mobile Money invalide. |
 | `PAYMENT_METHOD_UNAVAILABLE` | 422 | Moyen de paiement non proposé : reprendre la liste `GET /payment-methods`. |
 | `PAYMENT_PROVIDER_UNAVAILABLE` | 502 | L'agrégateur de paiement ne répond pas : proposer de réessayer. |
-| `PASS_NOT_OWNED` | 403 | Ce Pass n'appartient pas au spectateur connecté. |
+| `PASS_NOT_OWNED` | 403 | Ce Pass n'appartient pas au spectateur connecté (ou action réservée au détenteur d'un Pass partagé). |
+| `PASS_NOT_SHAREABLE` | 422 | Pass plus utilisable (annulé, terminé…) : il ne peut plus être partagé. |
 | `PASS_NOT_TRANSFERABLE` | 422 | Pass déjà utilisé à l'aller, annulé ou terminé. |
 | `PASS_SAME_HOLDER` | 422 | Le numéro est déjà celui du détenteur. |
 | `PASS_NOT_CANCELLABLE` | 409 | Annulation impossible ; le message dit pourquoi (scanné, moins de 24 h, déjà annulé). |
@@ -243,5 +261,6 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 30/11/2026 | Nouvelle rubrique **« Processus de paiement (FineoPay) »** : les 6 étapes du paiement, payloads, variables, réponses, statuts et règles. |
 | 01/12/2026 | Paiement FineoPay : la confirmation peut prendre **jusqu'à environ 7 minutes** (vérification automatique toutes les 5 minutes). Suivre `GET /orders/{order}` toutes les 5 s pendant 2 min puis toutes les 30 s jusqu'à 10 min ; ne proposer un nouveau paiement qu'après `echouee`. |
 | 01/12/2026 | **Wallet** : champ `wallet` (`apple_url`, `google_url`) dans chaque Pass, pour ajouter le Pass à Apple Wallet ou Google Wallet (même QR que l'application). |
+| 01/12/2026 | **Partager un Pass** : `POST /passes/{pass}/share` et `DELETE /passes/{pass}/share` ; champs `ownership` et `sharing` dans chaque Pass ; `GET /me/passes` inclut les Pass partagés avec moi. Nouveaux codes `PASS_NOT_SHAREABLE` et `PASS_NOT_OWNED`. |
 | 13/11/2026 | **Obligatoire** : `POST /orders` exige `accept_terms: true` (CGV et politique de confidentialité) ; liens dans `terms` du détail d'un événement. |
 | 13/11/2026 | Annulation et remboursement (`POST /passes/{pass}/cancel`, champs `cancellation` et `refund`), avis et réclamations, API du service technique, réponse 503 `SMS_NOT_SENT`. |

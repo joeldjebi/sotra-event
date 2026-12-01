@@ -4,6 +4,7 @@ namespace App\Http\Resources\Api\V1;
 
 use App\Enums\DropZoneUsage;
 use App\Enums\PassStatus;
+use App\Models\Customer;
 use App\Models\Pass;
 use App\Services\Finance\RefundPolicy;
 use App\Services\Quality\ReviewService;
@@ -27,6 +28,8 @@ class PassResource extends JsonResource
     {
         $point = $this->boardingPoint;
         $pickup = $this->event->dropZones->firstWhere('usage', DropZoneUsage::PickUp);
+        $viewer = $request->user('sanctum') ?? $request->user('customer');
+        $isOwner = ! $viewer instanceof Customer || $this->holder_id === $viewer->id;
 
         return [
             'code' => $this->code,
@@ -41,8 +44,11 @@ class PassResource extends JsonResource
             'public_url' => $this->code ? PassNotifier::publicUrl($this->resource) : null,
             /** Ajout au wallet du téléphone (`null` : Pass sans QR valide ou wallet non configuré). */
             'wallet' => app(WalletPassService::class)->links($this->resource),
-            'transferable' => $this->isTransferable(),
-            'cancellation' => $this->cancellation(),
+            /** `owner` : mon Pass ; `shared_with_me` : Pass qu'un autre spectateur partage avec moi (même QR). */
+            'ownership' => $isOwner ? 'owner' : 'shared_with_me',
+            'sharing' => $this->sharing($isOwner),
+            'transferable' => $isOwner && $this->isTransferable(),
+            'cancellation' => $this->cancellation($isOwner),
             'refund' => $this->refund ? [
                 'reference' => $this->refund->reference,
                 'amount' => $this->refund->amount,
@@ -80,18 +86,39 @@ class PassResource extends JsonResource
      *
      * @return array<string, mixed>
      */
-    private function cancellation(): array
+    private function cancellation(bool $isOwner): array
     {
         $quote = app(RefundPolicy::class)->quote($this->resource);
 
         return [
-            'allowed' => $quote['allowed'],
+            'allowed' => $isOwner && $quote['allowed'],
             'reason' => $quote['reason']?->value,
             'paid' => $quote['paid'],
             'retained' => $quote['retained'],
             'refund_amount' => $quote['amount'],
             'deadline' => $quote['deadline']?->toIso8601String(),
-            'message' => $quote['message'],
+            'message' => $isOwner ? $quote['message'] : 'Seule la personne qui vous a partagé ce Pass peut l\'annuler.',
+        ];
+    }
+
+    /**
+     * Partage du Pass : pour le détenteur, avec qui il est partagé ; pour le destinataire, qui le partage.
+     *
+     * @return array<string, mixed>
+     */
+    private function sharing(bool $isOwner): array
+    {
+        $person = fn (?Customer $customer): ?array => $customer === null ? null : [
+            'name' => $customer->fullName() !== '' ? $customer->fullName() : null,
+            'phone' => $customer->phone,
+        ];
+
+        return [
+            'shareable' => $isOwner && $this->isShareable(),
+            'shared' => $this->shared_with_id !== null,
+            'shared_with' => $isOwner ? $person($this->sharedWith) : null,
+            'shared_by' => $isOwner ? null : $person($this->holder),
+            'shared_at' => $this->shared_at?->toIso8601String(),
         ];
     }
 }

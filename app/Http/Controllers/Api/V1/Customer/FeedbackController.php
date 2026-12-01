@@ -51,7 +51,7 @@ class FeedbackController extends Controller
             'details' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $complaint = $complaints->open($pass, ComplaintCategory::from($validated['category']), $validated['details'] ?? null);
+        $complaint = $complaints->open($pass, ComplaintCategory::from($validated['category']), $validated['details'] ?? null, $this->customer($request));
 
         return (new ComplaintResource($complaint->load('pass')))->response()->setStatusCode(201);
     }
@@ -68,7 +68,7 @@ class FeedbackController extends Controller
 
     private function ensureHolder(Request $request, Pass $pass): void
     {
-        abort_unless($pass->holder_id === $this->customer($request)->id, 404);
+        abort_unless($pass->isVisibleTo($this->customer($request)), 404);
     }
 
     private function customer(Request $request): Customer

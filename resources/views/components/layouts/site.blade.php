@@ -44,7 +44,7 @@
         </div>
     </header>
 
-    <main class="mx-auto {{ $width }} px-4 py-6 sm:px-6 sm:py-10">
+    <main class="mx-auto {{ $width }} min-w-0 overflow-x-clip px-4 py-6 sm:px-6 sm:py-10">
         @if (session('flash'))
             <x-ui.alert class="mb-5">{{ session('flash') }}</x-ui.alert>
         @endif

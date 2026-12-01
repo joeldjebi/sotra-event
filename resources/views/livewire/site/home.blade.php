@@ -53,8 +53,13 @@
             @if ($featured->visualUrl())
                 <img src="{{ $featured->visualUrl() }}" alt="" class="absolute inset-0 size-full object-cover transition duration-700 group-hover:scale-[1.02]">
             @endif
-            <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/5"></div>
-            <div class="relative flex min-h-[340px] flex-col justify-end p-6 sm:min-h-[400px] sm:p-8">
+            @if ($featured->visualUrl())
+                <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/5"></div>
+            @else
+                <div class="absolute inset-0 bg-[radial-gradient(120%_80%_at_100%_0%,rgb(255_255_255/0.14),transparent_55%)]"></div>
+                <svg class="absolute -top-6 -right-6 size-44 text-white/[0.06]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><rect x="4" y="5" width="16" height="12" rx="3"/><path d="M4 11h16"/><circle cx="8" cy="19" r="1.6"/><circle cx="16" cy="19" r="1.6"/></svg>
+            @endif
+            <div @class(['relative flex flex-col justify-end p-6 sm:p-8', 'min-h-[340px] sm:min-h-[400px]' => $featured->visualUrl(), 'min-h-[230px]' => ! $featured->visualUrl()])>
                 <p class="text-[12px] font-semibold tracking-[0.08em] text-white/75 uppercase">À la une · {{ $featured->starts_at->translatedFormat('l j F') }} · {{ $featured->starts_at->format('H\hi') }}</p>
                 <h2 class="mt-2 text-[30px] leading-[1.1] font-bold tracking-[-0.025em] sm:text-[40px]">{{ $featured->name }}</h2>
                 <p class="mt-2 text-[15px] text-white/75">{{ $featured->venue->name }} · bus depuis {{ $featured->communes_count }} {{ \Illuminate\Support\Str::plural('commune', $featured->communes_count) }}</p>
@@ -68,13 +73,14 @@
         @php($rest = $events)
     @endif
 
-    {{-- Liste --}}
+    {{-- Liste (masquée quand le seul événement est déjà à la une) --}}
+    @if ($rest->isNotEmpty() || ! $featured)
     <div class="mt-9 mb-3 flex items-baseline justify-between">
         <h2 class="text-title-2">{{ $browsing ? 'Prochainement' : 'Résultats' }}</h2>
         <p class="text-[13px] text-ink-tertiary">{{ $rest->count() }} {{ \Illuminate\Support\Str::plural('événement', $rest->count()) }}</p>
     </div>
 
-    <div class="grid gap-4 sm:grid-cols-2">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         @forelse ($rest as $event)
             <a wire:key="event-{{ $event->id }}" href="{{ route('site.events.show', $event->slug) }}" class="group overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-card)] ring-1 ring-hairline transition duration-300 active:scale-[0.99]">
                 <div class="relative aspect-[16/9] overflow-hidden bg-[#0a2540]">
@@ -104,6 +110,7 @@
             </div>
         @endforelse
     </div>
+    @endif
 
     {{-- Feuille des filtres --}}
     <x-ui.sheet model="showFilters" title="Filtres" subtitle="Affinez la liste des événements.">

@@ -582,6 +582,21 @@
     .ui-map-marker--neutral { background: #3a3a3c; }
     .ui-map-marker--brand { background: #0f1b2d; }
 
+    /* Marqueur compact (site spectateur) : point blanc cerclé, accent pour la sélection et le lieu. */
+    .ui-map-dot {
+        display: block;
+        width: 16px;
+        height: 16px;
+        border-radius: 9999px;
+        border: 3px solid #fff;
+        background: #6e6e73;
+        box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+    }
+
+    .ui-map-dot--brand { background: #0a2540; width: 18px; height: 18px; }
+    .ui-map-dot--venue { background: #1d1d1f; border-radius: 6px; }
+
+
     /* Épingle du sélecteur de lieu (le marqueur image par défaut de Leaflet n'est pas fourni par le build). */
     .ui-map-pin {
         position: relative;
@@ -640,11 +655,6 @@
         --color-inverse-hover: #ffffff;
     }
 
-    /* Bouton principal en sombre : fond clair, texte foncé (comme les boutons Apple en mode sombre). */
-    [data-theme='dark'] .site-theme .bg-brand.text-white {
-        color: #0a0a0a;
-    }
-
     .site-scroll-x {
         scrollbar-width: none;
     }
@@ -652,4 +662,24 @@
     .site-scroll-x::-webkit-scrollbar {
         display: none;
     }
+}
+
+/* Hors calque : passe devant les utilitaires Tailwind. En sombre, l'accent du site devient clair : le texte posé
+   dessus devient foncé (comme les boutons Apple en mode sombre). */
+[data-theme='dark'] .site-theme .bg-brand.text-white {
+    color: #0a0a0a;
+}
+
+/* Étiquettes des cartes du site : hors calque pour passer devant la feuille de style de Leaflet. */
+.leaflet-tooltip.ui-map-tooltip {
+    border: 0;
+    border-radius: 9999px;
+    padding: 3px 10px;
+    font: 600 12px/1.4 -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+    color: #1d1d1f;
+    box-shadow: 0 2px 10px rgb(0 0 0 / 0.15);
+}
+
+.leaflet-tooltip.ui-map-tooltip::before {
+    display: none;
 }

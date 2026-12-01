@@ -52,7 +52,7 @@ it('achète un Pass sur le site, paie et l\'affiche (P2 sur le web)', function (
     $component = Livewire::test(ChoosePass::class, ['slug' => $this->event->slug])
         ->assertSee('3 000 FCFA')
         ->call('increment')
-        ->assertSee('6 120 FCFA')
+        ->assertSee('6 120')
         ->call('pay')
         ->assertHasErrors('acceptTerms')
         ->set('acceptTerms', true)

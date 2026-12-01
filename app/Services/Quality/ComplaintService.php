@@ -9,6 +9,7 @@ use App\Enums\Direction;
 use App\Enums\PassStatus;
 use App\Exceptions\ApiException;
 use App\Models\Complaint;
+use App\Models\Customer;
 use App\Models\Mission;
 use App\Models\Pass;
 use App\Models\User;
@@ -26,7 +27,7 @@ class ComplaintService
 
     public function __construct(private readonly SmsSender $sms) {}
 
-    public function open(Pass $pass, ComplaintCategory $category, ?string $details): Complaint
+    public function open(Pass $pass, ComplaintCategory $category, ?string $details = null, ?Customer $author = null): Complaint
     {
         if (! in_array($pass->status, PassStatus::owned(), true)) {
             throw new ApiException('Ce Pass ne permet pas de déposer une réclamation.', 'COMPLAINT_NOT_ALLOWED', 422);
@@ -46,7 +47,8 @@ class ComplaintService
             'event_id' => $pass->event_id,
             'company_id' => $pass->event->company_id,
             'pass_id' => $pass->id,
-            'customer_id' => $pass->holder_id,
+            // Auteur : le détenteur, ou la personne avec qui il partage le Pass.
+            'customer_id' => $author->id ?? $pass->holder_id,
             'mission_id' => $missionId,
             'category' => $category,
             'title' => $category->label(),

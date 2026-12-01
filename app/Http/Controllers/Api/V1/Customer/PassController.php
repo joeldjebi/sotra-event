@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Customer;
 
+use App\Actions\Passes\SharePass;
 use App\Actions\Passes\TransferPass;
 use App\Enums\PassStatus;
 use App\Exceptions\ApiException;
@@ -19,9 +20,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
- * Mes Pass, détail avec QR, et « Offrir ce Pass » (SP-14 à SP-20).
+ * Mes Pass (les miens et ceux partagés avec moi), détail avec QR, « Partager » et « Offrir ce Pass » (SP-14 à SP-20).
  */
-#[Group('Pass', 'App spectateur · mes Pass avec leur QR, offrir, annuler et être remboursé, suivre mon bus.', weight: 4)]
+#[Group('Pass', 'App spectateur · mes Pass avec leur QR, partager, offrir, annuler et être remboursé, suivre mon bus.', weight: 4)]
 class PassController extends Controller
 {
     /**
@@ -32,8 +33,8 @@ class PassController extends Controller
         $past = $request->query('status') === 'past';
 
         $passes = Pass::query()
-            ->with(['event.venue', 'event.dropZones', 'boardingPoint'])
-            ->where('holder_id', $this->customer($request)->id)
+            ->with(['event.venue', 'event.dropZones', 'boardingPoint', 'holder', 'sharedWith'])
+            ->visibleTo($this->customer($request))
             ->whereIn('status', PassStatus::owned())
             ->whereHas('event', fn ($query) => $query->withoutGlobalScopes()->where('ends_at', $past ? '<' : '>=', now()))
             ->orderBy('id')
@@ -43,13 +44,43 @@ class PassController extends Controller
     }
 
     /**
-     * Détail d'un Pass, avec le jeton QR signé (affichable hors connexion).
+     * Détail d'un Pass (le mien ou partagé avec moi), avec le jeton QR signé (affichable hors connexion).
      */
     public function show(Request $request, Pass $pass): PassResource
     {
-        abort_unless($pass->holder_id === $this->customer($request)->id, 404);
+        abort_unless($pass->isVisibleTo($this->customer($request)), 404);
 
-        return new PassResource($pass->load(['event.venue', 'event.dropZones', 'boardingPoint']));
+        return new PassResource($pass->load(['event.venue', 'event.dropZones', 'boardingPoint', 'holder', 'sharedWith']));
+    }
+
+    /**
+     * Partager ce Pass avec un autre numéro : je le garde, la personne le voit aussi dans ses Pass (même QR).
+     *
+     * Une seule personne à la fois (un nouveau numéro remplace le précédent). Sans compte, elle est prévenue par
+     * SMS et WhatsApp et retrouve le Pass en se connectant avec ce numéro. Réservé au détenteur.
+     */
+    public function share(Request $request, Pass $pass, SharePass $sharing): PassResource
+    {
+        $request->validate(['phone' => ['required', 'string', new ValidPhoneNumber]]);
+        $customer = $this->customer($request);
+        abort_unless($pass->isVisibleTo($customer), 404);
+
+        $pass = $sharing->share($pass, $customer, $request->string('phone')->toString());
+
+        return new PassResource($pass->load(['event.venue', 'event.dropZones', 'boardingPoint', 'holder', 'sharedWith']));
+    }
+
+    /**
+     * Arrêter le partage : le Pass disparaît de la liste de la personne. Réservé au détenteur.
+     */
+    public function unshare(Request $request, Pass $pass, SharePass $sharing): PassResource
+    {
+        $customer = $this->customer($request);
+        abort_unless($pass->isVisibleTo($customer), 404);
+
+        $pass = $sharing->stop($pass, $customer);
+
+        return new PassResource($pass->fresh(['event.venue', 'event.dropZones', 'boardingPoint', 'holder', 'sharedWith']));
     }
 
     /**
@@ -71,7 +102,7 @@ class PassController extends Controller
      */
     public function trip(Request $request, Pass $pass, PassTrip $trip): JsonResponse
     {
-        abort_unless($pass->holder_id === $this->customer($request)->id, 404);
+        abort_unless($pass->isVisibleTo($this->customer($request)), 404);
 
         return response()->json(['data' => $trip->forPass($pass)]);
     }

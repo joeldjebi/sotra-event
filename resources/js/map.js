@@ -45,6 +45,16 @@ const liveMap = () => ({
     },
 
     icon(marker) {
+        // Marqueur compact : un point discret, le nom s'affiche au toucher (cartes publiques du site).
+        if (marker.compact) {
+            return L.divIcon({
+                className: '',
+                html: `<span class="ui-map-dot ui-map-dot--${marker.tone ?? 'neutral'}"></span>`,
+                iconSize: [16, 16],
+                iconAnchor: [8, 8],
+            });
+        }
+
         return L.divIcon({
             className: '',
             html: `<span class="ui-map-marker ui-map-marker--${marker.tone ?? 'neutral'}">${marker.label}</span>`,
@@ -64,6 +74,10 @@ const liveMap = () => ({
                 existing.setLatLng([marker.lat, marker.lng]).setIcon(this.icon(marker));
             } else {
                 this.markers[marker.id] = L.marker([marker.lat, marker.lng], { icon: this.icon(marker), title: marker.label }).addTo(this.map);
+            }
+
+            if (marker.compact) {
+                this.markers[marker.id].unbindTooltip().bindTooltip(marker.label, { direction: 'top', offset: [0, -8], permanent: Boolean(marker.show_label), className: 'ui-map-tooltip' });
             }
         }
 

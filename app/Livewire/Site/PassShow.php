@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Site;
 
+use App\Actions\Passes\SharePass;
 use App\Actions\Passes\TransferPass;
 use App\Enums\ComplaintCategory;
 use App\Exceptions\ApiException;
@@ -17,12 +18,14 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\Features\SupportRedirects\Redirector;
 
 /**
- * Mon Pass (SP-14 à SP-19, SP-22, SP-23) : QR signé, montée, retour, « Offrir ce Pass », avis et réclamations.
+ * Mon Pass (SP-14 à SP-19, SP-22, SP-23) : QR signé, montée, retour, « Partager », « Offrir ce Pass », avis et
+ * réclamations. Un Pass partagé avec moi s'affiche aussi ici, en consultation (QR, trajet, avis, réclamation).
  */
 #[Layout('components.layouts.site')]
 #[Title('Mon Pass')]
@@ -51,15 +54,58 @@ class PassShow extends Component
 
     public string $details = '';
 
+    /** Détenteur du Pass (sinon : Pass partagé avec moi, en consultation). */
+    #[Locked]
+    public bool $isOwner = true;
+
+    public bool $showShare = false;
+
+    public string $sharePhone = '';
+
     public function mount(Pass $pass): void
     {
         $customer = auth('customer')->user();
-        abort_unless($customer instanceof Customer && $pass->holder_id === $customer->id, 404);
+        abort_unless($customer instanceof Customer && $pass->isVisibleTo($customer), 404);
         $this->pass = $pass;
+        $this->isOwner = $pass->holder_id === $customer->id;
+    }
+
+    /**
+     * Partager le Pass : je le garde, la personne le voit aussi (même QR), prévenue par SMS et WhatsApp.
+     */
+    public function share(SharePass $sharing): void
+    {
+        $this->validate(['sharePhone' => ['required', 'string', new ValidPhoneNumber]], attributes: ['sharePhone' => 'numéro']);
+
+        try {
+            $this->pass = $sharing->share($this->pass, $this->customer(), $this->sharePhone);
+        } catch (ApiException $exception) {
+            $this->addError('sharePhone', $exception->getMessage());
+
+            return;
+        }
+
+        $this->reset(['showShare', 'sharePhone']);
+        $this->notice = 'Pass partagé : la personne est prévenue par SMS et WhatsApp, et le retrouve dans ses Pass. Vous le gardez aussi.';
+    }
+
+    public function stopSharing(SharePass $sharing): void
+    {
+        $this->pass = $sharing->stop($this->pass, $this->customer());
+        $this->notice = 'Partage arrêté : le Pass n\'apparaît plus chez l\'autre personne.';
+    }
+
+    private function customer(): Customer
+    {
+        $customer = auth('customer')->user();
+        abort_unless($customer instanceof Customer, 403);
+
+        return $customer;
     }
 
     public function offer(TransferPass $transfer): Redirector|RedirectResponse|null
     {
+        abort_unless($this->isOwner, 403);
         $this->validate(['phone' => ['required', 'string', new ValidPhoneNumber]], attributes: ['phone' => 'numéro']);
 
         /** @var Customer $customer */
@@ -83,6 +129,7 @@ class PassShow extends Component
      */
     public function cancelPass(RefundPolicy $policy, RefundService $refunds): void
     {
+        abort_unless($this->isOwner, 403);
         $quote = $policy->quote($this->pass);
 
         if (! $quote['allowed'] || $quote['reason'] === null) {
@@ -131,7 +178,7 @@ class PassShow extends Component
         ], attributes: ['category' => 'motif', 'details' => 'description']);
 
         try {
-            $complaint = $complaints->open($this->pass, ComplaintCategory::from($this->category), $this->details);
+            $complaint = $complaints->open($this->pass, ComplaintCategory::from($this->category), $this->details, $this->customer());
         } catch (ApiException $exception) {
             $this->addError('details', $exception->getMessage());
 
@@ -145,7 +192,7 @@ class PassShow extends Component
     public function render(): View
     {
         return view('livewire.site.pass-show', [
-            'pass' => $this->pass->load(['event.venue', 'event.dropZones', 'boardingPoint']),
+            'pass' => $this->pass->load(['event.venue', 'event.dropZones', 'boardingPoint', 'holder', 'sharedWith']),
             'canReview' => app(ReviewService::class)->canReview($this->pass),
             'cancellation' => app(RefundPolicy::class)->quote($this->pass),
             'refund' => $this->pass->refund,

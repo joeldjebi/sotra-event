@@ -31,11 +31,14 @@
         <h2 class="mb-2 px-1 text-[13px] font-medium tracking-[0.02em] text-ink-secondary uppercase">Points d'embarquement</h2>
         <x-ui.map :data="$map" :label="'Carte des départs · '.$event->name" :height="260" />
         @if ($event->dropZones->isNotEmpty())
-            <ul class="mt-3 space-y-1.5 px-1 text-[14px] text-ink-secondary">
+            <dl class="mt-3 divide-y divide-separator overflow-hidden rounded-[18px] bg-surface text-[14px] ring-1 ring-hairline">
                 @foreach ($event->dropZones as $zone)
-                    <li wire:key="zone-{{ $zone->id }}"><span class="font-medium text-ink">{{ $zone->usage->label() }}</span> · {{ $zone->name }}@if ($zone->scheduled_at) · {{ $zone->scheduled_at->format('H\hi') }}@endif</li>
+                    <div wire:key="zone-{{ $zone->id }}" class="flex items-start justify-between gap-4 px-4 py-3">
+                        <dt class="shrink-0 text-ink-secondary">{{ $zone->usage->label() }}</dt>
+                        <dd class="text-right font-medium">{{ $zone->name }}@if ($zone->scheduled_at)<span class="block text-[13px] font-normal text-ink-tertiary">{{ $zone->scheduled_at->format('H\hi') }}</span>@endif</dd>
+                    </div>
                 @endforeach
-            </ul>
+            </dl>
         @endif
     </section>
 
@@ -103,9 +106,12 @@
 
     {{-- Barre de paiement fixe, comme dans l'app --}}
     <div class="sticky bottom-20 z-20 mt-8 rounded-[22px] bg-surface/90 p-4 shadow-[var(--shadow-float)] ring-1 ring-hairline backdrop-blur-xl sm:bottom-4">
-        <div class="flex items-center justify-between text-[15px]">
-            <span class="text-ink-secondary">Total (frais de paiement {{ rtrim(rtrim($event->fee_rate, '0'), '.') }} % inclus)</span>
-            <span class="text-[19px] font-semibold tabular-nums">{{ $quote ? number_format($quote->total(), 0, ',', ' ').' FCFA' : '—' }}</span>
+        <div class="flex items-end justify-between gap-4">
+            <div class="min-w-0">
+                <p class="text-[13px] text-ink-secondary">Total · {{ $quantity }} Pass</p>
+                <p class="text-[12px] text-ink-tertiary">frais de paiement {{ rtrim(rtrim($event->fee_rate, '0'), '.') }} % inclus</p>
+            </div>
+            <p class="text-[24px] leading-none font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums">{{ $quote ? number_format($quote->total(), 0, ',', ' ') : '—' }}<span class="ml-1 text-[14px] font-semibold text-ink-secondary">FCFA</span></p>
         </div>
         <label class="mt-3 flex items-start gap-2.5 text-[13px] text-ink-secondary">
             <input type="checkbox" wire:model="acceptTerms" class="mt-0.5 size-4 shrink-0 rounded accent-[var(--color-brand)]">

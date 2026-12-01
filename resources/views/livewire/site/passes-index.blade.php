@@ -12,11 +12,20 @@
             <a wire:key="pass-{{ $pass->id }}" href="{{ route('site.passes.show', $pass) }}" @if ($period === 'a-venir') data-offline-keep @endif class="flex items-center gap-4 rounded-[22px] bg-surface p-4 shadow-[var(--shadow-card)] ring-1 ring-hairline transition active:scale-[0.99]">
                 <div class="grid size-14 shrink-0 place-items-center rounded-2xl bg-brand text-white"><x-ui.icon name="qr" class="size-7" /></div>
                 <div class="min-w-0 flex-1">
-                    <p class="truncate text-[17px] font-semibold">{{ $pass->event->name }}</p>
+                    <p class="line-clamp-2 text-[17px] leading-snug font-semibold">{{ $pass->event->name }}</p>
                     <p class="truncate text-[14px] text-ink-secondary">{{ $pass->event->starts_at->translatedFormat('j M') }} · {{ $pass->offer->label() }} · {{ $pass->boardingPoint->commune }} {{ $pass->boardingPoint->boardingCallAt()->format('H\hi') }}</p>
                     <p class="mt-0.5 font-mono text-[12px] text-ink-tertiary">{{ $pass->code }}</p>
+                    @if ($pass->holder_id !== $customer->id)
+                        <p class="mt-1 text-[12px] font-medium text-brand-text">Partagé par {{ $pass->holder->fullName() ?: $pass->holder->phone }}</p>
+                    @elseif ($pass->sharedWith)
+                        <p class="mt-1 text-[12px] font-medium text-ink-secondary">Partagé avec {{ $pass->sharedWith->fullName() ?: $pass->sharedWith->phone }}</p>
+                    @endif
                 </div>
-                <x-ui.badge :tone="$pass->status->tone()">{{ $pass->status->label() }}</x-ui.badge>
+                @if ($pass->status !== \App\Enums\PassStatus::Valid)
+                    <x-ui.badge :tone="$pass->status->tone()">{{ $pass->status->label() }}</x-ui.badge>
+                @else
+                    <x-ui.icon name="chevron-right" class="size-5 shrink-0 text-ink-tertiary" />
+                @endif
             </a>
         @empty
             <x-ui.card padding="p-0">

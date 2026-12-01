@@ -7,6 +7,7 @@ use App\Enums\PassStatus;
 use App\Enums\PassType;
 use Database\Factories\PassFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -39,9 +40,12 @@ use LogicException;
  * @property-read Event $event
  * @property-read BoardingPoint $boardingPoint
  * @property-read Customer $holder
+ * @property int|null $shared_with_id personne avec qui le détenteur partage ce Pass (même QR)
+ * @property Carbon|null $shared_at
+ * @property-read Customer|null $sharedWith
  */
 #[Fillable([
-    'order_id', 'event_id', 'boarding_point_id', 'holder_id', 'outbound_mission_id', 'return_mission_id', 'offer', 'pass_type', 'code', 'token_version',
+    'order_id', 'event_id', 'boarding_point_id', 'holder_id', 'shared_with_id', 'shared_at', 'outbound_mission_id', 'return_mission_id', 'offer', 'pass_type', 'code', 'token_version',
     'status', 'price', 'fee_amount', 'commission_amount', 'company_amount', 'issued_at',
 ])]
 class Pass extends Model
@@ -66,6 +70,7 @@ class Pass extends Model
             'commission_amount' => 'integer',
             'company_amount' => 'integer',
             'issued_at' => 'datetime',
+            'shared_at' => 'datetime',
         ];
     }
 
@@ -104,6 +109,37 @@ class Pass extends Model
     public function holder(): BelongsTo
     {
         return $this->belongsTo(Customer::class, 'holder_id');
+    }
+
+    /**
+     * @return BelongsTo<Customer, $this>
+     */
+    public function sharedWith(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class, 'shared_with_id');
+    }
+
+    /**
+     * Pass visibles par un spectateur : les siens et ceux qu'on lui partage.
+     *
+     * @param  Builder<Pass>  $query
+     */
+    public function scopeVisibleTo(Builder $query, Customer $customer): void
+    {
+        $query->where(fn (Builder $query) => $query->where('holder_id', $customer->id)->orWhere('shared_with_id', $customer->id));
+    }
+
+    public function isVisibleTo(Customer $customer): bool
+    {
+        return $this->holder_id === $customer->id || $this->shared_with_id === $customer->id;
+    }
+
+    /**
+     * Un Pass se partage tant qu'il sert encore (aller ou retour à faire).
+     */
+    public function isShareable(): bool
+    {
+        return in_array($this->status, [PassStatus::Valid, PassStatus::OutboundUsed, PassStatus::ReturnUsed], true);
     }
 
     /**

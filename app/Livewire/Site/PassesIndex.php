@@ -28,9 +28,10 @@ class PassesIndex extends Component
         $past = $this->period === 'passes';
 
         return view('livewire.site.passes-index', [
+            'customer' => $customer,
             'passes' => Pass::query()
-                ->with(['event.venue', 'boardingPoint'])
-                ->where('holder_id', $customer->id)
+                ->with(['event.venue', 'boardingPoint', 'holder', 'sharedWith'])
+                ->visibleTo($customer)
                 ->whereIn('status', PassStatus::owned())
                 ->whereHas('event', fn ($query) => $query->withoutGlobalScopes()->where('ends_at', $past ? '<' : '>=', now()))
                 ->orderBy('id')

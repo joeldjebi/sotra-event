@@ -64,6 +64,40 @@ class PassNotifier
     }
 
     /**
+     * Pass partagé : le destinataire est prévenu (lien de son Pass, invitation à installer l'application et à se
+     * connecter avec ce numéro pour le retrouver) ; le détenteur reçoit une confirmation.
+     */
+    public function passShared(Pass $pass, Customer $owner): void
+    {
+        $recipient = $pass->sharedWith;
+
+        if ($recipient === null) {
+            return;
+        }
+
+        $from = $owner->fullName() !== '' ? $owner->fullName() : $owner->phone;
+        $point = $pass->boardingPoint;
+        $body = sprintf(
+            'ACCES TRANS : %s partage avec vous un Pass %s pour %s (%s). Montée : %s · %s à %s. Votre Pass : %s — Retrouvez-le dans l\'app ACCES TRANS (%s) en vous connectant avec ce numéro.',
+            $from,
+            $pass->offer->label(),
+            $pass->event->name,
+            $pass->event->starts_at->translatedFormat('j M'),
+            $point->commune,
+            $point->place,
+            $point->boardingCallAt()->format('H\hi'),
+            self::publicUrl($pass),
+            rtrim((string) config('app.url'), '/'),
+        );
+        $phone = PhoneNumber::parse($recipient->phone);
+
+        $this->sms->send($phone, $body);
+        $this->whatsApp->send($phone, 'pass_shared', $body, ['code' => (string) $pass->code, 'url' => self::publicUrl($pass)]);
+        $this->push->send($recipient, 'Un Pass partagé avec vous', "{$from} · {$pass->event->name}", ['codes' => [$pass->code]]);
+        $this->sms->send(PhoneNumber::parse($owner->phone), "ACCES TRANS : votre Pass {$pass->code} est partagé avec le {$recipient->phone}. Vous le gardez dans vos Pass.");
+    }
+
+    /**
      * Remboursement effectué (SP-21) : montant, retenue éventuelle et moyen de paiement d'origine.
      */
     public function refunded(Refund $refund): void
