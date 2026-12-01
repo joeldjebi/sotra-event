@@ -102,10 +102,16 @@ it('n\'accepte un code qu\'une seule fois', function () {
 });
 
 it('impose un délai avant de renvoyer un code', function () {
-    requestOtp('0707080839')->assertStatus(202);
-    requestOtp('0707080839')->assertStatus(429)->assertJsonPath('code', 'OTP_RESEND_TOO_SOON');
+    requestOtp('0707080839')->assertStatus(202)->assertJsonPath('data.resend_in', 60);
 
-    $this->travel(61)->seconds();
+    $this->travel(20)->seconds();
+    requestOtp('0707080839')
+        ->assertStatus(429)
+        ->assertJsonPath('code', 'OTP_RESEND_TOO_SOON')
+        ->assertJsonPath('retry_after', 40)
+        ->assertHeader('Retry-After', '40');
+
+    $this->travel(41)->seconds();
     requestOtp('0707080839')->assertStatus(202);
 });
 

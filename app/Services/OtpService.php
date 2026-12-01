@@ -24,10 +24,13 @@ class OtpService
         $cooldown = (int) config('eventtrans.otp.resend_cooldown_seconds');
 
         if ($latest !== null && $latest->consumed_at === null && $latest->created_at->diffInSeconds(now()) < $cooldown) {
+            $remaining = $this->secondsBeforeResend($phone, $audience);
+
             throw new ApiException(
-                'Un code vient d\'être envoyé. Patientez avant d\'en demander un nouveau.',
+                "Un code vient d'être envoyé. Vous pourrez en demander un nouveau dans {$remaining} s.",
                 'OTP_RESEND_TOO_SOON',
                 429,
+                ['retry_after' => $remaining],
             );
         }
 
@@ -126,5 +129,21 @@ class OtpService
     private function hash(string $code): string
     {
         return hash_hmac('sha256', $code, (string) config('app.key'));
+    }
+
+    /**
+     * Secondes à attendre avant de pouvoir redemander un code (0 : possible tout de suite).
+     */
+    public function secondsBeforeResend(PhoneNumber $phone, OtpAudience $audience): int
+    {
+        $latest = $this->latest($phone, $audience);
+
+        if ($latest === null || $latest->consumed_at !== null) {
+            return 0;
+        }
+
+        $elapsed = (int) floor($latest->created_at->diffInSeconds(now()));
+
+        return max(0, (int) config('eventtrans.otp.resend_cooldown_seconds') - $elapsed);
     }
 }

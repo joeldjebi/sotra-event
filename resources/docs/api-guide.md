@@ -15,7 +15,7 @@ API REST d'**ACCES TRANS**, le Pass transport des grands événements (ACCES EVE
 
 La documentation regroupe ces appels en trois sections : **Register / login par OTP (spectateur)**, **Connexion par mot de passe** et **Mon compte**.
 
-**Spectateur : register / login par OTP** (parcours principal, sans mot de passe). Le code SMS (fournisseur MTarget) a 6 chiffres, il est valable 5 minutes, accepte 5 essais, et un nouveau code peut être demandé après 60 secondes. Si l'opérateur SMS refuse l'envoi, l'API répond **503** `SMS_NOT_SENT` : proposer de réessayer tout de suite.
+**Spectateur : register / login par OTP** (parcours principal, sans mot de passe). Le code SMS (fournisseur MTarget) a 6 chiffres, il est valable 5 minutes, accepte 5 essais, et un nouveau code peut être demandé après **60 secondes** (`resend_in` dans la réponse) : afficher un compte à rebours sur « Renvoyer le code » et garder le bouton désactivé jusqu'à 0. Trop tôt : **429** `OTP_RESEND_TOO_SOON` avec `retry_after` (secondes restantes). Si l'opérateur SMS refuse l'envoi, l'API répond **503** `SMS_NOT_SENT` : proposer de réessayer tout de suite.
 
 | Étape | Spectateur déjà inscrit | Nouveau spectateur |
 |---|---|---|
@@ -199,7 +199,7 @@ Une erreur a toujours un `message` lisible, à afficher tel quel.
 
 | Code | HTTP | Signification et conduite à tenir |
 |---|---|---|
-| `OTP_RESEND_TOO_SOON` | 429 | Un code vient d'être envoyé : attendre `resend_in` secondes. |
+| `OTP_RESEND_TOO_SOON` | 429 | Un code vient d'être envoyé il y a moins de 60 s : attendre `retry_after` secondes (aussi dans l'en-tête `Retry-After`) avant d'en redemander un. |
 | `OTP_NOT_FOUND` | 422 | Aucun code en cours pour ce numéro. |
 | `OTP_INVALID` | 422 | Code incorrect. |
 | `OTP_EXPIRED` | 422 | Code expiré : en redemander un. |
@@ -262,5 +262,6 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 01/12/2026 | Paiement FineoPay : la confirmation peut prendre **jusqu'à environ 7 minutes** (vérification automatique toutes les 5 minutes). Suivre `GET /orders/{order}` toutes les 5 s pendant 2 min puis toutes les 30 s jusqu'à 10 min ; ne proposer un nouveau paiement qu'après `echouee`. |
 | 01/12/2026 | **Wallet** : champ `wallet` (`apple_url`, `google_url`) dans chaque Pass, pour ajouter le Pass à Apple Wallet ou Google Wallet (même QR que l'application). |
 | 01/12/2026 | **Partager un Pass** : `POST /passes/{pass}/share` et `DELETE /passes/{pass}/share` ; champs `ownership` et `sharing` dans chaque Pass ; `GET /me/passes` inclut les Pass partagés avec moi. Nouveaux codes `PASS_NOT_SHAREABLE` et `PASS_NOT_OWNED`. |
+| 01/12/2026 | Renvoi du code SMS : `OTP_RESEND_TOO_SOON` (429) renvoie désormais `retry_after` (secondes restantes) et l'en-tête `Retry-After` ; afficher un compte à rebours sur « Renvoyer le code ». |
 | 13/11/2026 | **Obligatoire** : `POST /orders` exige `accept_terms: true` (CGV et politique de confidentialité) ; liens dans `terms` du détail d'un événement. |
 | 13/11/2026 | Annulation et remboursement (`POST /passes/{pass}/cancel`, champs `cancellation` et `refund`), avis et réclamations, API du service technique, réponse 503 `SMS_NOT_SENT`. |

@@ -16,8 +16,11 @@
             <x-ui.button size="lg" class="w-full" wire:loading.attr="disabled">Se connecter</x-ui.button>
         </form>
         <div class="mt-4 flex justify-between text-[14px]">
-            <button type="button" class="font-medium text-brand hover:underline" wire:click="$set('codeSent', false)">Changer de numéro</button>
-            <button type="button" class="font-medium text-brand hover:underline" wire:click="sendCode">Renvoyer le code</button>
+            <button type="button" class="font-medium text-brand-text hover:underline" wire:click="$set('codeSent', false)">Changer de numéro</button>
+            <div x-data="{ left: {{ $resendIn }}, timer: null }" x-init="timer = setInterval(() => { if (left > 0) left-- }, 1000)" wire:key="resend-{{ $resendIn }}-{{ now()->timestamp }}">
+                <button type="button" x-show="left === 0" class="font-medium text-brand-text hover:underline" wire:click="sendCode" wire:loading.attr="disabled">Renvoyer le code</button>
+                <span x-cloak x-show="left > 0" class="text-ink-tertiary tabular-nums" aria-live="polite">Renvoyer dans <span x-text="left"></span> s</span>
+            </div>
         </div>
         @if (app()->isLocal())
             <p class="mt-6 text-center text-[13px] text-ink-tertiary">Démo : le code s'affiche sur <a href="{{ route('dev.sms') }}" target="_blank" class="underline">/dev/sms</a>.</p>

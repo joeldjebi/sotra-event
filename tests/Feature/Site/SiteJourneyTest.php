@@ -105,3 +105,22 @@ it('donne au promoteur le lien de vente et le QR (PR-06)', function () {
         ->assertOk()
         ->assertHeader('Content-Type', 'image/svg+xml');
 });
+
+it('impose un délai avant de renvoyer le code SMS sur le site, avec un compte à rebours', function () {
+    $component = Livewire::test(Login::class)
+        ->set('phone', '07 07 08 08 39')
+        ->call('sendCode')
+        ->assertSet('codeSent', true)
+        ->assertSet('resendIn', 60)
+        ->assertSee('Renvoyer dans');
+
+    $this->travel(15)->seconds();
+    $component->call('sendCode')->assertSet('resendIn', 45);
+
+    expect(SmsMessage::query()->count())->toBe(1);
+
+    $this->travel(46)->seconds();
+    $component->call('sendCode')->assertSet('resendIn', 60);
+
+    expect(SmsMessage::query()->count())->toBe(2);
+});
