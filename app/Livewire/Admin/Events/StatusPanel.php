@@ -29,9 +29,9 @@ class StatusPanel extends Component
 
     /**
      * Étape de configuration où se corrige chaque point de la liste de contrôle (lien sur son titre).
-     * L'acceptation relève de la compagnie : pas de lien. Les bus par offre se fixent sous la grille tarifaire.
+     * L'acceptation relève de la compagnie : pas de lien. Les bus par offre (facultatifs) ont leur onglet, le 5e.
      */
-    public const CHECK_STEPS = ['informations' => 1, 'points' => 2, 'pricing' => 3, 'publication' => 4, 'capacity' => 3];
+    public const CHECK_STEPS = ['informations' => 1, 'points' => 2, 'pricing' => 3, 'publication' => 4, 'capacity' => 5];
 
     public string $proposalMessage = '';
 

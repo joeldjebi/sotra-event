@@ -76,7 +76,7 @@
                 <h2 class="{{ $h2 }}">2. Créer un événement complet</h2>
                 <x-ui.button size="sm" :href="route('admin.events.create')" icon="plus">Nouvel événement</x-ui.button>
             </div>
-            <p class="{{ $p }}">L'éditeur compte 4 étapes. Les étapes 2 à 4 s'ouvrent après le premier enregistrement de l'étape 1. Le panneau de droite affiche en permanence la liste de contrôle : chaque ligne rouge indique ce qui manque et mène à l'étape concernée. Tout reste modifiable à tout moment, même après l'ouverture de la vente.</p>
+            <p class="{{ $p }}">L'éditeur compte 5 onglets ; le 5e (bus et places) est facultatif. Les onglets 2 à 5 s'ouvrent après le premier enregistrement de l'étape 1. Le panneau de droite affiche en permanence la liste de contrôle : chaque ligne rouge indique ce qui manque et mène à l'étape concernée. Tout reste modifiable à tout moment, même après l'ouverture de la vente.</p>
 
             <h3 class="{{ $h3 }}">Étape 1 · Informations</h3>
             <ul class="{{ $list }}">
@@ -99,14 +99,14 @@
                 <li>Un point qui a déjà des commandes ne se supprime pas : passer par « Annuler ou reporter ».</li>
             </ul>
 
-            <h3 class="{{ $h3 }}">Étape 3 · Grille tarifaire, puis bus et places par offre</h3>
+            <h3 class="{{ $h3 }}">Étape 3 · Grille tarifaire</h3>
             <ul class="{{ $list }}">
                 <li><strong>Offres proposées</strong> : cocher Standard, Premium et/ou Gold (seules les offres actives sont proposées). Une offre déjà vendue ne se décoche pas.</li>
                 <li><strong>Prix</strong> en FCFA, hors frais, par type de Pass (aller-retour, aller simple, retour simple), par zone et par offre.</li>
                 <li><strong>Aller-retour obligatoire</strong> pour chaque zone utilisée par un point et chaque offre cochée.</li>
                 <li><strong>Aller simple et retour simple</strong> : plus de la moitié de l'aller-retour, sans le dépasser. Case vide = ce type de Pass n'est pas vendu pour cette zone et cette offre.</li>
                 <li>En cas d'erreur, un encadré rouge liste chaque montant à corriger avec la fourchette attendue.</li>
-                <li><strong>Bus et places par offre</strong> (sous la grille, <strong>facultatif</strong>) : nombre de bus × places par bus = capacité de l'offre. On la fixe en général vers J-2, quand les ventes donnent une idée du besoin. Tant qu'elle est vide, l'offre se vend sans limite de places ; une fois fixée, la vente s'arrête quand elle est atteinte. Si la compagnie a des lignes vers le lieu, elle est reprise de ces lignes à l'ouverture de la vente. La compagnie peut aussi la fixer dans son Plan de transport, même en vente. Elle ne descend jamais sous les places déjà vendues. Un avertissement orange signale une flotte insuffisante ou pas encore saisie.</li>
+
             </ul>
 
             <h3 class="{{ $h3 }}">Étape 4 · Canaux &amp; publication</h3>
@@ -115,6 +115,11 @@
                 <li><strong>Mettre en avant</strong> : l'événement remonte en tête des listes.</li>
                 <li><strong>Visuel</strong> : image de 4 Mo maximum.</li>
                 <li><strong>Zones de dépose et de reprise</strong> : au moins une zone « Dépose aller » et une zone « Reprise retour » (nom, position, rayon de 20 à 2 000 m, heure facultative). Une zone « Accueil ACCES TRANS » est facultative. Le promoteur peut aussi les ajuster dans son espace.</li>
+            </ul>
+        
+            <h3 class="{{ $h3 }}">Étape 5 · Bus et places (facultatif)</h3>
+            <ul class="{{ $list }}">
+                <li><strong>Bus et places par offre</strong> (<strong>facultatif</strong>) : nombre de bus × places par bus = capacité de l'offre. On la fixe en général vers J-2, quand les ventes donnent une idée du besoin. Tant qu'elle est vide, l'offre se vend sans limite de places ; une fois fixée, la vente s'arrête quand elle est atteinte. Si la compagnie a des lignes vers le lieu, elle est reprise de ces lignes à l'ouverture de la vente. La compagnie peut aussi la fixer dans son Plan de transport, même en vente. Elle ne descend jamais sous les places déjà vendues. Un avertissement orange signale une flotte insuffisante ou pas encore saisie.</li>
             </ul>
         </x-ui.card>
 
@@ -128,7 +133,7 @@
                         <li>Sinon, la compagnie reçoit la proposition dans « Événements proposés » et l'ouvre sur sa page détaillée (informations, carte, offres, points, prix, conditions financières) : elle accepte, ou ouvre une négociation (tarifs, volume) à laquelle on répond dans le panneau.</li>
                     </ul>
                 </li>
-                <li><strong>Bus et places</strong> (facultatif à ce stade) : fixés à l'étape 3 par l'admin, repris des lignes, ou saisis par la compagnie, en général vers J-2.</li>
+                <li><strong>Bus et places</strong> (facultatif à ce stade) : fixés à l'onglet 5 par l'admin, repris des lignes, ou saisis par la compagnie, en général vers J-2.</li>
                 <li><strong>Ouvrir la vente</strong> : possible quand l'événement est accepté et que la liste de contrôle est verte (informations, points, grille, canaux et zones, acceptation). Les bus et places ne sont pas exigés.</li>
                 <li><strong>Visible dans l'application</strong> quand il est en vente, que le canal « Application mobile » est coché et que sa fin n'est pas passée.</li>
             </ol>
@@ -140,7 +145,7 @@
             <ul class="{{ $list }}">
                 <li><strong>Modifications</strong> : informations, points, grille, capacité et publication restent modifiables. Les Pass vendus gardent leur prix ; les spectateurs ne sont pas prévenus.</li>
                 <li><strong>Annuler ou reporter…</strong> (bas du panneau de droite de l'événement) : annulation de l'événement ou d'un départ avec remboursement intégral, ou report à une nouvelle date ; les détenteurs de Pass sont prévenus par SMS et notification.</li>
-                <li><strong>Vers J-2</strong> : fixer bus × places par offre (étape 3, ou Plan de transport de la compagnie) d'après les ventes ; à partir de là, la vente s'arrête quand la capacité est atteinte.</li>
+                <li><strong>Vers J-2</strong> : fixer bus × places par offre (onglet 5, ou Plan de transport de la compagnie) d'après les ventes ; à partir de là, la vente s'arrête quand la capacité est atteinte.</li>
                 <li><strong>Côté compagnie</strong> : <em>Plan de transport</em> → « Générer les missions » d'après les ventes (avec les places par bus de la compagnie si celles de l'événement ne sont pas fixées) ; <em>Bus &amp; affectations</em> → bus, chauffeur, convoyeur et terminal par mission, bus de réserve et équipes techniques ; le jour J, <em>Exploitation en direct</em>.</li>
                 <li><strong>Suivi ACCES TRANS</strong> : <a href="{{ route('admin.sales') }}" class="{{ $link }}">Ventes</a>, <a href="{{ route('admin.operations') }}" class="{{ $link }}">Supervision en direct</a>, <a href="{{ route('admin.passes') }}" class="{{ $link }}">Pass &amp; ventes</a>, <a href="{{ route('admin.payouts') }}" class="{{ $link }}">Reversements</a>.</li>
             </ul>

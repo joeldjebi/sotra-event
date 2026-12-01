@@ -8,7 +8,8 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Configuration d'un événement en 4 étapes (AD-01 à AD-04), avec le panneau de statut à droite.
+ * Configuration d'un événement en 5 onglets (AD-01 à AD-04, puis bus et places par offre, facultatif), avec le
+ * panneau de statut à droite.
  */
 class EventEditorController extends Controller
 {
@@ -17,6 +18,7 @@ class EventEditorController extends Controller
         2 => 'Points d\'embarquement',
         3 => 'Grille tarifaire',
         4 => 'Canaux & publication',
+        5 => 'Bus et places',
     ];
 
     /**

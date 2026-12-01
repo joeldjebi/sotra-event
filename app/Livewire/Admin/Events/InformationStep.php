@@ -97,6 +97,7 @@ class InformationStep extends Component
             'commission_rate' => (string) (float) $event->commission_rate,
             'fee_rate' => (string) (float) $event->fee_rate,
         ]);
+        $this->transport_lead_id = $this->defaultTransportLead()->id ?? $this->transport_lead_id;
     }
 
     /**
@@ -124,6 +125,7 @@ class InformationStep extends Component
             'promoter_id' => $request->promoter_id,
             'transport_lead_id' => $request->submitted_by,
         ]);
+        $this->transport_lead_id = $this->defaultTransportLead()?->id;
     }
 
     /**
@@ -150,7 +152,30 @@ class InformationStep extends Component
 
     public function updatedPromoterId(): void
     {
-        $this->transport_lead_id = null;
+        $this->transport_lead_id = $this->defaultTransportLead()?->id;
+    }
+
+    /**
+     * Chef de projet transport du promoteur, choisi d'office : le chef de projet déjà retenu s'il fait toujours
+     * partie du promoteur, sinon le premier chef de projet transport actif, à défaut l'administrateur du promoteur.
+     */
+    private function defaultTransportLead(): ?User
+    {
+        if ($this->promoter_id === null) {
+            return null;
+        }
+
+        $candidates = User::query()
+            ->where('promoter_id', $this->promoter_id)
+            ->where('is_active', true)
+            ->role([Role::TransportLead->value, Role::PromoterAdmin->value])
+            ->with('roles')
+            ->orderBy('id')
+            ->get();
+
+        return $candidates->firstWhere('id', $this->transport_lead_id)
+            ?? $candidates->first(fn (User $user): bool => $user->hasRole(Role::TransportLead->value))
+            ?? $candidates->first();
     }
 
     /**
@@ -164,6 +189,8 @@ class InformationStep extends Component
 
     public function save(): Redirector|RedirectResponse|null
     {
+        $this->transport_lead_id = $this->defaultTransportLead()?->id;
+
         $this->validate([
             'name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -285,13 +312,7 @@ class InformationStep extends Component
             'venues' => Venue::query()->orderBy('name')->pluck('name', 'id')->all(),
             'promoters' => Promoter::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all(),
             'companies' => Company::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all(),
-            'transportLeads' => $this->promoter_id === null ? [] : User::query()
-                ->where('promoter_id', $this->promoter_id)
-                ->role([Role::TransportLead->value, Role::PromoterAdmin->value])
-                ->orderBy('name')
-                ->get()
-                ->mapWithKeys(fn (User $user): array => [$user->id => $user->name.($user->phone ? ' · '.$user->phone : '')])
-                ->all(),
+            'transportLead' => $this->transport_lead_id === null ? null : User::query()->find($this->transport_lead_id),
             'companyLocked' => $this->companyLocked(),
             'hasOrders' => $this->event?->hasOrders() ?? false,
             'eventRequest' => $this->eventRequestId === null ? null : EventRequest::query()->with(['promoter', 'venue'])->find($this->eventRequestId),

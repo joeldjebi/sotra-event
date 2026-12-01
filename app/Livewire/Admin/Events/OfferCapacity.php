@@ -17,7 +17,7 @@ use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
- * Étape 3 · Bus et places par offre (RG-08) : l'admin fixe ou corrige, à tout moment, la capacité de chaque offre
+ * Onglet 5 · Bus et places par offre, facultatif (RG-08) : l'admin fixe ou corrige, à tout moment, la capacité de chaque offre
  * active (bus × places par bus). Vide : la capacité vient des lignes par défaut de la compagnie, ou c'est la
  * compagnie qui la saisit (Plan de transport). Elle ne descend jamais sous les places déjà vendues.
  */

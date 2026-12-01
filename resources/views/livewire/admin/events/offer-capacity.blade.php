@@ -1,12 +1,12 @@
 <x-ui.card>
     <form wire:submit="save">
         <div>
-            <h2 class="text-title-3">Bus et places par offre</h2>
+            <h2 class="text-title-3">Bus et places par offre <span class="text-[15px] font-normal text-ink-secondary">· facultatif</span></h2>
             <p class="text-[13px] text-ink-secondary">Facultatif : en général fixé vers J-2, quand les ventes donnent une idée du besoin. Capacité = bus × places par bus ; une fois fixée, la vente de l'offre s'arrête quand elle est atteinte. Vide : vente sans limite de places, capacité reprise des lignes de {{ $event->company->name }} à l'ouverture de la vente quand elles desservent le lieu, ou fixée plus tard par la compagnie.</p>
         </div>
 
         @if ($offers->isEmpty())
-            <p class="mt-4 text-[14px] text-ink-secondary">Activez au moins une offre dans la grille tarifaire ci-dessus.</p>
+            <p class="mt-4 text-[14px] text-ink-secondary">Activez au moins une offre dans l'onglet « Grille tarifaire ».</p>
         @else
             <div class="mt-5 overflow-x-auto rounded-[var(--radius-card)] bg-surface shadow-[var(--shadow-card)] ring-1 ring-hairline">
                 <table class="ui-table ui-table--compact">

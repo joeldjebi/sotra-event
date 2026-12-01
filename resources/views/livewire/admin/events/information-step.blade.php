@@ -36,8 +36,21 @@
                 <x-ui.section-title title="Partenaires" />
                 <div class="grid gap-4 sm:grid-cols-2">
                     <x-ui.select label="Promoteur" name="promoter_id" wire:model.live="promoter_id" :options="$promoters" placeholder="Choisir un promoteur" />
-                    <x-ui.select label="Chef de projet transport" name="transport_lead_id" wire:model="transport_lead_id" :options="$transportLeads"
-                                 :placeholder="$promoter_id ? 'Choisir' : 'Choisissez d\'abord le promoteur'" />
+                    <div>
+                        <p class="mb-1.5 px-1 text-[13px] font-medium text-ink-secondary">Chef de projet transport</p>
+                        @if ($transportLead)
+                            <div class="rounded-[var(--radius-control)] bg-fill-subtle px-3 py-2.5 text-[14px] ring-1 ring-hairline">
+                                <p class="font-medium">{{ $transportLead->name }}</p>
+                                <p class="text-[12px] text-ink-secondary">{{ collect([$transportLead->phone, $transportLead->email])->filter()->join(' · ') }}</p>
+                            </div>
+                            <p class="mt-1 px-1 text-footnote text-ink-tertiary">Repris d'office du promoteur.</p>
+                        @elseif ($promoter_id)
+                            <p class="rounded-[var(--radius-control)] bg-warning-soft px-3 py-2.5 text-[13px] text-warning">Ce promoteur n'a pas encore de chef de projet transport : il doit en créer un dans « Mon équipe » avant que l'événement soit proposé.</p>
+                        @else
+                            <p class="px-1 text-[13px] text-ink-tertiary">Repris d'office du promoteur choisi.</p>
+                        @endif
+                        @error('transport_lead_id') <p class="mt-1 px-1 text-footnote text-danger">{{ $message }}</p> @enderror
+                    </div>
                 </div>
                 <x-ui.select label="Compagnie de transport" name="company_id" wire:model.live="company_id" :options="$companies" placeholder="Choisir une compagnie"
                     :disabled="$companyLocked" :hint="$companyLocked ? 'Fixée : l\'événement a été proposé ou accepté par la compagnie.' : (count($companies) === 1 ? 'Seule compagnie active : choisie d\'office.' : (count($companies) > 1 ? 'Plusieurs compagnies actives : choisissez celle qui assure le transport.' : null))" />

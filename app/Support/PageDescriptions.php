@@ -12,9 +12,9 @@ final class PageDescriptions
     private const DESCRIPTIONS = [
         // Console ACCES TRANS
         'admin.dashboard' => 'Vue d\'ensemble de l\'activité : ventes et remplissage de la période, événements en préparation et points d\'attention. Filtrez par période et par compagnie.',
-        'admin.events' => 'Tous les événements et leur statut. Créez un événement puis configurez-le en 4 étapes : informations, points d\'embarquement, grille tarifaire, publication.',
+        'admin.events' => 'Tous les événements et leur statut. Créez un événement puis configurez-le en 5 onglets : informations, points d\'embarquement, grille tarifaire, publication, puis bus et places (facultatif).',
         'admin.events.create' => 'Renseignez les informations de l\'événement. Les étapes suivantes (points, tarifs, publication) s\'ouvrent après l\'enregistrement.',
-        'admin.events.edit' => 'Configurez l\'événement en 4 étapes. Le panneau de droite indique ce qui manque, puis permet de le proposer à la compagnie et d\'ouvrir la vente.',
+        'admin.events.edit' => 'Configurez l\'événement en 5 onglets, le dernier (bus et places) étant facultatif. Le panneau de droite indique ce qui manque, puis permet de le proposer à la compagnie et d\'ouvrir la vente.',
         'admin.events.disruption' => 'Annulez l\'événement ou un départ (remboursement intégral), ou reportez-le à une nouvelle date. Les détenteurs de Pass sont prévenus par SMS et notification.',
         'admin.companies' => 'Les compagnies de transport partenaires : fiche, contrat, compte de reversement et administrateur. Le menu « ⋯ » donne accès à leurs lignes de bus par défaut.',
         'admin.companies.lines' => 'Lieux d\'embarquement habituels de la compagnie dans les 13 communes, avec destination et bus par offre. Une compagnie qui dessert le lieu d\'un événement l\'accepte d\'office.',

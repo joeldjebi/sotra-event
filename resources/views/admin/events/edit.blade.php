@@ -20,11 +20,9 @@
             @switch($step)
                 @case(1) @livewire('admin.events.information-step', ['event' => $event, 'eventRequestId' => $eventRequestId ?? null]) @break
                 @case(2) @livewire('admin.events.boarding-points-step', ['event' => $event]) @break
-                @case(3)
-                    @livewire('admin.events.pricing-step', ['event' => $event])
-                    <div class="mt-6">@livewire('admin.events.offer-capacity', ['event' => $event])</div>
-                    @break
+                @case(3) @livewire('admin.events.pricing-step', ['event' => $event]) @break
                 @case(4) @livewire('admin.events.publication-step', ['event' => $event]) @break
+                @case(5) @livewire('admin.events.offer-capacity', ['event' => $event]) @break
             @endswitch
         </div>
 

@@ -50,7 +50,7 @@ class EventReadiness
     }
 
     /**
-     * Ouverture de la vente (AD-05) : les 4 étapes complètes et l'événement accepté. Bus et places par offre
+     * Ouverture de la vente (AD-05) : les 4 premiers onglets complets et l'événement accepté. Bus et places par offre
      * restent facultatifs : sans eux, la vente n'a pas de limite de places ; ils se fixent en général vers J-2.
      */
     public function canOpenSale(Event $event): bool
@@ -86,7 +86,7 @@ class EventReadiness
         $problems = [];
 
         if ($event->transport_lead_id === null) {
-            $problems[] = 'Désignez le chef de projet transport du promoteur.';
+            $problems[] = 'Le promoteur n\'a pas de chef de projet transport : il doit en créer un dans « Mon équipe », puis enregistrez l\'étape 1.';
         }
 
         if ($event->ends_at->lte($event->starts_at)) {

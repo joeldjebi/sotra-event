@@ -80,16 +80,31 @@ it('choisit d\'office la seule compagnie active, et laisse choisir quand il y en
         ->assertSee('Plusieurs compagnies actives');
 });
 
-it('refuse un chef de projet qui n\'appartient pas au promoteur', function () {
-    $lead = userWithRole(Role::TransportLead);
+it('reprend d\'office le chef de projet transport du promoteur choisi', function () {
+    $promoter = Promoter::factory()->create();
+    $admin = userWithRole(Role::PromoterAdmin, ['promoter_id' => $promoter->id, 'name' => 'Admin Promoteur']);
+    $lead = userWithRole(Role::TransportLead, ['promoter_id' => $promoter->id, 'name' => 'Awa Chef Transport']);
+    $foreignLead = userWithRole(Role::TransportLead);
+    $withoutLead = Promoter::factory()->create();
 
     Livewire::test(InformationStep::class)
-        ->set('name', 'X')->set('venue_id', $this->venue->id)->set('date', '2026-11-15')
-        ->set('promoter_id', Promoter::factory()->create()->id)
-        ->set('transport_lead_id', $lead->id)
+        ->set('promoter_id', $promoter->id)
+        ->assertSet('transport_lead_id', $lead->id)
+        ->assertSee('Awa Chef Transport')
+        ->assertDontSee('name="transport_lead_id"', false)
+        ->set('transport_lead_id', $foreignLead->id)
+        ->set('name', 'Gala')->set('event_category_id', EventCategory::query()->where('slug', 'concert')->value('id'))
+        ->set('venue_id', $this->venue->id)->set('date', '2026-11-15')->set('start_time', '18:00')->set('end_time', '23:00')
         ->set('company_id', Company::factory()->create()->id)
         ->call('save')
-        ->assertHasErrors('transport_lead_id');
+        ->assertHasNoErrors();
+
+    expect(Event::query()->sole()->transport_lead_id)->toBe($lead->id);
+
+    Livewire::test(InformationStep::class)
+        ->set('promoter_id', $withoutLead->id)
+        ->assertSet('transport_lead_id', null)
+        ->assertSee('Ce promoteur n\'a pas encore de chef de projet transport', false);
 });
 
 it('décale les horaires des points quand la date de l\'événement change', function () {
@@ -394,8 +409,8 @@ it('propose la capacité des lignes par défaut de la compagnie', function () {
     expect($offer->fresh()->capacity())->toBe(200);
 });
 
-it('affiche les 4 étapes de configuration', function (int $step, string $text) {
+it('affiche les 5 onglets de configuration', function (int $step, string $text) {
     $event = draftEvent();
 
     $this->get(route('admin.events.edit', ['event' => $event, 'etape' => $step]))->assertOk()->assertSee($text);
-})->with([[1, 'Nom de l\'événement'], [2, 'Ajouter un point'], [3, 'Bus et places par offre'], [4, 'Canaux de vente']]);
+})->with([[1, 'Nom de l\'événement'], [2, 'Ajouter un point'], [3, 'Offres proposées'], [4, 'Canaux de vente'], [5, 'Bus et places par offre']]);

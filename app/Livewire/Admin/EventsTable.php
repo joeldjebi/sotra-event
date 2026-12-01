@@ -11,7 +11,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * Console ACCES EVENT · Événements : liste et accès à la configuration en 4 étapes (§ 7 CDC).
+ * Console ACCES EVENT · Événements : liste et accès à la configuration en 5 onglets (le 5e, bus et places, facultatif) (§ 7 CDC).
  */
 class EventsTable extends Component
 {
