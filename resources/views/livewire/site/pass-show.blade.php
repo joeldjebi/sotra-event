@@ -1,4 +1,4 @@
-<div class="-mx-4 -my-6 min-h-[calc(100vh-3.5rem)] bg-marine-900 px-4 py-6 sm:mx-0 sm:my-0 sm:rounded-[32px] sm:p-8">
+<div class="-mx-4 -my-6 min-h-[calc(100vh-3.5rem)] bg-[#0a2540] px-4 py-6 sm:mx-0 sm:my-0 sm:rounded-[32px] sm:p-8">
     <div class="mb-5 flex items-center justify-between">
         <h1 class="text-[28px] font-bold tracking-tight text-white">Mon Pass</h1>
         <x-ui.badge :tone="$pass->status->tone()" class="px-3 py-1 text-[13px]">{{ $pass->pass_type->label() }} · {{ mb_strtolower($pass->status->label()) }}</x-ui.badge>

@@ -24,8 +24,8 @@
         @endif
 
         @if ($trip['live'] && $trip['live']['eta_minutes'] !== null)
-            <div class="mt-5 rounded-[22px] bg-marine-900 p-5 text-white">
-                <p class="text-[13px] font-semibold tracking-wide text-orange-300 uppercase">Bus {{ $trip['live']['bus'] }} · {{ $trip['live']['status_label'] }}</p>
+            <div class="mt-5 rounded-[22px] bg-[#0a2540] p-5 text-white">
+                <p class="text-[13px] font-semibold tracking-wide text-white/70 uppercase">Bus {{ $trip['live']['bus'] }} · {{ $trip['live']['status_label'] }}</p>
                 <p class="mt-1 text-[28px] font-semibold tracking-tight">≈ {{ $trip['live']['eta_minutes'] }} min</p>
                 <p class="text-[14px] text-white/70">avant l'arrivée · {{ $trip['live']['destination'] }}</p>
             </div>

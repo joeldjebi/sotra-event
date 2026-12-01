@@ -1,8 +1,47 @@
 <div>
-    <h1 class="text-[28px] leading-tight font-bold tracking-tight">Choisir mon Pass</h1>
-    <p class="mt-1 text-[15px] text-ink-secondary">{{ $event->name }} · {{ $event->starts_at->translatedFormat('j M') }} · {{ $event->venue->name }}</p>
+    {{-- En-tête de l'événement --}}
+    <div class="relative -mx-4 -mt-6 overflow-hidden bg-[#0a2540] text-white sm:mx-0 sm:mt-0 sm:rounded-[28px]">
+        @if ($event->visualUrl())
+            <img src="{{ $event->visualUrl() }}" alt="" class="absolute inset-0 size-full object-cover">
+        @endif
+        <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent"></div>
+        <div class="relative flex min-h-[260px] flex-col justify-end p-5 sm:min-h-[320px] sm:p-7">
+            @if ($event->category)
+                <p class="text-[12px] font-semibold tracking-[0.08em] text-white/75 uppercase">{{ $event->category->name }}</p>
+            @endif
+            <h1 class="mt-1 text-[30px] leading-[1.1] font-bold tracking-[-0.025em] sm:text-[38px]">{{ $event->name }}</h1>
+            <p class="mt-1.5 text-[15px] text-white/80">{{ $event->starts_at->translatedFormat('l j F') }} · {{ $event->venue->name }}</p>
+        </div>
+    </div>
 
-    <div class="mt-6 space-y-6">
+    {{-- Informations, façon Réglages iOS --}}
+    <dl class="mt-6 divide-y divide-separator overflow-hidden rounded-[18px] bg-surface text-[15px] ring-1 ring-hairline">
+        <div class="flex items-center justify-between gap-4 px-4 py-3"><dt class="text-ink-secondary">Date</dt><dd class="text-right font-medium">{{ $event->starts_at->translatedFormat('l j F Y') }}</dd></div>
+        <div class="flex items-center justify-between gap-4 px-4 py-3"><dt class="text-ink-secondary">Début</dt><dd class="text-right font-medium tabular-nums">{{ $event->starts_at->format('H\hi') }}@if ($event->doors_open_at) <span class="text-ink-tertiary">· portes {{ $event->doors_open_at->format('H\hi') }}</span>@endif</dd></div>
+        <div class="flex items-center justify-between gap-4 px-4 py-3"><dt class="text-ink-secondary">Lieu</dt><dd class="text-right font-medium">{{ $event->venue->name }}@if ($event->venue->city)<span class="block text-[13px] font-normal text-ink-tertiary">{{ $event->venue->city }}</span>@endif</dd></div>
+        <div class="flex items-center justify-between gap-4 px-4 py-3"><dt class="text-ink-secondary">Départs</dt><dd class="text-right font-medium">{{ $event->boardingPoints->count() }} {{ \Illuminate\Support\Str::plural('point', $event->boardingPoints->count()) }} d'embarquement</dd></div>
+    </dl>
+
+    @if ($event->description)
+        <p class="mt-5 text-[15px] leading-relaxed whitespace-pre-line text-ink-secondary">{{ $event->description }}</p>
+    @endif
+
+    {{-- Carte des départs et zones de dépose --}}
+    <section class="mt-6">
+        <h2 class="mb-2 px-1 text-[13px] font-medium tracking-[0.02em] text-ink-secondary uppercase">Points d'embarquement</h2>
+        <x-ui.map :data="$map" :label="'Carte des départs · '.$event->name" :height="260" />
+        @if ($event->dropZones->isNotEmpty())
+            <ul class="mt-3 space-y-1.5 px-1 text-[14px] text-ink-secondary">
+                @foreach ($event->dropZones as $zone)
+                    <li wire:key="zone-{{ $zone->id }}"><span class="font-medium text-ink">{{ $zone->usage->label() }}</span> · {{ $zone->name }}@if ($zone->scheduled_at) · {{ $zone->scheduled_at->format('H\hi') }}@endif</li>
+                @endforeach
+            </ul>
+        @endif
+    </section>
+
+    <h2 class="mt-9 text-title-2">Choisir mon Pass</h2>
+
+    <div class="mt-4 space-y-6">
         <x-ui.select label="Point de départ" name="pointId" wire:model.live="pointId" :options="$pointOptions" />
         @if ($point)
             <p class="-mt-4 text-[13px] text-ink-tertiary">Convocation {{ $point->boardingCallAt()->format('H\hi') }} · départ du bus {{ $point->departure_at->format('H\hi') }} · retour {{ $point->return_departure_at->format('H\hi') }}</p>

@@ -614,3 +614,42 @@
         border-color: rgb(255 255 255 / 0.12);
     }
 }
+
+/*
+| Site spectateur (plateforme web de l'app) : version « premium » sobre, une seule couleur d'accent, le bleu nuit.
+| Les jetons de marque sont redéfinis seulement sous .site-theme : le backoffice garde son orange.
+*/
+@layer base {
+    .site-theme {
+        --color-brand: #0a2540;
+        --color-brand-hover: #163a63;
+        --color-brand-soft: #eaf0f6;
+        --color-brand-text: #0a2540;
+        --color-focus: rgb(10 37 64 / 0.28);
+        --color-inverse: #0a2540;
+        --color-inverse-hover: #163a63;
+    }
+
+    [data-theme='dark'] .site-theme {
+        --color-brand: #f5f5f7;
+        --color-brand-hover: #ffffff;
+        --color-brand-soft: rgb(255 255 255 / 0.1);
+        --color-brand-text: #9fc0e6;
+        --color-focus: rgb(159 192 230 / 0.4);
+        --color-inverse: #f5f5f7;
+        --color-inverse-hover: #ffffff;
+    }
+
+    /* Bouton principal en sombre : fond clair, texte foncé (comme les boutons Apple en mode sombre). */
+    [data-theme='dark'] .site-theme .bg-brand.text-white {
+        color: #0a0a0a;
+    }
+
+    .site-scroll-x {
+        scrollbar-width: none;
+    }
+
+    .site-scroll-x::-webkit-scrollbar {
+        display: none;
+    }
+}

@@ -24,7 +24,7 @@ use Livewire\Features\SupportRedirects\Redirector;
  * « Choisir mon Pass » (SP-04 à SP-08) : point de départ, type de Pass, offre, nombre, total frais inclus.
  * La sélection est conservée dans l'URL : après connexion, le spectateur la retrouve intacte.
  */
-#[Layout('components.layouts.site')]
+#[Layout('components.layouts.site', ['width' => 'max-w-3xl'])]
 class ChoosePass extends Component
 {
     public Event $event;
@@ -50,7 +50,7 @@ class ChoosePass extends Component
 
     public function mount(string $slug, EventCatalog $catalog): void
     {
-        $this->event = $catalog->onSale(SalesChannel::Web)->with(['venue', 'boardingPoints' => fn ($query) => $query->whereNull('cancelled_at'), 'offers', 'prices', 'dropZones'])->where('slug', $slug)->firstOrFail();
+        $this->event = $catalog->onSale(SalesChannel::Web)->with(['venue', 'category', 'boardingPoints' => fn ($query) => $query->whereNull('cancelled_at'), 'offers', 'prices', 'dropZones'])->where('slug', $slug)->firstOrFail();
         $this->pointId ??= $this->event->boardingPoints->first()?->id;
         $this->quantity = max(1, min($this->quantity, $this->max()));
     }
@@ -134,6 +134,30 @@ class ChoosePass extends Component
             'offers' => $offers,
             'availableTypes' => $availableTypes,
             'quote' => $quote,
+            'map' => [
+                'center' => [$this->event->venue->location->getLatitude(), $this->event->venue->location->getLongitude()],
+                'zoom' => 11,
+                'fit' => true,
+                'markers' => $this->event->boardingPoints->map(fn (BoardingPoint $boardingPoint) => [
+                    'id' => 'point-'.$boardingPoint->id,
+                    'lat' => $boardingPoint->location->getLatitude(),
+                    'lng' => $boardingPoint->location->getLongitude(),
+                    'label' => $boardingPoint->commune.' · '.$boardingPoint->place,
+                    'tone' => $boardingPoint->id === $point?->id ? 'success' : 'neutral',
+                ])->push([
+                    'id' => 'venue',
+                    'lat' => $this->event->venue->location->getLatitude(),
+                    'lng' => $this->event->venue->location->getLongitude(),
+                    'label' => $this->event->venue->name,
+                    'tone' => 'warning',
+                ])->values()->all(),
+                'zones' => $this->event->dropZones->map(fn ($zone) => [
+                    'lat' => $zone->location->getLatitude(),
+                    'lng' => $zone->location->getLongitude(),
+                    'radius' => $zone->radius_m,
+                    'label' => $zone->name.' · '.$zone->usage->label(),
+                ])->values()->all(),
+            ],
             'pointOptions' => $this->event->boardingPoints->mapWithKeys(fn (BoardingPoint $boardingPoint) => [
                 $boardingPoint->id => $boardingPoint->commune.' · '.$boardingPoint->place.' · '.$boardingPoint->boardingCallAt()->format('H\hi'),
             ])->all(),

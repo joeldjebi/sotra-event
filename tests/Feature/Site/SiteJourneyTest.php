@@ -15,7 +15,7 @@ use Livewire\Livewire;
 beforeEach(fn () => $this->event = eventOnSale(seats: 10, attributes: ['featured' => true, 'name' => 'Concert au stade d\'Ebimpé']));
 
 it('affiche les événements en vente sur l\'accueil (SP-01 à SP-03)', function () {
-    $this->get('/')->assertOk()->assertSee('Où allez-vous ?')->assertSee('Concert au stade d\'Ebimpé')->assertSee('Pass dès');
+    $this->get('/')->assertOk()->assertSee('Événements')->assertSee('Concert au stade d\'Ebimpé')->assertSee('Pass dès');
 });
 
 it('connecte un spectateur par SMS et crée son compte', function () {

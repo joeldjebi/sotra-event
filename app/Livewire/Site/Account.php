@@ -44,6 +44,8 @@ class Account extends Component
     {
         Auth::guard('customer')->logout();
         session()->regenerateToken();
+        // Le navigateur oublie les Pass gardés pour l'usage hors ligne (voir public/sw.js).
+        session()->flash('site_logged_out', true);
 
         return $this->redirectRoute('home');
     }

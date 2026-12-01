@@ -22,6 +22,7 @@ use App\Http\Controllers\Web\TwoFactorEnrollmentController;
 use App\Livewire\Site\Account as SiteAccount;
 use App\Livewire\Site\BecomePromoter;
 use App\Livewire\Site\ChoosePass;
+use App\Livewire\Site\Complaints as SiteComplaints;
 use App\Livewire\Site\DeleteAccount;
 use App\Livewire\Site\Home as SiteHome;
 use App\Livewire\Site\Login as SiteLogin;
@@ -47,6 +48,7 @@ Route::get('/connexion', SiteLogin::class)->middleware('guest:customer')->name('
 Route::get('/pass/{pass}', PublicPassController::class)->middleware('signed')->name('site.passes.public');
 Route::get('/wallet/apple/{pass}.pkpass', AppleWalletPassController::class)->middleware(['signed', 'throttle:20,1'])->name('wallet.apple');
 Route::get('/mon-trajet', SiteTrip::class)->name('site.trip');
+Route::view('/hors-ligne', 'site.offline')->name('site.offline');
 Route::get('/devenir-promoteur', BecomePromoter::class)->name('promoters.apply');
 
 // Textes légaux (NF-12, NF-14).
@@ -60,6 +62,7 @@ Route::middleware('auth:customer')->group(function () {
     Route::get('/mes-pass', PassesIndex::class)->name('site.passes.index');
     Route::get('/mes-pass/{pass}', PassShow::class)->name('site.passes.show');
     Route::get('/mon-compte', SiteAccount::class)->name('site.account');
+    Route::get('/mes-reclamations', SiteComplaints::class)->name('site.complaints');
 });
 
 // Simulateur de l'agrégateur (pilote « fake », jamais en production).
