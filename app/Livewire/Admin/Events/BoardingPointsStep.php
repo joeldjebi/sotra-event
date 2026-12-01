@@ -5,6 +5,7 @@ namespace App\Livewire\Admin\Events;
 use App\Enums\Permission;
 use App\Livewire\Concerns\AuthorizesPermission;
 use App\Models\BoardingPoint;
+use App\Models\BoardingStop;
 use App\Models\CompanyLine;
 use App\Models\Event;
 use App\Models\Order;
@@ -21,6 +22,7 @@ use Livewire\Component;
 /**
  * Étape 2 · Points d'embarquement (AD-02, RG-06) : commune, lieu de montée, horaires aller et retour,
  * zone calculée depuis la distance au lieu (forçage justifié possible). Pas de quota par point (RG-08).
+ * Points d'arrêt (facultatifs) : arrêts du bus entre le point et le lieu, au même prix que le point.
  */
 class BoardingPointsStep extends Component
 {
@@ -54,6 +56,21 @@ class BoardingPointsStep extends Component
     public string $forced_zone = '1';
 
     public string $zone_justification = '';
+
+    /** Feuille « Points d'arrêt » du point choisi. */
+    public bool $showStops = false;
+
+    public ?int $stopsPointId = null;
+
+    public ?int $editingStopId = null;
+
+    public string $stop_name = '';
+
+    public string $stop_latitude = '';
+
+    public string $stop_longitude = '';
+
+    public string $stop_minutes = '';
 
     protected function permission(): Permission
     {
@@ -186,6 +203,77 @@ class BoardingPointsStep extends Component
     }
 
     /**
+     * Ouvre les points d'arrêt (PA) d'un point d'embarquement : arrêts facultatifs du bus jusqu'au lieu.
+     */
+    public function manageStops(int $pointId): void
+    {
+        $this->stopsPointId = $this->event->boardingPoints()->findOrFail($pointId)->id;
+        $this->newStop();
+        $this->showStops = true;
+    }
+
+    public function newStop(): void
+    {
+        $this->reset(['editingStopId', 'stop_name', 'stop_latitude', 'stop_longitude', 'stop_minutes']);
+        $this->resetValidation();
+    }
+
+    public function editStop(int $stopId): void
+    {
+        $stop = $this->stopsPoint()->stops()->findOrFail($stopId);
+        $this->resetValidation();
+        $this->editingStopId = $stop->id;
+        $this->stop_name = $stop->name;
+        $this->stop_latitude = (string) $stop->location->getLatitude();
+        $this->stop_longitude = (string) $stop->location->getLongitude();
+        $this->stop_minutes = (string) $stop->minutes_after_departure;
+    }
+
+    public function saveStop(): void
+    {
+        $point = $this->stopsPoint();
+
+        $this->validate([
+            'stop_name' => ['required', 'string', 'max:120'],
+            'stop_latitude' => ['required', 'numeric', 'between:-90,90'],
+            'stop_longitude' => ['required', 'numeric', 'between:-180,180'],
+            'stop_minutes' => ['required', 'integer', 'min:1', 'max:'.max(1, (int) $point->travel_minutes)],
+        ], [
+            'stop_minutes.max' => "L'arrêt doit être sur le trajet : au plus {$point->travel_minutes} min après le départ (durée du trajet jusqu'au lieu).",
+        ], [
+            'stop_name' => 'nom de l\'arrêt', 'stop_latitude' => 'latitude', 'stop_longitude' => 'longitude', 'stop_minutes' => 'passage après le départ',
+        ]);
+
+        $stop = BoardingStop::query()->updateOrCreate(['id' => $this->editingStopId, 'boarding_point_id' => $point->id], [
+            'name' => $this->stop_name,
+            'location' => Point::makeGeodetic((float) $this->stop_latitude, (float) $this->stop_longitude),
+            'minutes_after_departure' => (int) $this->stop_minutes,
+        ] + ($this->editingStopId === null ? ['position' => (int) $point->stops()->max('position') + 1] : []));
+
+        $this->newStop();
+        $this->dispatch('event-updated');
+        $this->notify("Arrêt {$stop->name} : passage vers {$stop->fresh()?->passageAt()->format('H\hi')}.");
+    }
+
+    public function deleteStop(int $stopId): void
+    {
+        $stop = $this->stopsPoint()->stops()->findOrFail($stopId);
+        $stop->delete();
+
+        if ($this->editingStopId === $stopId) {
+            $this->newStop();
+        }
+
+        $this->dispatch('event-updated');
+        $this->notify("Arrêt {$stop->name} supprimé. Les spectateurs qui l'avaient choisi monteront au point d'embarquement.");
+    }
+
+    private function stopsPoint(): BoardingPoint
+    {
+        return $this->event->boardingPoints()->findOrFail($this->stopsPointId);
+    }
+
+    /**
      * Compose les horaires avec la date de l'événement. Le retour passe au lendemain s'il est plus tôt
      * que l'aller (ex. 00 h 30). Contrôles AD-06 : aller avant le début, retour après la fin prévue.
      *
@@ -231,7 +319,8 @@ class BoardingPointsStep extends Component
     public function render(): View
     {
         return view('livewire.admin.events.boarding-points-step', [
-            'points' => $this->event->boardingPoints()->get(),
+            'points' => $this->event->boardingPoints()->withCount('stops')->get(),
+            'stopsPoint' => $this->stopsPointId !== null ? $this->event->boardingPoints()->with('stops')->find($this->stopsPointId) : null,
             'communes' => collect((array) config('eventtrans.communes'))->mapWithKeys(fn ($name, $code) => [$code => "{$name} ({$code})"])->all(),
             'zoneOptions' => collect(ZoneResolver::zones())->mapWithKeys(fn (int $zone) => [(string) $zone => "Zone {$zone} · ".ZoneResolver::zoneLabel($zone)])->all(),
             'hasOrders' => $this->event->hasOrders(),

@@ -5,7 +5,11 @@ namespace App\Http\Resources\Api\V1;
 use App\Enums\Direction;
 use App\Enums\MissionStatus;
 use App\Enums\MissionStep;
+use App\Enums\PassStatus;
+use App\Enums\PassType;
+use App\Models\BoardingStop;
 use App\Models\Mission;
+use App\Models\Pass;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -32,6 +36,8 @@ class MissionResource extends JsonResource
             'status_label' => $this->status->label(),
             'event' => ['id' => $this->event_id, 'name' => $this->event->name, 'venue' => $this->event->venue->name],
             'boarding_point' => ['id' => $point->id, 'commune' => $point->commune, 'place' => $point->place],
+            /** Arrêts du trajet (facultatifs) ; `waiting` : passagers qui ont prévu d'y monter (aller). */
+            'stops' => $this->stops(),
             'origin' => $outbound ? $point->place : $this->event->venue->name,
             'destination' => $outbound ? $this->event->venue->name : $point->commune.' · '.$point->place,
             'bus' => $this->bus ? ['id' => $this->bus->id, 'number' => $this->bus->number, 'plate' => $this->bus->plate] : null,
@@ -49,6 +55,32 @@ class MissionResource extends JsonResource
             'on_board' => $this->onBoardCount(),
             'depot_phone' => $this->bus?->depot?->phone,
         ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function stops(): array
+    {
+        $stops = $this->boardingPoint->stops;
+
+        if ($stops->isEmpty()) {
+            return [];
+        }
+
+        $waiting = $this->direction === Direction::Outbound
+            ? Pass::query()->withoutGlobalScopes()
+                ->whereIn('boarding_stop_id', $stops->pluck('id'))
+                ->where('offer', $this->offer)
+                ->whereIn('pass_type', [PassType::RoundTrip, PassType::Outbound])
+                ->whereIn('status', [PassStatus::Valid, PassStatus::ReturnUsed])
+                ->where(fn ($query) => $query->where('outbound_mission_id', $this->id)->orWhereNull('outbound_mission_id'))
+                ->selectRaw('boarding_stop_id, count(*) as total')
+                ->groupBy('boarding_stop_id')
+                ->pluck('total', 'boarding_stop_id')
+            : collect();
+
+        return $stops->map(fn (BoardingStop $stop): array => $stop->toApiArray() + ['waiting' => (int) ($waiting[$stop->id] ?? 0)])->values()->all();
     }
 
     /**

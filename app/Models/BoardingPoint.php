@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\Auditable;
 use Clickbar\Magellan\Data\Geometries\Point;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -30,6 +31,7 @@ use Illuminate\Support\Carbon;
  * @property int $position
  * @property Carbon|null $cancelled_at
  * @property string|null $cancellation_reason
+ * @property-read Collection<int, BoardingStop> $stops
  */
 #[Fillable([
     'event_id', 'company_line_id', 'commune', 'commune_code', 'place', 'location', 'distance_km', 'zone', 'zone_forced',
@@ -68,6 +70,16 @@ class BoardingPoint extends Model
     public function boardingCallAt(): Carbon
     {
         return $this->departure_at->copy()->subMinutes((int) config('eventtrans.events.boarding_lead_minutes'));
+    }
+
+    /**
+     * Points d'arrêt du bus entre ce point et le lieu, dans l'ordre de passage (facultatifs).
+     *
+     * @return HasMany<BoardingStop, $this>
+     */
+    public function stops(): HasMany
+    {
+        return $this->hasMany(BoardingStop::class)->chaperone()->orderBy('minutes_after_departure')->orderBy('position');
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Http\Resources\Api\V1;
 
 use App\Enums\DropZoneUsage;
 use App\Enums\PassStatus;
+use App\Models\BoardingStop;
 use App\Models\Customer;
 use App\Models\Pass;
 use App\Services\Finance\RefundPolicy;
@@ -70,6 +71,12 @@ class PassResource extends JsonResource
                 'starts_at' => $this->event->starts_at->toIso8601String(),
                 'venue' => $this->event->venue->name,
             ],
+            /** Arrêt où le spectateur montera (`null` : au point d'embarquement). Même QR, même prix. */
+            'boarding_stop' => $this->boardingStop?->toApiArray(),
+            /** Arrêts du trajet de ce Pass, au choix (`PUT /passes/{code}/stop`). */
+            'stops' => $point->stops->map(fn (BoardingStop $stop) => $stop->toApiArray())->values()->all(),
+            /** `true` : le détenteur (ou la personne avec qui il partage) peut encore choisir son arrêt. */
+            'can_choose_stop' => ! $gifted && $point->stops->isNotEmpty() && $this->canChooseStop(),
             'outbound' => $this->includesOutbound() ? [
                 'commune' => $point->commune,
                 'place' => $point->place,

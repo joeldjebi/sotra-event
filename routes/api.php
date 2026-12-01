@@ -63,6 +63,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('passes/{pass}/transfer', [PassController::class, 'transfer'])->middleware('throttle:10,1')->name('passes.transfer');
         Route::post('passes/{pass}/share', [PassController::class, 'share'])->middleware('throttle:10,1')->name('passes.share');
         Route::delete('passes/{pass}/share', [PassController::class, 'unshare'])->middleware('throttle:10,1')->name('passes.unshare');
+        Route::put('passes/{pass}/stop', [PassController::class, 'chooseStop'])->middleware('throttle:20,1')->name('passes.stop');
         Route::get('passes/{pass}/trip', [PassController::class, 'trip'])->name('passes.trip');
         Route::post('passes/{pass}/cancel', [PassController::class, 'cancel'])->middleware('throttle:10,1')->name('passes.cancel');
         Route::post('passes/{pass}/review', [FeedbackController::class, 'review'])->middleware('throttle:10,1')->name('passes.review');

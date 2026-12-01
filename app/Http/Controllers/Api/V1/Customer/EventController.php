@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\EventIndexRequest;
 use App\Http\Resources\Api\V1\EventDetailResource;
 use App\Models\BoardingPoint;
+use App\Models\BoardingStop;
 use App\Models\Event;
 use App\Services\Sales\EventCatalog;
 use Dedoc\Scramble\Attributes\Group;
@@ -22,7 +23,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 class EventController extends Controller
 {
     /** Relations lues par EventDetailResource. */
-    private const DETAIL_RELATIONS = ['category', 'venue', 'promoter', 'company', 'boardingPoints', 'dropZones', 'offers', 'prices'];
+    private const DETAIL_RELATIONS = ['category', 'venue', 'promoter', 'company', 'boardingPoints.stops', 'dropZones', 'offers', 'prices'];
 
     public function __construct(private readonly EventCatalog $catalog) {}
 
@@ -63,7 +64,8 @@ class EventController extends Controller
      * Points d'embarquement d'un événement, pour la liste de choix.
      *
      * Points actifs, dans l'ordre d'affichage. L'`id` est la valeur à envoyer dans `boarding_point_id`
-     * (`POST /orders/quote`, `POST /orders`), `label` le texte à afficher dans la liste.
+     * (`POST /orders/quote`, `POST /orders`), `label` le texte à afficher dans la liste. `stops` : arrêts du bus entre
+     * ce point et le lieu (facultatifs, même prix), avec l'heure de passage ; le spectateur peut y monter.
      *
      * @unauthenticated
      */
@@ -85,6 +87,8 @@ class EventController extends Controller
                 'boarding_call_at' => $point->boardingCallAt()->toIso8601String(),
                 'departure_at' => $point->departure_at->toIso8601String(),
                 'return_departure_at' => $point->return_departure_at->toIso8601String(),
+                /** Arrêts du bus sur le trajet vers le lieu (facultatifs, même prix) : `id` à envoyer dans `boarding_stop_id`. */
+                'stops' => $point->stops->map(fn (BoardingStop $stop) => $stop->toApiArray())->values()->all(),
             ]),
         ]);
     }
@@ -134,6 +138,6 @@ class EventController extends Controller
 
     private function findOnSale(int $event): Event
     {
-        return $this->catalog->onSale(SalesChannel::App)->with(['boardingPoints', 'offers', 'prices'])->findOrFail($event);
+        return $this->catalog->onSale(SalesChannel::App)->with(['boardingPoints.stops', 'offers', 'prices'])->findOrFail($event);
     }
 }

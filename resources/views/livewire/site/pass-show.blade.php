@@ -57,6 +57,46 @@
         @endif
     </div>
 
+    @if ($role !== 'gifted' && $pass->includesOutbound() && $pass->boardingPoint->stops->isNotEmpty())
+        {{-- Points d'arrêt : où je monte --}}
+        <div class="mt-6 rounded-[22px] bg-white/[0.06] p-5 text-white ring-1 ring-white/10">
+            <h2 class="text-[17px] font-semibold">Où montez-vous ?</h2>
+            <p class="text-[14px] text-white/70">Le bus s'arrête aussi en route. Même Pass, même QR.</p>
+            <ol class="mt-4 text-[14px]">
+                <li class="relative flex gap-3 pb-3">
+                    <span @class(['relative z-[1] mt-1 size-2.5 shrink-0 rounded-full', 'bg-white' => $pass->boarding_stop_id === null, 'bg-white/30' => $pass->boarding_stop_id !== null])></span>
+                    <span class="absolute top-3 bottom-0 left-[4.5px] w-px bg-white/15"></span>
+                    <span class="min-w-0 flex-1">{{ $pass->boardingPoint->place }} <span class="text-white/55 tabular-nums">· départ {{ $pass->boardingPoint->departure_at->format('H\hi') }}</span></span>
+                </li>
+                @foreach ($pass->boardingPoint->stops as $stop)
+                    <li wire:key="pass-stop-{{ $stop->id }}" class="relative flex gap-3 pb-3">
+                        <span @class(['relative z-[1] mt-1 size-2.5 shrink-0 rounded-full', 'bg-white' => $pass->boarding_stop_id === $stop->id, 'bg-white/30' => $pass->boarding_stop_id !== $stop->id])></span>
+                        <span class="absolute top-3 bottom-0 left-[4.5px] w-px bg-white/15"></span>
+                        <span class="min-w-0 flex-1">{{ $stop->name }} <span class="text-white/55 tabular-nums">· vers {{ $stop->passageAt()->format('H\hi') }}</span></span>
+                    </li>
+                @endforeach
+                <li class="relative flex gap-3">
+                    <span class="relative z-[1] mt-1 size-2.5 shrink-0 rounded-full bg-white/30"></span>
+                    <span class="min-w-0 flex-1 text-white/70">{{ $pass->event->venue->name }}</span>
+                </li>
+            </ol>
+            @if ($pass->canChooseStop())
+                <label for="stopChoice" class="mt-2 block text-[13px] font-medium text-white/70">Mon arrêt</label>
+                <div class="relative mt-1.5">
+                    <select id="stopChoice" wire:model.live="stopChoice" class="h-11 w-full cursor-pointer appearance-none rounded-xl bg-white/10 pr-10 pl-3.5 text-[15px] text-white ring-1 ring-white/15 focus:ring-2 focus:ring-white/40 focus:outline-none">
+                        <option value="" class="text-ink">Au point de départ · {{ $pass->boardingPoint->place }}</option>
+                        @foreach ($pass->boardingPoint->stops as $stop)
+                            <option value="{{ $stop->id }}" wire:key="stop-opt-{{ $stop->id }}" class="text-ink">{{ $stop->name }} · vers {{ $stop->passageAt()->format('H\hi') }}</option>
+                        @endforeach
+                    </select>
+                    <x-ui.icon name="chevron-up-down" class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-white/60" />
+                </div>
+            @elseif ($pass->boardingStop)
+                <p class="mt-2 text-[14px] text-white/80">Montée prévue à {{ $pass->boardingStop->name }}.</p>
+            @endif
+        </div>
+    @endif
+
     @if ($pass->event->postponed_at && $pass->status->value === 'valide')
         <p class="mt-5 rounded-2xl bg-warning/20 px-4 py-3 text-[14px] text-white">
             Événement reporté au {{ $pass->event->starts_at->translatedFormat('l j F à H\hi') }}. Votre Pass reste valable ; vous pouvez aussi demander le remboursement intégral.

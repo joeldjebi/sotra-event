@@ -23,6 +23,7 @@ use LogicException;
  * @property int $order_id
  * @property int $event_id
  * @property int $boarding_point_id
+ * @property int|null $boarding_stop_id arrêt où le spectateur prévoit de monter (facultatif)
  * @property int $holder_id
  * @property int|null $outbound_mission_id
  * @property int|null $return_mission_id
@@ -39,13 +40,14 @@ use LogicException;
  * @property-read Order $order
  * @property-read Event $event
  * @property-read BoardingPoint $boardingPoint
+ * @property-read BoardingStop|null $boardingStop
  * @property-read Customer $holder
  * @property int|null $shared_with_id personne avec qui le détenteur partage ce Pass (même QR)
  * @property Carbon|null $shared_at
  * @property-read Customer|null $sharedWith
  */
 #[Fillable([
-    'order_id', 'event_id', 'boarding_point_id', 'holder_id', 'shared_with_id', 'shared_at', 'outbound_mission_id', 'return_mission_id', 'offer', 'pass_type', 'code', 'token_version',
+    'order_id', 'event_id', 'boarding_point_id', 'boarding_stop_id', 'holder_id', 'shared_with_id', 'shared_at', 'outbound_mission_id', 'return_mission_id', 'offer', 'pass_type', 'code', 'token_version',
     'status', 'price', 'fee_amount', 'commission_amount', 'company_amount', 'issued_at',
 ])]
 class Pass extends Model
@@ -101,6 +103,14 @@ class Pass extends Model
     public function boardingPoint(): BelongsTo
     {
         return $this->belongsTo(BoardingPoint::class);
+    }
+
+    /**
+     * @return BelongsTo<BoardingStop, $this>
+     */
+    public function boardingStop(): BelongsTo
+    {
+        return $this->belongsTo(BoardingStop::class);
     }
 
     /**
@@ -183,6 +193,17 @@ class Pass extends Model
     public function isShareable(): bool
     {
         return in_array($this->status, [PassStatus::Valid, PassStatus::OutboundUsed, PassStatus::ReturnUsed], true);
+    }
+
+    /**
+     * L'arrêt de montée se choisit tant que l'aller reste à faire et que le bus aller n'est pas parti.
+     */
+    public function canChooseStop(): bool
+    {
+        return $this->status === PassStatus::Valid
+            && $this->includesOutbound()
+            && $this->event->starts_at->isFuture()
+            && ($this->outboundMission === null || $this->outboundMission->actual_departure_at === null);
     }
 
     /**

@@ -116,6 +116,7 @@ Les applications convoyeur et technique envoient, sur **tous** leurs appels, deu
    |---|---|---|---|
    | Événement | `GET /events` | `event_id` ← `id` | `name` |
    | Point d'embarquement | `GET /events/{event}/boarding-points` | `boarding_point_id` ← `id` | `label` |
+   | Arrêt où monter (facultatif) | même appel, `stops` du point choisi | `boarding_stop_id` ← `id` | `name`, `passage_at` |
    | Offre | `GET /events/{event}/offers?boarding_point_id=…` | `offer` ← `offer` | `label`, `tagline` |
    | Type de Pass | même appel, `pass_types` de l'offre choisie (seulement `available: true`) | `pass_type` ← `pass_type` | `label`, `price` |
    | Moyen de paiement | `GET /payment-methods` | `method` ← `method` | `label` ; si `requires_msisdn`, demander le numéro qui paie |
@@ -189,7 +190,18 @@ Le convoyeur signale chaque étape de sa mission d'un appui. Chaque étape **pr�
 
 **Ciblage, côté serveur** : seuls les Pass de ce bus (ou, s'ils n'ont pas encore de bus, ceux du même point et de la même offre), dont le trajet de ce sens a été acheté et qui ne sont ni annulés ni remboursés. Une seule notification par personne et par étape, même avec plusieurs Pass. Sont prévenus : le détenteur, la personne avec qui il partage le Pass et l'acheteur d'un Pass offert (notification seule, sans SMS).
 
-**App spectateur** : la notification porte dans ses données `type: "trip_step"`, `step` (`depart_depot`, `au_point`, `depart`, `arrivee`, `manque`), `direction` (`aller`, `retour`), `mission_id`, `codes` (les Pass concernés, pour ouvrir le bon Pass) et `eta` (heure estimée ISO 8601 ou `null`). `GET /passes/{pass}/trip` affiche ces étapes (« Votre bus a quitté le dépôt », « Bus à … · embarquement », « Départ du bus », « Arrivée… », puis au retour « Bus retour en route… », « Votre bus retour vous attend… ») et suit le bus en direct dès l'étape 0, y compris le bus retour avant d'y être monté.
+**App spectateur** : la notification porte dans ses données `type: "trip_step"`, `step` (`depart_depot`, `au_point`, `depart`, `arrivee`, `manque`, `arret_proche`), `direction` (`aller`, `retour`), `mission_id`, `codes` (les Pass concernés, pour ouvrir le bon Pass) et `eta` (heure estimée ISO 8601 ou `null`). `GET /passes/{pass}/trip` affiche ces étapes (« Votre bus a quitté le dépôt », « Bus à … · embarquement », « Départ du bus », « Arrivée… », puis au retour « Bus retour en route… », « Votre bus retour vous attend… ») et suit le bus en direct dès l'étape 0, y compris le bus retour avant d'y être monté.
+
+## Points d'arrêt (PA)
+
+Un point d'embarquement peut avoir des **arrêts facultatifs** saisis par ACCES TRANS : le bus s'y arrête en route vers le lieu de l'événement. Le spectateur peut y monter **au même prix** que le point, avec le **même QR** (le scan est vert : l'arrêt fait partie du trajet du point). Au retour, le bus y repasse dans l'ordre inverse (dépose possible).
+
+- **Avant l'achat** : `stops` dans chaque point de `GET /events`, `GET /events/{event}` et `GET /events/{event}/boarding-points` : `id`, `name`, `latitude`, `longitude`, `minutes_after_departure`, `passage_at` (passage prévu à l'aller), `return_passage_at` (au retour). Liste vide : pas d'arrêt, rien à afficher. Afficher le trajet point → arrêts → lieu, sur la carte et en liste.
+- **À l'achat** (facultatif) : `boarding_stop_id` dans `POST /orders` (« Où montez-vous ? »). Sans lui, le spectateur monte au point. Erreur **422** `STOP_NOT_FOUND` si l'arrêt n'est pas sur le trajet du point.
+- **Après l'achat** : chaque Pass contient `boarding_stop` (arrêt choisi, ou `null` : au point), `stops` (arrêts au choix) et `can_choose_stop`. Changer d'arrêt : `PUT /passes/{pass}/stop` avec `{"boarding_stop_id": 12}` ou `{"boarding_stop_id": null}` (retour au point), par le détenteur ou la personne avec qui il partage le Pass, jusqu'au départ du bus aller. Erreurs **409** `STOP_NOT_EDITABLE`, **422** `STOP_NOT_FOUND`.
+- **Alertes** pour un passager qui monte à un arrêt : au départ du dépôt, l'heure de passage estimée à son arrêt ; au départ du point, « passage à votre arrêt vers … » (pas de « bus parti sans vous ») ; puis, détecté par le GPS à environ 1,5 km, **« votre bus arrive à votre arrêt »** (`step: arret_proche`, notification + SMS, `stop_id` dans les données). Il ne reçoit pas « bus au point d'embarquement ».
+- **Mon trajet** (`GET /passes/{pass}/trip`) ajoute l'étape « Passage à votre arrêt · … » (et « Passage à … · dépose possible » au retour).
+- **App convoyeur** : chaque mission contient `stops`, avec `waiting` (passagers qui ont prévu d'y monter, à l'aller). Aucun appui supplémentaire : l'approche des arrêts est détectée par le GPS, il suffit de continuer à envoyer les positions.
 
 ## Contrôle hors ligne (app convoyeur)
 
@@ -291,5 +303,6 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 01/12/2026 | Renvoi du code SMS : `OTP_RESEND_TOO_SOON` (429) renvoie désormais `retry_after` (secondes restantes) et l'en-tête `Retry-After` ; afficher un compte à rebours sur « Renvoyer le code ». |
 | 01/12/2026 | **Pass offert** : l'acheteur (ou l'ancien détenteur après un transfert) garde le Pass dans `GET /me/passes` avec `ownership: gifted`, sans QR ni action ; champ `gift` (`offered_by`, `offered_to`) dans chaque Pass. |
 | 01/12/2026 | **Étapes du trajet** : `POST /missions/{mission}/leave-depot` (étape 0, statut `vers_point`) et `POST /missions/{mission}/at-stop` (étape 1) ; `steps` et `next_action` dans chaque mission ; notifications `trip_step` aux passagers concernés à chaque étape (SMS pour « bus au point » et « bus parti sans vous ») ; `GET /passes/{pass}/trip` enrichi. |
+| 01/12/2026 | **Points d'arrêt** : `stops` dans les points d'embarquement (événements, `GET /events/{event}/boarding-points`) et dans les missions (`waiting`) ; `boarding_stop_id` facultatif dans `POST /orders` ; champs `boarding_stop`, `stops`, `can_choose_stop` des Pass et `PUT /passes/{pass}/stop` ; nouvelle alerte `trip_step` `arret_proche` (GPS) ; codes `STOP_NOT_FOUND` et `STOP_NOT_EDITABLE`. Voir « Points d'arrêt (PA) ». |
 | 13/11/2026 | **Obligatoire** : `POST /orders` exige `accept_terms: true` (CGV et politique de confidentialité) ; liens dans `terms` du détail d'un événement. |
 | 13/11/2026 | Annulation et remboursement (`POST /passes/{pass}/cancel`, champs `cancellation` et `refund`), avis et réclamations, API du service technique, réponse 503 `SMS_NOT_SENT`. |

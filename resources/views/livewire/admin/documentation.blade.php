@@ -97,6 +97,7 @@
                 <li><strong>Règles</strong> : au moins un point ; le départ aller précède le début de l'événement ; le départ retour est après la fin prévue.</li>
                 <li>Un point saisi à moins de 500 m d'une ligne de la compagnie (même commune) y est rattaché : ses bus comptent dans la capacité.</li>
                 <li>Un point qui a déjà des commandes ne se supprime pas : passer par « Annuler ou reporter ».</li>
+                <li><strong>Points d'arrêt</strong> (facultatifs, bouton « Arrêts » de chaque point) : arrêts du bus en route vers le lieu, avec leur position et le passage en minutes après le départ (au plus la durée du trajet). Même prix et même QR que le point ; les spectateurs les voient avant l'achat, choisissent leur arrêt et sont prévenus à l'approche du bus (GPS). Supprimer un arrêt renvoie ceux qui l'avaient choisi au point.</li>
             </ul>
 
             <h3 class="{{ $h3 }}">Étape 3 · Grille tarifaire</h3>

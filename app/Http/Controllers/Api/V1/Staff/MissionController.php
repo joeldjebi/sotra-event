@@ -40,7 +40,7 @@ class MissionController extends Controller
         $day = $request->filled('date') ? Carbon::parse($request->string('date')->toString()) : now();
 
         $missions = Mission::query()
-            ->with(['event.venue', 'boardingPoint', 'bus.depot', 'driver'])
+            ->with(['event.venue', 'boardingPoint.stops', 'bus.depot', 'driver'])
             ->where('conveyor_id', $this->staff($request)->id)
             ->whereBetween('planned_departure_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()->addHours(6)])
             ->orderBy('planned_departure_at')
@@ -85,7 +85,7 @@ class MissionController extends Controller
         ])->values();
 
         return response()->json(['data' => [
-            'mission' => new MissionResource($mission->load(['event.venue', 'boardingPoint', 'bus.depot', 'driver'])),
+            'mission' => new MissionResource($mission->load(['event.venue', 'boardingPoint.stops', 'bus.depot', 'driver'])),
             'public_key' => $tokens->publicKeyBase64(),
             'generated_at' => now()->toIso8601String(),
             'version' => sha1((string) json_encode($rows)),
@@ -215,7 +215,7 @@ class MissionController extends Controller
             SendMissionStepNotifications::dispatch($mission->id, $step);
         }
 
-        return new MissionResource($mission->load(['event.venue', 'boardingPoint', 'bus.depot', 'driver']));
+        return new MissionResource($mission->load(['event.venue', 'boardingPoint.stops', 'bus.depot', 'driver']));
     }
 
     private function staff(Request $request): Staff

@@ -9,6 +9,7 @@ use App\Enums\DropZoneUsage;
 use App\Enums\MissionStep;
 use App\Enums\PassStatus;
 use App\Enums\PassType;
+use App\Models\BoardingStop;
 use App\Models\Customer;
 use App\Models\Mission;
 use App\Models\Pass;
@@ -24,9 +25,13 @@ use Illuminate\Support\Facades\DB;
  * offre) dont le trajet de ce sens a été acheté et n'est pas annulé. Avant le départ : ceux qui ne sont pas encore
  * montés ; au départ : ceux à bord, et ceux restés à quai (« bus parti sans vous ») ; à l'arrivée : ceux à bord.
  *
- * Destinataires : le détenteur (notification ; SMS aussi pour « bus au point » et « parti sans vous »), la
- * personne avec qui il partage le Pass et l'acheteur d'un Pass offert (notification). Une seule notification
- * par personne et par étape (mission_notifications), même avec plusieurs Pass ou un double appui.
+ * Points d'arrêt : à l'aller, le passager qui monte à un arrêt du trajet reçoit l'heure de passage à son arrêt
+ * (départ du dépôt, départ du point) puis « bus bientôt à votre arrêt » (GPS) ; ni « bus au point » ni « parti
+ * sans vous ».
+ *
+ * Destinataires : le détenteur (notification ; SMS aussi pour « bus au point », « parti sans vous » et « bientôt à
+ * votre arrêt »), la personne avec qui il partage le Pass et l'acheteur d'un Pass offert (notification). Une seule
+ * notification par personne et par étape (mission_notifications), même avec plusieurs Pass ou un double appui.
  */
 class MissionStepNotifier
 {
@@ -37,27 +42,87 @@ class MissionStepNotifier
     ) {}
 
     /**
+     * @param  int|null  $stopId  arrêt approché (étape « bus bientôt à votre arrêt »)
      * @return int personnes prévenues
      */
-    public function notify(Mission $mission, MissionStep $step): int
+    public function notify(Mission $mission, MissionStep $step, ?int $stopId = null): int
     {
-        $mission->loadMissing(['event.venue', 'event.dropZones', 'boardingPoint', 'bus']);
+        $mission->loadMissing(['event.venue', 'event.dropZones', 'boardingPoint.stops', 'bus']);
 
-        if ($step === MissionStep::Departed) {
-            return $this->send($mission, MissionStep::Departed, $this->passes($mission, aboard: true))
-                + $this->send($mission, MissionStep::Missed, $this->passes($mission, aboard: false));
+        if ($step === MissionStep::NearStop) {
+            $stop = $mission->boardingPoint->stops->firstWhere('id', $stopId);
+
+            return $stop === null || $mission->direction !== Direction::Outbound ? 0 : $this->send(
+                $mission,
+                MissionStep::NearStop,
+                $this->passes($mission, aboard: false)->where('boarding_stop_id', $stop->id),
+                $stop,
+            );
         }
 
-        return $this->send($mission, $step, $this->passes($mission, aboard: $step === MissionStep::Arrived));
+        if ($step === MissionStep::Departed) {
+            [$atStops, $atPoint] = $this->splitByStop($mission, $this->passes($mission, aboard: false));
+
+            // Restés au point : « parti sans vous ». Ceux qui montent à un arrêt : heure de passage à leur arrêt.
+            return $this->send($mission, MissionStep::Departed, $this->passes($mission, aboard: true))
+                + $this->send($mission, MissionStep::Missed, $atPoint)
+                + $this->sendPerStop($mission, MissionStep::Departed, $atStops);
+        }
+
+        if ($step === MissionStep::Arrived) {
+            return $this->send($mission, $step, $this->passes($mission, aboard: true));
+        }
+
+        [$atStops, $atPoint] = $this->splitByStop($mission, $this->passes($mission, aboard: false));
+
+        // Bus au point d'embarquement : sans objet pour ceux qui l'attendent plus loin, à leur arrêt.
+        return $this->send($mission, $step, $atPoint)
+            + ($step === MissionStep::LeftDepot ? $this->sendPerStop($mission, $step, $atStops) : 0);
+    }
+
+    /**
+     * À l'aller, sépare les Pass qui montent à un arrêt du trajet de ceux qui montent au point d'embarquement.
+     *
+     * @param  Collection<int, Pass>  $passes
+     * @return array{0: Collection<int, Pass>, 1: Collection<int, Pass>}
+     */
+    private function splitByStop(Mission $mission, Collection $passes): array
+    {
+        if ($mission->direction !== Direction::Outbound) {
+            return [new Collection, $passes];
+        }
+
+        $stopIds = $mission->boardingPoint->stops->pluck('id')->all();
+        [$atStops, $atPoint] = $passes->partition(fn (Pass $pass): bool => in_array($pass->boarding_stop_id, $stopIds, true));
+
+        return [$atStops->values(), $atPoint->values()];
     }
 
     /**
      * @param  Collection<int, Pass>  $passes
      */
-    private function send(Mission $mission, MissionStep $step, Collection $passes): int
+    private function sendPerStop(Mission $mission, MissionStep $step, Collection $passes): int
     {
-        $message = $this->message($mission, $step);
-        $smsToHolder = in_array($step, [MissionStep::AtStop, MissionStep::Missed], true);
+        $notified = 0;
+
+        foreach ($passes->groupBy('boarding_stop_id') as $stopId => $group) {
+            $stop = $mission->boardingPoint->stops->firstWhere('id', (int) $stopId);
+
+            if ($stop !== null) {
+                $notified += $this->send($mission, $step, $group->values(), $stop);
+            }
+        }
+
+        return $notified;
+    }
+
+    /**
+     * @param  Collection<int, Pass>  $passes
+     */
+    private function send(Mission $mission, MissionStep $step, Collection $passes, ?BoardingStop $stop = null): int
+    {
+        $message = $stop === null ? $this->message($mission, $step) : $this->stopMessage($mission, $step, $stop);
+        $smsToHolder = in_array($step, [MissionStep::AtStop, MissionStep::Missed, MissionStep::NearStop], true);
         $notified = 0;
 
         foreach ($this->recipients($passes) as ['customer' => $customer, 'codes' => $codes, 'holder' => $isHolder]) {
@@ -77,6 +142,7 @@ class MissionStepNotifier
                 'step' => $step->value,
                 'direction' => $mission->direction->value,
                 'mission_id' => $mission->id,
+                'stop_id' => $stop?->id,
                 'codes' => $codes,
                 'eta' => $message['eta']?->toIso8601String(),
             ]);
@@ -190,6 +256,41 @@ class MissionStepNotifier
             MissionStep::Missed => $outbound
                 ? "Votre bus {$bus}est parti de {$point->place} sans vous. Présentez-vous au prochain bus de votre offre au même point, ou contactez le support."
                 : "Votre bus retour {$bus}est parti de {$pickup} sans vous. Présentez-vous au prochain bus retour de votre offre, ou contactez le support.",
+            MissionStep::NearStop => "Votre bus {$bus}arrive bientôt à votre arrêt.",
+        };
+
+        return ['body' => $body, 'eta' => $eta];
+    }
+
+    /**
+     * Texte pour les passagers qui montent à un arrêt du trajet : heure de passage du bus à leur arrêt.
+     *
+     * @return array{body: string, eta: Carbon|null}
+     */
+    private function stopMessage(Mission $mission, MissionStep $step, BoardingStop $stop): array
+    {
+        $point = $mission->boardingPoint;
+        $bus = $mission->bus ? "n°{$mission->bus->number} " : '';
+        $hour = fn (?Carbon $time): string => $time?->format('H\hi') ?? 'bientôt';
+
+        $eta = match ($step) {
+            // Arrivée au point estimée par GPS (sinon convocation), puis départ au plus tôt à l'heure prévue.
+            MissionStep::LeftDepot => (function () use ($mission, $point, $stop): Carbon {
+                $minutes = $this->tracker->etaMinutes($mission);
+                $atPoint = $minutes !== null ? now()->addMinutes($minutes) : $point->boardingCallAt();
+
+                return $atPoint->max($point->departure_at)->copy()->addMinutes($stop->minutes_after_departure);
+            })(),
+            MissionStep::Departed => now()->addMinutes($stop->minutes_after_departure),
+            MissionStep::NearStop => now()->addMinutes($this->tracker->etaMinutesTo($mission, $stop->location) ?? 5),
+            default => null,
+        };
+
+        $body = match ($step) {
+            MissionStep::LeftDepot => "Votre bus {$bus}a quitté le dépôt. Passage estimé à votre arrêt {$stop->name} vers {$hour($eta)}.",
+            MissionStep::Departed => "Votre bus {$bus}a quitté {$point->place}. Passage à votre arrêt {$stop->name} vers {$hour($eta)}, soyez prêt avec votre QR.",
+            MissionStep::NearStop => "Votre bus {$bus}arrive à votre arrêt {$stop->name} vers {$hour($eta)}. Présentez votre QR au convoyeur.",
+            default => $this->message($mission, $step)['body'],
         };
 
         return ['body' => $body, 'eta' => $eta];

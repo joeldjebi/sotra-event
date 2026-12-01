@@ -48,6 +48,35 @@
         <x-ui.select label="Point de départ" name="pointId" wire:model.live="pointId" :options="$pointOptions" />
         @if ($point)
             <p class="-mt-4 text-[13px] text-ink-tertiary">Convocation {{ $point->boardingCallAt()->format('H\hi') }} · départ du bus {{ $point->departure_at->format('H\hi') }} · retour {{ $point->return_departure_at->format('H\hi') }}</p>
+
+            @if ($stopOptions !== [])
+                {{-- Points d'arrêt : le bus s'arrête en route, même prix --}}
+                <div class="rounded-[22px] bg-surface p-4 ring-1 ring-hairline">
+                    <p class="text-[15px] font-semibold">Le bus s'arrête aussi en route</p>
+                    <p class="text-[13px] text-ink-secondary">Montez au plus près de chez vous, au même prix.</p>
+                    <ol class="mt-3 space-y-0 text-[14px]">
+                        <li class="relative flex gap-3 pb-3 pl-0.5">
+                            <span class="relative z-[1] mt-1 size-2.5 shrink-0 rounded-full bg-brand"></span>
+                            <span class="absolute top-3 bottom-0 left-[6px] w-px bg-separator"></span>
+                            <span class="min-w-0 flex-1">{{ $point->place }} <span class="text-ink-tertiary tabular-nums">· {{ $point->departure_at->format('H\hi') }}</span></span>
+                        </li>
+                        @foreach ($point->stops as $stop)
+                            <li wire:key="choose-stop-{{ $stop->id }}" class="relative flex gap-3 pb-3 pl-0.5">
+                                <span @class(['relative z-[1] mt-1 size-2.5 shrink-0 rounded-full ring-2 ring-surface', 'bg-brand' => $stopId === $stop->id, 'bg-ink-tertiary' => $stopId !== $stop->id])></span>
+                                <span class="absolute top-3 bottom-0 left-[6px] w-px bg-separator"></span>
+                                <span class="min-w-0 flex-1">{{ $stop->name }} <span class="text-ink-tertiary tabular-nums">· vers {{ $stop->passageAt()->format('H\hi') }}</span></span>
+                            </li>
+                        @endforeach
+                        <li class="relative flex gap-3 pl-0.5">
+                            <span class="relative z-[1] mt-1 size-2.5 shrink-0 rounded-full bg-ink"></span>
+                            <span class="min-w-0 flex-1 text-ink-secondary">{{ $event->venue->name }}</span>
+                        </li>
+                    </ol>
+                    <div class="mt-3">
+                        <x-ui.select label="Où montez-vous ?" name="stopId" wire:model.live="stopId" :options="$stopOptions" :placeholder="'Au point de départ · '.$point->place" hint="Modifiable ensuite depuis votre Pass." />
+                    </div>
+                </div>
+            @endif
         @endif
 
         @if (count($availableTypes) > 1)

@@ -3,7 +3,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 px-6 pt-6 pb-4">
             <div>
                 <h2 class="text-title-3">Points d'embarquement</h2>
-                <p class="text-[13px] text-ink-secondary">Zone calculée selon la distance au lieu. Les bus sont répartis selon les ventes : pas de quota par point.</p>
+                <p class="text-[13px] text-ink-secondary">Zone calculée selon la distance au lieu. Les bus sont répartis selon les ventes : pas de quota par point. Points d'arrêt (facultatifs) : arrêts du bus jusqu'au lieu, au même prix que le point.</p>
             </div>
             <div class="flex flex-wrap gap-2">
                     @if ($servingLines !== [])
@@ -21,7 +21,7 @@
             <table class="ui-table border-t border-separator">
                 <thead>
                     <tr>
-                        <th>Commune</th><th>Lieu de montée</th><th>Départ aller</th><th>Départ retour</th><th class="text-right">Distance</th><th>Zone</th><th></th>
+                        <th>Commune</th><th>Lieu de montée</th><th>Départ aller</th><th>Départ retour</th><th class="text-right">Distance</th><th>Zone</th><th>Arrêts</th><th></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -42,13 +42,16 @@
                             <td>
                                 <x-ui.badge :tone="$point->zone_forced ? 'warning' : 'brand'" :title="$point->zone_justification">Zone {{ $point->zone }}{{ $point->zone_forced ? ' · forcée' : '' }}</x-ui.badge>
                             </td>
+                            <td class="whitespace-nowrap">
+                                <x-ui.button variant="ghost" size="sm" type="button" wire:click="manageStops({{ $point->id }})" icon="map-pin">{{ $point->stops_count > 0 ? $point->stops_count.' '.\Illuminate\Support\Str::plural('arrêt', $point->stops_count) : 'Ajouter' }}</x-ui.button>
+                            </td>
                             <td class="text-right whitespace-nowrap">
                                     <x-ui.button variant="ghost" size="sm" type="button" wire:click="delete({{ $point->id }})" wire:confirm="Supprimer ce point d'embarquement ?">Supprimer</x-ui.button>
                                     <x-ui.button variant="secondary" size="sm" type="button" wire:click="edit({{ $point->id }})">Modifier</x-ui.button>
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7"><x-ui.empty-state icon="map-pin" title="Aucun point d'embarquement" description="Ajoutez les gares et carrefours où les spectateurs monteront dans les bus." /></td></tr>
+                        <tr><td colspan="8"><x-ui.empty-state icon="map-pin" title="Aucun point d'embarquement" description="Ajoutez les gares et carrefours où les spectateurs monteront dans les bus." /></td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -82,6 +85,55 @@
         <x-slot:footer>
             <x-ui.button variant="secondary" type="button" x-on:click="open = false">Annuler</x-ui.button>
             <x-ui.button form="point-form">Enregistrer</x-ui.button>
+        </x-slot:footer>
+    </x-ui.sheet>
+
+    <x-ui.sheet model="showStops" width="max-w-2xl" :title="'Points d\'arrêt'.($stopsPoint ? ' · '.$stopsPoint->commune.' · '.$stopsPoint->place : '')" subtitle="Facultatif. Le bus s'arrête en route vers le lieu : les spectateurs peuvent y monter au même prix que le point, et le bus y repasse au retour.">
+        @if ($stopsPoint)
+            <div class="space-y-5">
+                <div class="overflow-hidden rounded-[var(--radius-card)] bg-surface ring-1 ring-hairline">
+                    <ol class="divide-y divide-separator text-[14px]">
+                        <li class="flex items-center gap-3 px-4 py-3">
+                            <span class="grid size-7 shrink-0 place-items-center rounded-full bg-brand text-[12px] font-semibold text-white">P</span>
+                            <div class="min-w-0 flex-1"><p class="font-medium">{{ $stopsPoint->place }}</p><p class="text-[12px] text-ink-tertiary">Point d'embarquement · départ {{ $stopsPoint->departure_at->format('H\hi') }}</p></div>
+                        </li>
+                        @foreach ($stopsPoint->stops as $stop)
+                            <li wire:key="stop-{{ $stop->id }}" @class(['flex items-center gap-3 px-4 py-3', 'bg-brand-soft' => $editingStopId === $stop->id])>
+                                <span class="grid size-7 shrink-0 place-items-center rounded-full bg-fill text-[12px] font-semibold text-ink-secondary">{{ $loop->iteration }}</span>
+                                <div class="min-w-0 flex-1">
+                                    <p class="truncate font-medium">{{ $stop->name }}</p>
+                                    <p class="text-[12px] text-ink-tertiary tabular-nums">Passage vers {{ $stop->passageAt()->format('H\hi') }} (+{{ $stop->minutes_after_departure }} min) · retour vers {{ $stop->returnPassageAt()->format('H\hi') }}</p>
+                                </div>
+                                <x-ui.button variant="ghost" size="sm" type="button" wire:click="deleteStop({{ $stop->id }})" wire:confirm="Supprimer cet arrêt ? Les spectateurs qui l'avaient choisi monteront au point d'embarquement.">Supprimer</x-ui.button>
+                                <x-ui.button variant="secondary" size="sm" type="button" wire:click="editStop({{ $stop->id }})">Modifier</x-ui.button>
+                            </li>
+                        @endforeach
+                        <li class="flex items-center gap-3 px-4 py-3">
+                            <span class="grid size-7 shrink-0 place-items-center rounded-full bg-fill text-ink-secondary"><x-ui.icon name="map-pin" class="size-4" /></span>
+                            <div class="min-w-0 flex-1"><p class="font-medium">{{ $event->venue->name }}</p><p class="text-[12px] text-ink-tertiary">Arrivée vers {{ $stopsPoint->departure_at->copy()->addMinutes((int) $stopsPoint->travel_minutes)->format('H\hi') }}</p></div>
+                        </li>
+                    </ol>
+                </div>
+
+                <form id="stop-form" wire:submit="saveStop" class="space-y-4">
+                    <h3 class="text-headline">{{ $editingStopId ? 'Modifier l\'arrêt' : 'Ajouter un arrêt' }}</h3>
+                    <x-ui.input label="Nom de l'arrêt" name="stop_name" wire:model="stop_name" placeholder="Carrefour Siporex" />
+                    <x-ui.location-picker lat="stop_latitude" lng="stop_longitude" place="stop_name" label="Position de l'arrêt" :height="220" />
+                    <div class="grid gap-4 sm:grid-cols-3">
+                        <x-ui.input label="Latitude" name="stop_latitude" wire:model="stop_latitude" inputmode="decimal" />
+                        <x-ui.input label="Longitude" name="stop_longitude" wire:model="stop_longitude" inputmode="decimal" />
+                        <x-ui.input label="Passage (min après le départ)" name="stop_minutes" type="number" wire:model="stop_minutes" :hint="'Trajet complet : '.$stopsPoint->travel_minutes.' min.'" />
+                    </div>
+                </form>
+            </div>
+        @endif
+        <x-slot:footer>
+            @if ($editingStopId)
+                <x-ui.button variant="secondary" type="button" wire:click="newStop">Nouvel arrêt</x-ui.button>
+            @else
+                <x-ui.button variant="secondary" type="button" x-on:click="open = false">Fermer</x-ui.button>
+            @endif
+            <x-ui.button form="stop-form">{{ $editingStopId ? 'Enregistrer' : 'Ajouter l\'arrêt' }}</x-ui.button>
         </x-slot:footer>
     </x-ui.sheet>
 </div>

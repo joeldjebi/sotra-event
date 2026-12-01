@@ -16,14 +16,17 @@ class SendMissionStepNotifications implements ShouldQueue
 {
     use Queueable;
 
-    public function __construct(public int $missionId, public MissionStep $step) {}
+    /**
+     * @param  int|null  $stopId  arrêt concerné (étape « bus bientôt à votre arrêt »)
+     */
+    public function __construct(public int $missionId, public MissionStep $step, public ?int $stopId = null) {}
 
     public function handle(MissionStepNotifier $notifier): void
     {
         $mission = Mission::query()->withoutGlobalScopes()->find($this->missionId);
 
         if ($mission !== null) {
-            $notifier->notify($mission, $this->step);
+            $notifier->notify($mission, $this->step, $this->stopId);
         }
     }
 }

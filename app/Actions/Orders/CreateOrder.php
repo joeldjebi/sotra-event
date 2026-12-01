@@ -41,6 +41,7 @@ class CreateOrder
         int $quantity,
         SalesChannel $channel,
         ?string $beneficiaryPhone = null,
+        ?int $boardingStopId = null,
     ): Order {
         $this->ensureOnSale($event, $channel);
 
@@ -49,6 +50,11 @@ class CreateOrder
 
         if ($point->cancelled_at !== null) {
             throw new ApiException('Ce départ est annulé.', 'DEPARTURE_CANCELLED', 409);
+        }
+
+        // Arrêt de montée facultatif : il doit être sur le trajet de ce point (même prix).
+        if ($boardingStopId !== null && ! $point->stops()->whereKey($boardingStopId)->exists()) {
+            throw new ApiException('Cet arrêt ne fait pas partie du trajet de ce point d\'embarquement.', 'STOP_NOT_FOUND', 422);
         }
 
         $max = (int) config('eventtrans.sales.max_passes_per_order');
@@ -66,7 +72,7 @@ class CreateOrder
 
         $quote = $this->pricing->quote($event, $point, $offer, $type, $quantity);
 
-        return DB::transaction(function () use ($buyer, $holder, $event, $point, $offer, $type, $quantity, $channel, $quote): Order {
+        return DB::transaction(function () use ($buyer, $holder, $event, $point, $offer, $type, $quantity, $channel, $quote, $boardingStopId): Order {
             if ($this->capacity->lockOffer($event, $offer) === null) {
                 throw new ApiException("L'offre {$offer->label()} n'est pas proposée pour cet événement.", 'OFFER_UNAVAILABLE');
             }
@@ -111,6 +117,7 @@ class CreateOrder
                 $order->passes()->create([
                     'event_id' => $event->id,
                     'boarding_point_id' => $point->id,
+                    'boarding_stop_id' => $boardingStopId,
                     'holder_id' => $holder->id,
                     'offer' => $offer,
                     'pass_type' => $type,

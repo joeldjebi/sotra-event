@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Customer;
 
+use App\Actions\Passes\ChooseBoardingStop;
 use App\Actions\Passes\SharePass;
 use App\Actions\Passes\TransferPass;
 use App\Enums\PassStatus;
@@ -33,7 +34,7 @@ class PassController extends Controller
         $past = $request->query('status') === 'past';
 
         $passes = Pass::query()
-            ->with(['event.venue', 'event.dropZones', 'boardingPoint', 'holder', 'sharedWith'])
+            ->with(['event.venue', 'event.dropZones', 'boardingPoint.stops', 'boardingStop.boardingPoint', 'outboundMission', 'holder', 'sharedWith'])
             ->visibleTo($this->customer($request))
             ->whereIn('status', PassStatus::owned())
             ->whereHas('event', fn ($query) => $query->withoutGlobalScopes()->where('ends_at', $past ? '<' : '>=', now()))
@@ -50,7 +51,7 @@ class PassController extends Controller
     {
         abort_unless($pass->isVisibleTo($this->customer($request)), 404);
 
-        return new PassResource($pass->load(['event.venue', 'event.dropZones', 'boardingPoint', 'holder', 'sharedWith']));
+        return new PassResource($pass->load(['event.venue', 'event.dropZones', 'boardingPoint.stops', 'boardingStop.boardingPoint', 'outboundMission', 'holder', 'sharedWith']));
     }
 
     /**
@@ -67,7 +68,7 @@ class PassController extends Controller
 
         $pass = $sharing->share($pass, $customer, $request->string('phone')->toString());
 
-        return new PassResource($pass->load(['event.venue', 'event.dropZones', 'boardingPoint', 'holder', 'sharedWith']));
+        return new PassResource($pass->load(['event.venue', 'event.dropZones', 'boardingPoint.stops', 'boardingStop.boardingPoint', 'outboundMission', 'holder', 'sharedWith']));
     }
 
     /**
@@ -80,7 +81,7 @@ class PassController extends Controller
 
         $pass = $sharing->stop($pass, $customer);
 
-        return new PassResource($pass->fresh(['event.venue', 'event.dropZones', 'boardingPoint', 'holder', 'sharedWith']));
+        return new PassResource($pass->fresh(['event.venue', 'event.dropZones', 'boardingPoint.stops', 'boardingStop.boardingPoint', 'outboundMission', 'holder', 'sharedWith']));
     }
 
     /**
@@ -94,7 +95,26 @@ class PassController extends Controller
 
         $pass = $transfer->handle($pass, $customer, $request->string('phone')->toString());
 
-        return new PassResource($pass->load(['event.venue', 'event.dropZones', 'boardingPoint']));
+        return new PassResource($pass->load(['event.venue', 'event.dropZones', 'boardingPoint.stops', 'boardingStop.boardingPoint', 'outboundMission']));
+    }
+
+    /**
+     * Choisir l'arrêt où je monte.
+     *
+     * `boarding_stop_id` : un des `stops` du Pass, ou `null` pour monter au point d'embarquement. Même prix, même QR :
+     * le choix sert aux alertes (« votre bus arrive à votre arrêt ») et au convoyeur. Possible pour le détenteur ou la
+     * personne avec qui il partage le Pass, tant que `can_choose_stop` vaut `true` (bus aller pas encore parti).
+     * Erreurs : **409** `STOP_NOT_EDITABLE`, **422** `STOP_NOT_FOUND`.
+     */
+    public function chooseStop(Request $request, Pass $pass, ChooseBoardingStop $chooseStop): PassResource
+    {
+        $request->validate(['boarding_stop_id' => ['present', 'nullable', 'integer']]);
+        $customer = $this->customer($request);
+        abort_unless($pass->isVisibleTo($customer), 404);
+
+        $pass = $chooseStop->handle($pass, $customer, $request->filled('boarding_stop_id') ? $request->integer('boarding_stop_id') : null);
+
+        return new PassResource($pass->fresh(['event.venue', 'event.dropZones', 'boardingPoint.stops', 'boardingStop.boardingPoint', 'outboundMission', 'holder', 'sharedWith']));
     }
 
     /**
@@ -122,7 +142,7 @@ class PassController extends Controller
 
         $refunds->cancel($pass, $quote['reason']);
 
-        return new PassResource($pass->fresh(['event.venue', 'event.dropZones', 'boardingPoint', 'refund']));
+        return new PassResource($pass->fresh(['event.venue', 'event.dropZones', 'boardingPoint.stops', 'boardingStop.boardingPoint', 'outboundMission', 'refund']));
     }
 
     private function customer(Request $request): Customer

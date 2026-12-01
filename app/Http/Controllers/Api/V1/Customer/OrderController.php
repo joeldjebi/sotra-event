@@ -54,7 +54,8 @@ class OrderController extends Controller
      * Garder `data.reference` (`CMD-…`) pour les étapes suivantes, afficher `data.total` et un compte à rebours
      * jusqu'à `data.expires_at`. Variables : `event_id` (`GET /events`), `boarding_point_id`
      * (`GET /events/{event}/boarding-points`), `offer` et `pass_type` (`GET /events/{event}/offers`), `quantity`
-     * (1 à 10), `accept_terms` (`true`), `beneficiary_phone` (facultatif, Pass offert).
+     * (1 à 10), `accept_terms` (`true`), `beneficiary_phone` (facultatif, Pass offert), `boarding_stop_id` (facultatif :
+     * arrêt du trajet où le spectateur montera, `stops` de `GET /events/{event}/boarding-points`, même prix).
      */
     #[Group(self::PAYMENT_GROUP, self::PAYMENT_GROUP_DESCRIPTION, weight: 3)]
     public function store(CreateOrderRequest $request, CreateOrder $createOrder): JsonResponse
@@ -70,6 +71,7 @@ class OrderController extends Controller
             $request->integer('quantity'),
             SalesChannel::App,
             $request->filled('beneficiary_phone') ? $request->string('beneficiary_phone')->toString() : null,
+            $request->filled('boarding_stop_id') ? $request->integer('boarding_stop_id') : null,
         );
 
         return (new OrderResource($order->load(['event', 'boardingPoint'])))->response()->setStatusCode(201);

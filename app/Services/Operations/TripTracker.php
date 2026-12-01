@@ -12,6 +12,7 @@ use App\Models\Mission;
 use App\Models\Position;
 use Clickbar\Magellan\Data\Geometries\Point;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,6 +26,9 @@ class TripTracker
     private const RETURN_ARRIVAL_RADIUS_M = 300;
 
     private const DEFAULT_SPEED_KMH = 30;
+
+    /** Distance à laquelle les passagers d'un arrêt sont prévenus de l'approche du bus. */
+    private const NEAR_STOP_RADIUS_M = 1500;
 
     /**
      * @param  list<array{latitude: float, longitude: float, recorded_at: string, accuracy_m?: int|null, speed_kmh?: float|null}>  $points
@@ -54,9 +58,32 @@ class TripTracker
             SendMissionStepNotifications::dispatch($mission->id, MissionStep::Arrived);
         }
 
+        if ($last !== null && $mission->status === MissionStatus::OnRoute && $mission->direction === Direction::Outbound) {
+            $this->announceNearStops($mission, $last);
+        }
+
         MissionUpdated::dispatch($mission->fresh());
 
         return $stored;
+    }
+
+    /**
+     * Bus aller à moins de 1,5 km d'un arrêt de son trajet : les passagers qui y montent sont prévenus (une fois).
+     */
+    private function announceNearStops(Mission $mission, Position $position): void
+    {
+        $wkt = sprintf('SRID=4326;POINT(%F %F)', $position->location->getLongitude(), $position->location->getLatitude());
+
+        $stopIds = DB::table('boarding_stops')
+            ->where('boarding_point_id', $mission->boarding_point_id)
+            ->whereRaw('ST_DWithin(location, ST_GeogFromText(?), ?)', [$wkt, self::NEAR_STOP_RADIUS_M])
+            ->pluck('id');
+
+        foreach ($stopIds as $stopId) {
+            if (Cache::add("missions:{$mission->id}:near-stop:{$stopId}", true, now()->addHours(12))) {
+                SendMissionStepNotifications::dispatch($mission->id, MissionStep::NearStop, (int) $stopId);
+            }
+        }
     }
 
     public function hasArrived(Mission $mission, Position $position): bool
@@ -103,7 +130,17 @@ class TripTracker
 
         $destination = $this->destination($mission);
 
-        if ($destination === null) {
+        return $destination === null ? null : $this->etaMinutesTo($mission, $destination);
+    }
+
+    /**
+     * Minutes estimées entre la dernière position du bus et un lieu (null si position inconnue).
+     */
+    public function etaMinutesTo(Mission $mission, Point $destination): ?int
+    {
+        $last = $mission->lastPosition();
+
+        if ($last === null) {
             return null;
         }
 

@@ -21,8 +21,9 @@ class PassTrip
      */
     public function forPass(Pass $pass): array
     {
-        $pass->loadMissing(['boardingPoint', 'event.dropZones', 'event.venue', 'outboundMission.bus']);
+        $pass->loadMissing(['boardingPoint', 'boardingStop.boardingPoint', 'event.dropZones', 'event.venue', 'outboundMission.bus']);
         $point = $pass->boardingPoint;
+        $stop = $pass->boardingStop;
         $event = $pass->event;
         $outbound = $pass->outboundMission ?? $this->candidate($pass, Direction::Outbound);
         $return = $pass->return_mission_id !== null
@@ -39,6 +40,15 @@ class PassTrip
             $steps[] = ['label' => 'Votre bus a quitté le dépôt', 'at' => $outbound?->left_depot_at?->toIso8601String(), 'done' => $outbound?->left_depot_at !== null || $boarding];
             $steps[] = ['label' => "Bus à {$point->place} · embarquement", 'at' => ($outbound->at_stop_at ?? $point->boardingCallAt())->toIso8601String(), 'done' => $boarding];
             $steps[] = ['label' => 'Départ du bus', 'at' => ($outbound->actual_departure_at ?? $point->departure_at)->toIso8601String(), 'done' => $departed];
+
+            // Montée à un arrêt du trajet : passage du bus à cet arrêt.
+            if ($stop !== null) {
+                $steps[] = [
+                    'label' => "Passage à votre arrêt · {$stop->name}",
+                    'at' => ($outbound?->actual_departure_at?->copy()->addMinutes($stop->minutes_after_departure) ?? $stop->passageAt())->toIso8601String(),
+                    'done' => in_array($pass->status, [PassStatus::OutboundUsed, PassStatus::Completed], true) || $arrived,
+                ];
+            }
             $steps[] = [
                 'label' => 'Arrivée au '.$event->venue->name,
                 'at' => ($outbound->arrived_at ?? $point->departure_at->copy()->addMinutes((int) $point->travel_minutes))->toIso8601String(),
@@ -61,6 +71,14 @@ class PassTrip
                 'at' => ($return->at_stop_at ?? $point->return_departure_at)->toIso8601String(),
                 'done' => $returnAtStop,
             ];
+            if ($stop !== null) {
+                $steps[] = [
+                    'label' => "Passage à {$stop->name} · dépose possible",
+                    'at' => $stop->returnPassageAt()->toIso8601String(),
+                    'done' => $returned && Mission::query()->withoutGlobalScopes()->whereKey($pass->return_mission_id)->whereNotNull('arrived_at')->exists(),
+                ];
+            }
+
             $steps[] = [
                 'label' => "Dépose à {$point->commune}",
                 'at' => $point->return_departure_at->copy()->addMinutes((int) $point->travel_minutes)->toIso8601String(),

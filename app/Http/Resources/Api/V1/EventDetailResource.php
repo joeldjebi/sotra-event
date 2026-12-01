@@ -4,6 +4,7 @@ namespace App\Http\Resources\Api\V1;
 
 use App\Enums\DropZoneUsage;
 use App\Models\BoardingPoint;
+use App\Models\BoardingStop;
 use App\Models\DropZone;
 use App\Models\Event;
 use App\Services\Sales\EventCatalog;
@@ -75,6 +76,8 @@ class EventDetailResource extends JsonResource
                 'boarding_call_at' => $point->boardingCallAt()->toIso8601String(),
                 'departure_at' => $point->departure_at->toIso8601String(),
                 'return_departure_at' => $point->return_departure_at->toIso8601String(),
+                /** Arrêts du bus entre ce point et le lieu (facultatifs, même prix que le point). */
+                'stops' => $point->stops->map(fn (BoardingStop $stop) => $stop->toApiArray())->values()->all(),
             ])->values()->all(),
             'dropoff_zones' => $this->zonesFor(DropZoneUsage::DropOff),
             'pickup_zones' => $this->zonesFor(DropZoneUsage::PickUp),

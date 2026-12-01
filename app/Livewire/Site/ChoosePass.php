@@ -8,6 +8,7 @@ use App\Enums\PassType;
 use App\Enums\SalesChannel;
 use App\Exceptions\ApiException;
 use App\Models\BoardingPoint;
+use App\Models\BoardingStop;
 use App\Models\Customer;
 use App\Models\Event;
 use App\Rules\ValidPhoneNumber;
@@ -21,7 +22,8 @@ use Livewire\Component;
 use Livewire\Features\SupportRedirects\Redirector;
 
 /**
- * « Choisir mon Pass » (SP-04 à SP-08) : point de départ, type de Pass, offre, nombre, total frais inclus.
+ * « Choisir mon Pass » (SP-04 à SP-08) : point de départ (et arrêt du trajet, facultatif), type de Pass, offre,
+ * nombre, total frais inclus.
  * La sélection est conservée dans l'URL : après connexion, le spectateur la retrouve intacte.
  */
 #[Layout('components.layouts.site', ['width' => 'max-w-3xl'])]
@@ -31,6 +33,10 @@ class ChoosePass extends Component
 
     #[Url(as: 'point')]
     public ?int $pointId = null;
+
+    /** Arrêt du trajet où le spectateur montera (facultatif, même prix que le point). */
+    #[Url(as: 'arret')]
+    public ?int $stopId = null;
 
     #[Url(as: 'type')]
     public string $passType = 'aller_retour';
@@ -50,9 +56,17 @@ class ChoosePass extends Component
 
     public function mount(string $slug, EventCatalog $catalog): void
     {
-        $this->event = $catalog->onSale(SalesChannel::Web)->with(['venue', 'category', 'boardingPoints' => fn ($query) => $query->whereNull('cancelled_at'), 'offers', 'prices', 'dropZones'])->where('slug', $slug)->firstOrFail();
+        $this->event = $catalog->onSale(SalesChannel::Web)->with(['venue', 'category', 'boardingPoints' => fn ($query) => $query->whereNull('cancelled_at'), 'boardingPoints.stops', 'offers', 'prices', 'dropZones'])->where('slug', $slug)->firstOrFail();
         $this->pointId ??= $this->event->boardingPoints->first()?->id;
         $this->quantity = max(1, min($this->quantity, $this->max()));
+    }
+
+    /**
+     * Autre point de départ : l'arrêt choisi n'est plus sur le trajet.
+     */
+    public function updatedPointId(): void
+    {
+        $this->stopId = null;
     }
 
     public function increment(): void
@@ -70,7 +84,7 @@ class ChoosePass extends Component
         $customer = auth('customer')->user();
 
         if (! $customer instanceof Customer) {
-            session()->put('url.intended', route('site.events.show', ['slug' => $this->event->slug, 'point' => $this->pointId, 'type' => $this->passType, 'offre' => $this->offer, 'nb' => $this->quantity]));
+            session()->put('url.intended', route('site.events.show', ['slug' => $this->event->slug, 'point' => $this->pointId, 'arret' => $this->stopId, 'type' => $this->passType, 'offre' => $this->offer, 'nb' => $this->quantity]));
 
             return $this->redirectRoute('site.login');
         }
@@ -91,6 +105,7 @@ class ChoosePass extends Component
                 $this->quantity,
                 SalesChannel::Web,
                 $this->gift ? $this->beneficiaryPhone : null,
+                $this->stopId,
             );
         } catch (ApiException $exception) {
             $this->addError('order', $exception->getMessage());
@@ -109,6 +124,10 @@ class ChoosePass extends Component
     public function render(EventCatalog $catalog, PricingService $pricing): View
     {
         $point = $this->event->boardingPoints->firstWhere('id', $this->pointId) ?? $this->event->boardingPoints->first();
+
+        if ($this->stopId !== null && $point?->stops->doesntContain('id', $this->stopId)) {
+            $this->stopId = null;
+        }
         $offers = $catalog->offers($this->event);
 
         // Types de Pass vendus depuis la zone de ce point (un prix existe pour au moins une offre).
@@ -146,7 +165,15 @@ class ChoosePass extends Component
                     'tone' => $boardingPoint->id === $point?->id ? 'brand' : 'neutral',
                     'compact' => true,
                     'show_label' => $boardingPoint->id === $point?->id,
-                ])->push([
+                ])->concat($point?->stops->map(fn (BoardingStop $stop) => [
+                    'id' => 'stop-'.$stop->id,
+                    'lat' => $stop->location->getLatitude(),
+                    'lng' => $stop->location->getLongitude(),
+                    'label' => 'Arrêt · '.$stop->name.' · '.$stop->passageAt()->format('H\hi'),
+                    'tone' => $stop->id === $this->stopId ? 'brand' : 'neutral',
+                    'compact' => true,
+                    'show_label' => $stop->id === $this->stopId,
+                ]) ?? [])->push([
                     'id' => 'venue',
                     'lat' => $this->event->venue->location->getLatitude(),
                     'lng' => $this->event->venue->location->getLongitude(),
@@ -162,6 +189,9 @@ class ChoosePass extends Component
                     'label' => $zone->name.' · '.$zone->usage->label(),
                 ])->values()->all(),
             ],
+            'stopOptions' => $point === null || $point->stops->isEmpty() ? [] : $point->stops->mapWithKeys(fn (BoardingStop $stop) => [
+                $stop->id => $stop->name.' · passage vers '.$stop->passageAt()->format('H\hi'),
+            ])->all(),
             'pointOptions' => $this->event->boardingPoints->mapWithKeys(fn (BoardingPoint $boardingPoint) => [
                 $boardingPoint->id => $boardingPoint->commune.' · '.$boardingPoint->place.' · '.$boardingPoint->boardingCallAt()->format('H\hi'),
             ])->all(),

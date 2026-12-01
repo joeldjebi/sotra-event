@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Site;
 
+use App\Actions\Passes\ChooseBoardingStop;
 use App\Actions\Passes\SharePass;
 use App\Actions\Passes\TransferPass;
 use App\Enums\ComplaintCategory;
@@ -66,6 +67,9 @@ class PassShow extends Component
 
     public string $sharePhone = '';
 
+    /** Arrêt du trajet où je monte ('' : au point d'embarquement). */
+    public string $stopChoice = '';
+
     public function mount(Pass $pass): void
     {
         $customer = auth('customer')->user();
@@ -73,6 +77,26 @@ class PassShow extends Component
         $this->pass = $pass;
         $this->role = (string) $pass->roleFor($customer);
         $this->isOwner = $this->role === Pass::ROLE_OWNER;
+        $this->stopChoice = (string) $pass->boarding_stop_id;
+    }
+
+    /**
+     * « Où montez-vous ? » : arrêt du trajet choisi (même prix, même QR).
+     */
+    public function updatedStopChoice(ChooseBoardingStop $chooseStop): void
+    {
+        try {
+            $this->pass = $chooseStop->handle($this->pass, $this->customer(), $this->stopChoice !== '' ? (int) $this->stopChoice : null);
+        } catch (ApiException $exception) {
+            $this->stopChoice = (string) $this->pass->boarding_stop_id;
+            $this->notice = $exception->getMessage();
+
+            return;
+        }
+
+        $this->notice = $this->pass->boardingStop
+            ? "C'est noté : vous montez à {$this->pass->boardingStop->name}, passage du bus vers {$this->pass->boardingStop->passageAt()->format('H\hi')}. Vous serez prévenu à son approche."
+            : "C'est noté : vous montez au point d'embarquement, {$this->pass->boardingPoint->place}.";
     }
 
     /**
@@ -199,7 +223,7 @@ class PassShow extends Component
     public function render(): View
     {
         return view('livewire.site.pass-show', [
-            'pass' => $this->pass->load(['event.venue', 'event.dropZones', 'boardingPoint', 'holder', 'sharedWith']),
+            'pass' => $this->pass->load(['event.venue', 'event.dropZones', 'boardingPoint.stops', 'boardingStop.boardingPoint', 'outboundMission', 'holder', 'sharedWith']),
             'offeredBy' => $this->role === Pass::ROLE_GIFTED ? null : $this->pass->offeredBy(),
             'canReview' => app(ReviewService::class)->canReview($this->pass),
             'cancellation' => app(RefundPolicy::class)->quote($this->pass),
