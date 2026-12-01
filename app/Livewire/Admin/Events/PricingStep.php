@@ -140,7 +140,7 @@ class PricingStep extends Component
         foreach (PassType::cases() as $type) {
             foreach (ZoneResolver::zones() as $zone) {
                 foreach ($this->activeOffers as $offer) {
-                    $rules["prices.{$type->value}.{$zone}.{$offer}"] = ['nullable', 'integer', 'min:100', 'max:1000000'];
+                    $rules["prices.{$type->value}.{$zone}.{$offer}"] = ['nullable', 'integer', 'min:1', 'max:1000000'];
                 }
             }
         }

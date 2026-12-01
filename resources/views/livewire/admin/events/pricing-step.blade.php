@@ -69,7 +69,7 @@
                                                 @php($key = "prices.{$type->value}.{$zone}.{$offer->value}")
                                                 <td wire:key="cell-{{ $type->value }}-{{ $zone }}-{{ $offer->value }}" class="min-w-36">
                                                     <div class="relative">
-                                                        <input type="number" inputmode="numeric" step="100" wire:model="{{ $key }}"
+                                                        <input type="number" inputmode="numeric" min="1" step="1" wire:model="{{ $key }}"
                                                                class="ui-field h-10 pr-14 pl-3" @if ($errors->has($key)) aria-invalid="true" @endif>
                                                         <span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[12px] text-ink-tertiary">FCFA</span>
                                                     </div>

@@ -188,6 +188,28 @@ it('préremplit la grille avec l\'exemple du CDC et l\'enregistre (AD-03)', func
         ->and(AuditLog::query()->where('action', 'pricing_updated')->exists())->toBeTrue();
 });
 
+it('accepte un prix à partir de 1 FCFA et refuse 0', function () {
+    $event = draftEvent(['starts_at' => '2026-11-15 18:00', 'ends_at' => '2026-11-15 23:00']);
+    $event->boardingPoints()->create([
+        'commune' => 'Abobo', 'commune_code' => 'ABO', 'place' => 'Gare', 'location' => Point::makeGeodetic(5.418, -4.02),
+        'distance_km' => 10, 'zone' => 1, 'departure_at' => '2026-11-15 15:00', 'return_departure_at' => '2026-11-15 23:30',
+    ]);
+
+    Livewire::test(PricingStep::class, ['event' => $event])
+        ->set('activeOffers', ['standard'])
+        ->set('prices.aller_retour.1.standard', '0')
+        ->set('prices.aller_simple.1.standard', '')
+        ->set('prices.retour_simple.1.standard', '')
+        ->call('save')
+        ->assertHasErrors('prices.aller_retour.1.standard')
+        ->set('prices.aller_retour.1.standard', '1')
+        ->set('prices.aller_simple.1.standard', '1')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($event->prices()->where('pass_type', 'aller_retour')->value('price'))->toBe(1);
+});
+
 it('exige l\'aller-retour des zones utilisées et applique RG-07 aux prix simples', function () {
     $event = draftEvent(['starts_at' => '2026-11-15 18:00', 'ends_at' => '2026-11-15 23:00']);
     $event->boardingPoints()->create([
