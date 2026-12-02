@@ -2,8 +2,9 @@
 <div>
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
         <x-ui.search wire:model.live.debounce.400ms="search" placeholder="Code du Pass ou téléphone" />
-        <div class="w-full sm:w-56">
-            <x-ui.select label="Statut" name="status" wire:model.live="status" :options="$statuses" placeholder="Tous" />
+        <div class="flex w-full flex-wrap gap-3 sm:w-auto">
+            <div class="w-full sm:w-52"><x-ui.select label="Origine" name="origin" wire:model.live="origin" :options="['transferes' => 'Transférés', 'offerts' => 'Offerts à l\'achat']" placeholder="Toutes" /></div>
+            <div class="w-full sm:w-56"><x-ui.select label="Statut" name="status" wire:model.live="status" :options="$statuses" placeholder="Tous" /></div>
         </div>
     </div>
 
@@ -21,7 +22,17 @@
             <tr wire:key="pass-{{ $pass->id }}">
                 <td class="font-mono text-[13px] font-semibold">{{ $pass->code }}</td>
                 <td><p>{{ $pass->event->name }}</p><p class="text-[12px] text-ink-secondary">{{ $pass->event->starts_at->format('d/m/Y') }}</p></td>
-                <td class="whitespace-nowrap">{{ $phone($pass->holder->phone) }}</td>
+                <td class="whitespace-nowrap">
+                    {{ $phone($pass->holder->phone) }}
+                    @if ($pass->transfers_count > 0)
+                        @php($lastTransfer = $pass->transfers->last())
+                        <span class="mt-1 block"><x-ui.badge tone="warning">Transféré{{ $pass->transfers_count > 1 ? ' '.$pass->transfers_count.' fois' : '' }}</x-ui.badge></span>
+                        <span class="block text-[12px] text-ink-secondary">de {{ $phone($lastTransfer?->from?->phone) }} le {{ $lastTransfer?->created_at?->format('d/m H\hi') }}</span>
+                    @elseif ($pass->order && $pass->order->customer_id !== $pass->holder_id)
+                        <span class="mt-1 block"><x-ui.badge tone="brand">Offert à l'achat</x-ui.badge></span>
+                        <span class="block text-[12px] text-ink-secondary">par {{ $phone($pass->order->customer?->phone) }}</span>
+                    @endif
+                </td>
                 <td><p>{{ $pass->boardingPoint->commune }}</p><p class="text-[12px] text-ink-secondary">{{ $pass->offer->label() }} · {{ $pass->pass_type->label() }}</p></td>
                 <td class="text-right whitespace-nowrap tabular-nums">
                     <p class="font-medium">{{ number_format($pass->price + $pass->fee_amount, 0, ',', ' ') }} FCFA</p>
@@ -43,7 +54,13 @@
             <div class="space-y-6 text-[14px]">
                 <dl class="grid grid-cols-2 gap-4">
                     <div><dt class="text-ink-secondary">Statut</dt><dd><x-ui.badge :tone="$viewing->status->tone()">{{ $viewing->status->label() }}</x-ui.badge></dd></div>
-                    <div><dt class="text-ink-secondary">Détenteur</dt><dd>{{ $phone($viewing->holder->phone) }}</dd></div>
+                    <div><dt class="text-ink-secondary">Détenteur</dt><dd>{{ $phone($viewing->holder->phone) }}
+                        @if ($viewing->transfers->isNotEmpty())
+                            <span class="block"><x-ui.badge tone="warning">Transféré {{ $viewing->transfers->count() }} fois</x-ui.badge></span>
+                        @elseif ($viewing->order->customer_id !== $viewing->holder_id)
+                            <span class="block"><x-ui.badge tone="brand">Offert à l'achat</x-ui.badge></span>
+                        @endif
+                    </dd></div>
                     <div><dt class="text-ink-secondary">Acheteur</dt><dd>{{ $phone($viewing->order->customer->phone) }} · {{ $viewing->order->reference }}</dd></div>
                     <div><dt class="text-ink-secondary">Prix</dt><dd>{{ number_format($viewing->price + $viewing->fee_amount, 0, ',', ' ') }} FCFA</dd></div>
                     <div><dt class="text-ink-secondary">Point · offre</dt><dd>{{ $viewing->boardingPoint->commune }} · {{ $viewing->offer->label() }}</dd></div>

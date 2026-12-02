@@ -318,6 +318,7 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 02/12/2026 | Nouvelle rubrique **« Afficher un Pass selon la situation »** (acheté, transféré, reçu, offert, partagé) ; `cancellation.message` corrigé pour un Pass offert ou transféré. |
 | 02/12/2026 | **Offrir, partager, annuler un Pass que je ne détiens pas** (offert, transféré ou partagé avec moi, toujours visible dans ma liste) : **403** `PASS_NOT_OWNED` partout (avant : 404 pour l'offre et l'annulation). |
 | 02/12/2026 | `gift.via` (`transfer` ou `purchase`) et `gift.received_at` : distinguer un Pass **transféré** d'un Pass **acheté pour moi**, et savoir quand je l'ai reçu. |
+| 02/12/2026 | `GET /me/passes?status=purchased` : **tous les Pass que j'ai achetés**, même offerts ou transférés depuis (ceux que je ne détiens plus : `ownership: gifted`, sans QR) ; `status=all` : toute ma liste (à venir et historique). |
 | 01/12/2026 | **Wallet** : champ `wallet` (`apple_url`, `google_url`) dans chaque Pass, pour ajouter le Pass à Apple Wallet ou Google Wallet (même QR que l'application). |
 | 01/12/2026 | **Partager un Pass** : `POST /passes/{pass}/share` et `DELETE /passes/{pass}/share` ; champs `ownership` et `sharing` dans chaque Pass ; `GET /me/passes` inclut les Pass partagés avec moi. Nouveaux codes `PASS_NOT_SHAREABLE` et `PASS_NOT_OWNED`. |
 | 01/12/2026 | Renvoi du code SMS : `OTP_RESEND_TOO_SOON` (429) renvoie désormais `retry_after` (secondes restantes) et l'en-tête `Retry-After` ; afficher un compte à rebours sur « Renvoyer le code ». |

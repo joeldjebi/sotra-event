@@ -26,6 +26,8 @@ class PassesIndex extends Component
         /** @var Customer $customer */
         $customer = auth('customer')->user();
         $past = $this->period === 'passes';
+        // « Mes achats » : tous les Pass que j'ai payés, même offerts ou transférés depuis (sans QR pour ceux-là).
+        $purchased = $this->period === 'achats';
 
         return view('livewire.site.passes-index', [
             'customer' => $customer,
@@ -33,8 +35,9 @@ class PassesIndex extends Component
                 ->with(['event.venue', 'boardingPoint', 'holder', 'sharedWith', 'transfers'])
                 ->visibleTo($customer)
                 ->whereIn('status', PassStatus::owned())
-                ->inHistoryOf($customer, $past)
-                ->when($past, fn ($query) => $query->orderByDesc('id'), fn ($query) => $query->orderBy('id'))
+                ->when($purchased, fn ($query) => $query->whereHas('order', fn ($order) => $order->withoutGlobalScopes()->where('customer_id', $customer->id)))
+                ->unless($purchased, fn ($query) => $query->inHistoryOf($customer, $past))
+                ->when($past || $purchased, fn ($query) => $query->orderByDesc('id'), fn ($query) => $query->orderBy('id'))
                 ->get(),
         ]);
     }

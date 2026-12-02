@@ -11,6 +11,7 @@ use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\SalesChannel;
 use App\Enums\StaffRole;
+use App\Livewire\Site\PassesIndex;
 use App\Models\Customer;
 use App\Models\Mission;
 use App\Models\Pass;
@@ -181,4 +182,41 @@ it('offrir un Pass partagé arrête le partage ; un Pass dont l\'aller est utili
     $this->postJson("/api/v1/passes/{$used->code}/transfer", ['phone' => '0505050505'])->assertStatus(422)->assertJsonPath('code', 'PASS_NOT_TRANSFERABLE');
     $this->postJson("/api/v1/passes/{$used->code}/transfer", ['phone' => '0707080839'])->assertStatus(422);
     $this->postJson("/api/v1/passes/{$used->code}/transfer", ['phone' => 'pas-un-numero'])->assertStatus(422)->assertJsonValidationErrors('phone');
+});
+
+it('liste tous les Pass achetés, même transférés ou offerts depuis', function () {
+    $kept = buyFor($this->awa, $this->event);
+    $transferred = buyFor($this->awa, $this->event);
+    $gift = buyFor($this->awa, $this->event, '0101010101');
+    $received = buyFor($this->ibou, $this->event);
+
+    Sanctum::actingAs($this->awa, ['customer']);
+    $this->postJson("/api/v1/passes/{$transferred->code}/transfer", ['phone' => '0505050505'])->assertOk();
+    Sanctum::actingAs($this->ibou, ['customer']);
+    $this->postJson("/api/v1/passes/{$received->code}/transfer", ['phone' => '0707080839'])->assertOk();
+
+    Sanctum::actingAs($this->awa, ['customer']);
+    $purchased = collect($this->getJson('/api/v1/me/passes?status=purchased')->assertOk()->json('data'))->keyBy('code');
+
+    expect($purchased->keys()->sort()->values()->all())->toBe(collect([$kept->code, $transferred->code, $gift->code])->sort()->values()->all())
+        ->and($purchased[$kept->code]['ownership'])->toBe('owner')
+        ->and($purchased[$transferred->code]['ownership'])->toBe('gifted')
+        ->and($purchased[$transferred->code]['history']['reason'])->toBe('transferred')
+        ->and($purchased[$gift->code]['ownership'])->toBe('gifted');
+
+    // « all » : toute la liste, y compris le Pass reçu d'Ibou (pas acheté par Awa).
+    $all = collect($this->getJson('/api/v1/me/passes?status=all')->json('data'))->pluck('code');
+    expect($all)->toContain($kept->code, $transferred->code, $gift->code, $received->code)->toHaveCount(4);
+});
+
+it('affiche sur le site l\'onglet « Mes achats » avec les Pass transférés', function () {
+    $transferred = buyFor($this->awa, $this->event);
+    Sanctum::actingAs($this->awa, ['customer']);
+    $this->postJson("/api/v1/passes/{$transferred->code}/transfer", ['phone' => '0505050505'])->assertOk();
+
+    $this->actingAs($this->awa, 'customer');
+    Livewire\Livewire::test(PassesIndex::class)
+        ->assertDontSee($transferred->code)
+        ->set('period', 'achats')
+        ->assertSee([$transferred->code, 'Mes achats']);
 });

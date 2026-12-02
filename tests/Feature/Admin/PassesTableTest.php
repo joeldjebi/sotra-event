@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Passes\TransferPass;
 use App\Enums\Role;
 use App\Livewire\Admin\PassesTable;
 use App\Models\Customer;
@@ -55,4 +56,22 @@ it('affiche le montant payé de chaque Pass dans la liste', function () {
         ->assertSee('Montant')
         ->assertSee('3 060 FCFA')
         ->assertSee('dont 60 de frais');
+});
+
+it('signale les Pass transférés ou offerts à l\'achat, les filtre et les retrouve par le numéro de l\'ancien détenteur', function () {
+    $buyer = $this->pass->holder;
+    app(TransferPass::class)->handle($this->pass, $buyer, '0505050505');
+    $kept = paidOrder($this->event, 1)->passes->first();
+    $this->actingAs(userWithRole(Role::Operator));
+
+    Livewire::test(PassesTable::class)
+        ->assertSee(['Transféré', 'de '.$buyer->phone])
+        ->set('origin', 'transferes')
+        ->assertSee($this->pass->code)
+        ->assertDontSee($kept->code)
+        ->set('origin', '')
+        ->set('search', $buyer->phone)
+        ->assertSee($this->pass->code)
+        ->call('show', $this->pass->id)
+        ->assertSee('Transféré 1 fois');
 });

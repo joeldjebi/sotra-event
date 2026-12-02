@@ -34,6 +34,10 @@ class PassesTable extends Component
     #[Url(as: 'statut', except: '')]
     public string $status = '';
 
+    /** Origine du Pass : '' (tous), `transferes` (offerts après l'achat), `offerts` (achetés pour quelqu'un d'autre). */
+    #[Url(as: 'origine', except: '')]
+    public string $origin = '';
+
     public ?int $viewingId = null;
 
     public bool $showDetails = false;
@@ -56,6 +60,11 @@ class PassesTable extends Component
     }
 
     public function updatedStatus(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedOrigin(): void
     {
         $this->resetPage();
     }
@@ -122,15 +131,23 @@ class PassesTable extends Component
         $term = trim($this->search);
 
         return Pass::query()
-            ->with(['event', 'holder', 'boardingPoint'])
+            ->with(['event', 'holder', 'boardingPoint', 'order.customer', 'transfers' => fn ($query) => $query->with(['from', 'to'])->orderBy('id')])
+            ->withCount('transfers')
             ->whereNotNull('code')
             ->when($this->status !== '', fn ($query) => $query->where('status', $this->status))
+            ->when($this->origin === 'transferes', fn ($query) => $query->has('transfers'))
+            ->when($this->origin === 'offerts', fn ($query) => $query->doesntHave('transfers')
+                ->whereHas('order', fn ($order) => $order->whereColumn('orders.customer_id', '!=', 'passes.holder_id')))
             ->when($term !== '', function ($query) use ($term) {
                 $phone = PhoneNumber::isValid($term) ? PhoneNumber::parse($term)->e164 : null;
 
                 $query->where(fn ($inner) => $inner
                     ->where('code', 'ilike', '%'.str_replace(['%', '_'], ['\%', '\_'], $term).'%')
-                    ->when($phone, fn ($byPhone) => $byPhone->orWhereHas('holder', fn ($holder) => $holder->where('phone', $phone))));
+                    ->when($phone, fn ($byPhone) => $byPhone
+                        ->orWhereHas('holder', fn ($holder) => $holder->where('phone', $phone))
+                        // Aussi l'acheteur et les anciens détenteurs (Pass offert ou transféré).
+                        ->orWhereHas('order.customer', fn ($buyer) => $buyer->where('phone', $phone))
+                        ->orWhereHas('transfers.from', fn ($giver) => $giver->where('phone', $phone))));
             });
     }
 

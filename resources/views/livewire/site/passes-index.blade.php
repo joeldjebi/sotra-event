@@ -2,10 +2,14 @@
     <h1 class="text-large-title">Mes Pass</h1>
     <p class="mt-1 text-[15px] text-ink-secondary">Vos Pass à venir restent disponibles sans connexion, QR compris.</p>
 
-    <div class="mt-5 grid grid-cols-2 rounded-xl bg-fill p-0.5 text-[14px] font-medium">
+    <div class="mt-5 grid grid-cols-3 rounded-xl bg-fill p-0.5 text-[14px] font-medium">
         <button type="button" wire:click="$set('period', 'a-venir')" @class(['rounded-[10px] py-2 transition', 'bg-surface shadow-sm' => $period === 'a-venir', 'text-ink-secondary' => $period !== 'a-venir'])>À venir</button>
         <button type="button" wire:click="$set('period', 'passes')" @class(['rounded-[10px] py-2 transition', 'bg-surface shadow-sm' => $period === 'passes', 'text-ink-secondary' => $period !== 'passes'])>Passés</button>
+        <button type="button" wire:click="$set('period', 'achats')" @class(['rounded-[10px] py-2 transition', 'bg-surface shadow-sm' => $period === 'achats', 'text-ink-secondary' => $period !== 'achats'])>Mes achats</button>
     </div>
+    @if ($period === 'achats')
+        <p class="mt-3 text-[13px] text-ink-secondary">Tous les Pass que vous avez achetés, y compris ceux offerts ou transférés à quelqu'un d'autre (sans QR : seul leur nouveau détenteur peut les utiliser).</p>
+    @endif
 
     <div class="mt-5 space-y-3">
         @forelse ($passes as $pass)
