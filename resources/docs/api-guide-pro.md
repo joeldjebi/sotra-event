@@ -49,7 +49,7 @@ Les applications convoyeur et technique envoient, sur **tous** leurs appels, deu
 
 ## Déroulé d'une mission (convoyeur)
 
-1. `GET /me/missions` : missions du jour, avec `next_action` (bouton à afficher), `steps`, `stops` et le bus.
+1. `GET /me/missions` : missions du jour **et à venir** (30 jours ; `?date=AAAA-MM-JJ` pour une seule journée), avec `next_action` (bouton à afficher), `steps`, `stops` et le bus.
 2. Avant de partir, avec du réseau : `GET /missions/{mission}/manifest` (contrôle hors ligne, voir plus bas).
 3. Signaler chaque étape avec le bouton `next_action` (tableau ci-dessous) et envoyer le GPS dès le départ du dépôt.
 4. Scanner les Pass à la montée : `POST /scans` (en ligne) ou en file hors ligne puis `POST /scans/sync`.
@@ -170,3 +170,4 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 
 | 01/12/2026 | **Notifications push réelles (Firebase)** : `POST /me/devices` (`token` FCM, `platform`) après chaque connexion, retiré par `POST /auth/logout` ; alertes de panne au technicien avec `type: breakdown_alert`, `alert_id`, `sound`. |
 | 02/12/2026 | **Manifeste** : nouveau champ `outbound_mission_id` dans chaque Pass (bus réservé à l'aller, `null` sans bus) : un Pass réservé dans un autre bus que celui-ci donne un scan **orange** `autre_bus`, comme en ligne. |
+| 02/12/2026 | **Missions à venir** : sans `date`, `GET /me/missions` renvoie les missions d'aujourd'hui **et des 30 prochains jours** (avant : seulement le jour même). Afficher « Aujourd'hui » puis les jours suivants ; ne télécharger le manifeste qu'à l'approche du départ. La compagnie règle un convoyeur habituel par bus : il est placé automatiquement sur les départs de ce bus. |

@@ -5,6 +5,7 @@ use App\Enums\Direction;
 use App\Enums\Role;
 use App\Enums\StaffRole;
 use App\Livewire\Company\Assignments;
+use App\Livewire\Company\BusesTable;
 use App\Livewire\Company\SalesReport;
 use App\Livewire\Company\TransportPlan;
 use App\Models\Bus;
@@ -29,7 +30,7 @@ it('génère les missions depuis le Plan de transport', function () {
     expect(Mission::query()->count())->toBe(2)
         ->and($this->mission->outboundPasses()->count())->toBe(6);
 
-    Livewire::test(TransportPlan::class)->assertSee('Actualiser les missions')->assertSee('Gare Siporex');
+    Livewire::test(TransportPlan::class)->assertSee('Actualiser les départs')->assertSee('Gare Siporex')->assertSee('0 / 2 départs prêts');
 });
 
 it('affecte bus, chauffeur, convoyeur et terminal à une mission', function () {
@@ -212,4 +213,21 @@ it('n\'affiche que les départs à compléter sur demande', function () {
         ->call('assign', $this->mission->id, 'bus_id', (string) $bus->id)
         ->set('incompleteOnly', true)
         ->assertSee('Rien à compléter');
+});
+
+it('place le convoyeur habituel réglé dans la flotte sur les départs déjà affectés au bus', function () {
+    $bus = Bus::factory()->create(['company_id' => $this->event->company_id, 'capacity' => 50]);
+    $konan = Staff::factory()->role(StaffRole::Conveyor)->create(['company_id' => $this->event->company_id]);
+    $awa = Staff::factory()->role(StaffRole::Conveyor)->create(['company_id' => $this->event->company_id]);
+
+    Livewire::test(Assignments::class, ['eventId' => $this->event->id])->call('assign', $this->mission->id, 'bus_id', (string) $bus->id);
+    expect($this->mission->fresh()->conveyor_id)->toBeNull();
+
+    Livewire::test(BusesTable::class)->call('setCrew', $bus->id, 'conveyor_id', (string) $konan->id);
+    expect($this->mission->fresh()->conveyor_id)->toBe($konan->id);
+
+    // Nouveau convoyeur habituel : il remplace l'ancien sur les départs à venir du bus.
+    Livewire::test(BusesTable::class)->call('setCrew', $bus->id, 'conveyor_id', (string) $awa->id);
+    expect($this->mission->fresh()->conveyor_id)->toBe($awa->id)
+        ->and($this->mission->assignmentChanges()->where('field', 'conveyor_id')->count())->toBe(2);
 });

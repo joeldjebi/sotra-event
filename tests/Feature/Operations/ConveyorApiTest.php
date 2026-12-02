@@ -58,6 +58,14 @@ it('liste les missions du jour du convoyeur (CV-01 à CV-03)', function () {
         ->assertJsonPath('data.0.capacity', 10);
 });
 
+it('liste aussi les missions des jours à venir, et une seule journée avec date', function () {
+    $this->travelTo($this->mission->planned_departure_at->copy()->subDays(5));
+
+    $this->getJson('/api/v1/me/missions')->assertOk()->assertJsonPath('data.0.id', $this->mission->id);
+    $this->getJson('/api/v1/me/missions?date='.now()->toDateString())->assertOk()->assertJsonCount(0, 'data');
+    $this->getJson('/api/v1/me/missions?date='.$this->mission->planned_departure_at->toDateString())->assertJsonPath('data.0.id', $this->mission->id);
+});
+
 it('fournit le manifeste pour le contrôle hors ligne', function () {
     $this->getJson("/api/v1/missions/{$this->mission->id}/manifest")
         ->assertOk()

@@ -6,6 +6,7 @@ use App\Enums\BusCategory;
 use App\Enums\BusFeature;
 use App\Enums\BusStatus;
 use App\Enums\BusType;
+use App\Enums\MissionStatus;
 use App\Enums\Offer;
 use App\Enums\Permission;
 use App\Enums\StaffRole;
@@ -15,11 +16,14 @@ use App\Livewire\Concerns\ManagesRecords;
 use App\Models\Bus;
 use App\Models\Company;
 use App\Models\Depot;
+use App\Models\Mission;
 use App\Models\Scopes\CompanyScope;
 use App\Models\Staff;
+use App\Services\Operations\MissionAssignment;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
@@ -185,9 +189,10 @@ class BusesTable extends Component
 
     /**
      * Équipage habituel du bus (chauffeur ou convoyeur), enregistré dès le choix. Un membre déjà rattaché à un autre
-     * bus y est retiré : il ne suit qu'un seul bus.
+     * bus y est retiré : il ne suit qu'un seul bus. Il est aussi placé sur les départs à venir déjà affectés à ce bus
+     * (sans équipier, ou avec l'ancien équipier habituel) : le convoyeur voit aussitôt ses missions dans l'app pro.
      */
-    public function setCrew(int $busId, string $field, ?string $value): void
+    public function setCrew(int $busId, string $field, ?string $value, MissionAssignment $assignment): void
     {
         $this->authorizeManage();
         abort_unless(in_array($field, ['driver_id', 'conveyor_id'], true), 400);
@@ -210,13 +215,42 @@ class BusesTable extends Component
             $previousBus?->update([$field => null]);
         }
 
+        $previousStaffId = $bus->{$field};
         $bus->update([$field => $staffId]);
+        $missions = $staffId === null ? 0 : $this->applyCrewToUpcomingMissions($bus, $field, $staffId, $previousStaffId, $assignment);
+        $onMissions = $missions > 0 ? " Ajouté à {$missions} départ(s) à venir de ce bus." : '';
 
         $this->notify(match (true) {
             $staff === null => "Bus {$bus->number} : équipage retiré.",
-            $previousBus !== null => "{$staff->fullName()} passe du bus {$previousBus->number} au bus {$bus->number}.",
-            default => "{$staff->fullName()} est rattaché au bus {$bus->number}.",
+            $previousBus !== null => "{$staff->fullName()} passe du bus {$previousBus->number} au bus {$bus->number}.{$onMissions}",
+            default => "{$staff->fullName()} est rattaché au bus {$bus->number}.{$onMissions}",
         });
+    }
+
+    /**
+     * Place le nouvel équipier habituel sur les départs à venir (planifiés) déjà affectés au bus, à la place d'un
+     * équipier manquant ou de l'ancien équipier habituel. Chaque changement est historisé.
+     */
+    private function applyCrewToUpcomingMissions(Bus $bus, string $field, int $staffId, ?int $previousStaffId, MissionAssignment $assignment): int
+    {
+        $missions = Mission::query()
+            ->where('bus_id', $bus->id)
+            ->where('status', MissionStatus::Planned)
+            ->where('planned_departure_at', '>=', now()->subHours(2))
+            ->where(fn ($query) => $query->whereNull($field)->when($previousStaffId !== null, fn ($query) => $query->orWhere($field, $previousStaffId)))
+            ->get();
+        $updated = 0;
+
+        foreach ($missions as $mission) {
+            try {
+                $assignment->assign($mission, [$field => $staffId]);
+                $updated++;
+            } catch (ValidationException) {
+                // Déjà sur un autre départ du même sens : ce départ garde son équipier.
+            }
+        }
+
+        return $updated;
     }
 
     public function delete(int $busId): void

@@ -199,7 +199,9 @@ async function prepareOffline({ force = false } = {}) {
         return;
     }
 
-    for (const mission of state.missions.filter((item) => ACTIVE.includes(item.status))) {
+    const soon = Date.now() + 36 * 3600 * 1000;
+
+    for (const mission of state.missions.filter((item) => ACTIVE.includes(item.status) && new Date(item.planned_departure_at).getTime() <= soon)) {
         const existing = await store.get(`manifest:${mission.id}`);
         const age = existing ? Date.now() - new Date(existing.generated_at).getTime() : Infinity;
 
@@ -349,16 +351,44 @@ function statusPill(mission) {
     return `<span class="rounded-full px-2.5 py-1 text-caption font-semibold ${tones[mission.status] ?? 'bg-fill'}">${escape(mission.status_label)}</span>`;
 }
 
+function dayLabel(iso) {
+    const options = { timeZone: 'Africa/Abidjan' };
+    const key = (date) => date.toLocaleDateString('fr-FR', options);
+    const date = new Date(iso);
+    const today = new Date();
+    const tomorrow = new Date(Date.now() + 86400000);
+
+    if (key(date) === key(today)) {
+        return "Aujourd'hui";
+    }
+
+    if (key(date) === key(tomorrow)) {
+        return 'Demain';
+    }
+
+    const label = date.toLocaleDateString('fr-FR', { ...options, weekday: 'long', day: 'numeric', month: 'long' });
+
+    return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
 async function homeView() {
     const user = state.session.user;
     const at = await store.get('missions-at');
-    const cards = await Promise.all(state.missions.map(async (mission) => {
+    const groups = new Map();
+
+    for (const mission of state.missions) {
         const manifest = await store.get(`manifest:${mission.id}`);
+        const soon = new Date(mission.planned_departure_at).getTime() <= Date.now() + 36 * 3600 * 1000;
         const ready = manifest
             ? `<span class="text-success">Prêt hors ligne · ${number(manifest.passes.length)} Pass</span>`
-            : ACTIVE.includes(mission.status) ? '<span class="text-warning">Manifeste à télécharger (réseau requis)</span>' : '';
+            : ACTIVE.includes(mission.status) && soon ? '<span class="text-warning">Manifeste à télécharger (réseau requis)</span>' : '';
+        const label = dayLabel(mission.planned_departure_at);
 
-        return `
+        if (!groups.has(label)) {
+            groups.set(label, []);
+        }
+
+        groups.get(label).push(`
             <a href="#/mission/${mission.id}" class="${card} block space-y-2 active:scale-[0.995]">
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-title-3 font-rounded">${time(mission.planned_departure_at)} · ${mission.direction === 'aller' ? 'Aller' : 'Retour'}</p>
@@ -367,16 +397,22 @@ async function homeView() {
                 <p class="text-headline">${escape(mission.event.name)}</p>
                 <p class="text-subheadline text-ink-secondary">${escape(mission.origin)} → ${escape(mission.destination)}</p>
                 <p class="text-footnote text-ink-secondary">Bus ${escape(mission.bus?.number ?? '—')} · ${number(mission.on_board)}/${number(mission.capacity)} à bord · ${escape(mission.offer)}</p>
-                <p class="text-footnote">${ready}</p>
-            </a>`;
-    }));
+                ${ready ? `<p class="text-footnote">${ready}</p>` : ''}
+            </a>`);
+    }
+
+    const sections = [...groups.entries()].map(([label, cards]) => `
+        <section class="space-y-3">
+            <h2 class="px-1 text-headline">${escape(label)}</h2>
+            ${cards.join('')}
+        </section>`).join('');
 
     return layout(`Bonjour ${user.first_name ?? ''}`, `
         <div class="flex items-center justify-between">
-            <p class="text-subheadline text-ink-secondary">${escape(user.company?.name ?? '')} · missions du jour</p>
+            <p class="text-subheadline text-ink-secondary">${escape(user.company?.name ?? '')} · mes missions</p>
             <button data-action="refresh" class="flex items-center gap-1.5 rounded-full bg-fill px-3 py-1.5 text-footnote font-medium">${icon('refresh', 'size-4')} Actualiser</button>
         </div>
-        ${cards.length ? cards.join('') : `<div class="${card} text-center text-subheadline text-ink-secondary">Aucune mission affectée aujourd'hui.</div>`}
+        ${sections || `<div class="${card} text-center text-subheadline text-ink-secondary">Aucune mission affectée pour le moment.<br>Votre compagnie vous affecte à un bus : la mission apparaît ici.</div>`}
         <p class="text-center text-caption text-ink-tertiary">${at ? `Liste mise à jour à ${time(at)}` : ''}${state.lastSync ? ` · envoi à ${time(state.lastSync.toISOString())}` : ''}</p>
         <a href="#/compte" class="${button} bg-fill text-ink">${icon('user')} Mon compte</a>`);
 }

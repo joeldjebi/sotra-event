@@ -21,9 +21,10 @@ use Illuminate\View\View;
 use Livewire\Component;
 
 /**
- * Espace compagnie · Exploitation · Plan de transport (RG-08) :
- * - capacité : avant l'ouverture des ventes, bus × places par offre ;
- * - missions : après les ventes, bus nécessaires par point, offre et sens, générés à la demande.
+ * Espace compagnie · Exploitation · Plan de transport (RG-08), une carte par événement en trois étapes :
+ * 1. capacité : bus × places par offre (fixe la limite de vente) ;
+ * 2. départs : bus nécessaires par point, offre et sens d'après les ventes, générés à la demande ;
+ * 3. affectation : avancement « départs prêts » et accès à Bus & affectations.
  */
 class TransportPlan extends Component
 {
@@ -174,7 +175,7 @@ class TransportPlan extends Component
         return Event::query()
             ->with(['venue', 'offers', 'company'])
             ->whereIn('status', self::CAPACITY_STATUSES)
-            ->where('ends_at', '>', now())
+            ->where('ends_at', '>', now()->subDay())
             ->orderBy('starts_at')
             ->get();
     }
@@ -188,16 +189,18 @@ class TransportPlan extends Component
             ->get()
             ->keyBy('category');
 
-        $plannable = Event::query()->with(['venue', 'offers'])
-            ->whereIn('status', [EventStatus::Accepted, EventStatus::OnSale])
-            ->where('ends_at', '>', now()->subDay())
-            ->orderBy('starts_at')
-            ->get();
+        $events = $this->editableEvents();
+        $plannable = $events->filter(fn (Event $event) => in_array($event->status, [EventStatus::Accepted, EventStatus::OnSale], true));
+        $missions = Mission::query()->whereIn('event_id', $events->pluck('id'))->get(['id', 'event_id', 'bus_id', 'conveyor_id']);
 
         return view('livewire.company.transport-plan', [
-            'events' => $this->editableEvents(),
-            'plannable' => $plannable,
+            'events' => $events,
+            'plannableIds' => $plannable->pluck('id')->all(),
             'planRows' => $plannable->mapWithKeys(fn (Event $event) => [$event->id => $this->planRows($event, $planner)])->all(),
+            'readiness' => $events->mapWithKeys(fn (Event $event) => [$event->id => [
+                'total' => $missions->where('event_id', $event->id)->count(),
+                'ready' => $missions->where('event_id', $event->id)->filter(fn (Mission $mission) => $mission->isFullyStaffed())->count(),
+            ]])->all(),
             'fleet' => $fleet,
             'fleetWarnings' => fn (Event $event, EventOffer $offer): array => $fleetCheck->warnings(
                 $event->company,

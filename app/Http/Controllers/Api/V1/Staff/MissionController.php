@@ -33,16 +33,23 @@ use Illuminate\Support\Carbon;
 class MissionController extends Controller
 {
     /**
-     * Missions du convoyeur pour une journée (aujourd'hui par défaut).
+     * Missions du convoyeur : du jour et à venir (30 jours), ou d'une journée avec `date`.
+     *
+     * Sans `date` : missions d'aujourd'hui (même terminées) et des 30 prochains jours, par heure de départ. Avec
+     * `date` (`AAAA-MM-JJ`) : missions de ce jour (jusqu'à 6 h le lendemain).
      */
     public function index(Request $request): AnonymousResourceCollection
     {
-        $day = $request->filled('date') ? Carbon::parse($request->string('date')->toString()) : now();
+        $request->validate(['date' => ['nullable', 'date']]);
+        $day = $request->filled('date') ? Carbon::parse($request->string('date')->toString()) : null;
+        [$from, $until] = $day !== null
+            ? [$day->copy()->startOfDay(), $day->copy()->endOfDay()->addHours(6)]
+            : [now()->startOfDay(), now()->addDays(30)->endOfDay()];
 
         $missions = Mission::query()
             ->with(['event.venue', 'boardingPoint.stops', 'bus.depot', 'driver'])
             ->where('conveyor_id', $this->staff($request)->id)
-            ->whereBetween('planned_departure_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()->addHours(6)])
+            ->whereBetween('planned_departure_at', [$from, $until])
             ->orderBy('planned_departure_at')
             ->get();
 
