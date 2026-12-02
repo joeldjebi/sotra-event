@@ -18,6 +18,7 @@ use App\Services\Sales\CapacityService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -29,6 +30,10 @@ use Livewire\Component;
 class TransportPlan extends Component
 {
     use AuthorizesPermission;
+
+    /** Événement affiché seul : plan intégré à la page « Plan de transport et affectations » (étapes 1 et 2). */
+    #[Locked]
+    public ?int $eventId = null;
 
     /** @var array<int|string, array{bus_count: string, seats_per_bus: string}> indexé par id d'EventOffer */
     public array $capacity = [];
@@ -111,6 +116,7 @@ class TransportPlan extends Component
         }
 
         $this->notify("Capacité de « {$event->name} » enregistrée.");
+        $this->dispatch('transport-plan-updated');
     }
 
     /**
@@ -130,6 +136,7 @@ class TransportPlan extends Component
         }
 
         $this->planWarnings[$eventId] = $result['warnings'];
+        $this->dispatch('transport-plan-updated');
         $this->notify("Plan actualisé : {$result['created']} mission(s) ajoutée(s), {$result['removed']} retirée(s), {$result['assigned']} Pass affecté(s).");
     }
 
@@ -176,6 +183,7 @@ class TransportPlan extends Component
             ->with(['venue', 'offers', 'company'])
             ->whereIn('status', self::CAPACITY_STATUSES)
             ->where('ends_at', '>', now()->subDay())
+            ->when($this->eventId !== null, fn ($query) => $query->whereKey($this->eventId))
             ->orderBy('starts_at')
             ->get();
     }
@@ -195,6 +203,7 @@ class TransportPlan extends Component
 
         return view('livewire.company.transport-plan', [
             'events' => $events,
+            'embedded' => $this->eventId !== null,
             'plannableIds' => $plannable->pluck('id')->all(),
             'planRows' => $plannable->mapWithKeys(fn (Event $event) => [$event->id => $this->planRows($event, $planner)])->all(),
             'readiness' => $events->mapWithKeys(fn (Event $event) => [$event->id => [

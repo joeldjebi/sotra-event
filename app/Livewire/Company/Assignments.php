@@ -23,12 +23,14 @@ use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * Espace compagnie · Exploitation · Bus & affectations : bus, chauffeur, convoyeur et terminal par mission,
- * et bus de réserve de l'événement (§ 2 CDC, profil Exploitation).
+ * Espace compagnie · Exploitation · Plan de transport et affectations, tout au même endroit pour un événement :
+ * 1. capacité et 2. départs (composant TransportPlan intégré), 3. bus, convoyeur, chauffeur et terminal par
+ * départ, bus de réserve et équipes techniques (§ 2 CDC, profil Exploitation).
  */
 class Assignments extends Component
 {
@@ -90,6 +92,12 @@ class Assignments extends Component
             $this->addError("mission.{$missionId}.{$field}", (string) collect($exception->errors())->flatten()->first());
         }
     }
+
+    /**
+     * Départs générés ou capacité modifiée dans le plan intégré : la liste des départs se redessine.
+     */
+    #[On('transport-plan-updated')]
+    public function planUpdated(): void {}
 
     /**
      * Affecte un bus libre (avec son équipage habituel) à chaque départ sans bus du sens affiché.
@@ -172,12 +180,14 @@ class Assignments extends Component
     }
 
     /**
+     * Événements à préparer : dès la proposition (capacité), jusqu'au lendemain de l'événement.
+     *
      * @return Builder<Event>
      */
     private function events()
     {
         return Event::query()
-            ->whereIn('status', [EventStatus::Accepted, EventStatus::OnSale])
+            ->whereIn('status', [EventStatus::Proposed, EventStatus::Negotiating, EventStatus::Accepted, EventStatus::OnSale])
             ->where('ends_at', '>', now()->subDay())
             ->orderBy('starts_at');
     }

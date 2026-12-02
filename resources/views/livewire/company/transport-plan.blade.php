@@ -1,5 +1,6 @@
 <div class="space-y-6">
-    {{-- Le plan en trois étapes, pour chaque événement. --}}
+    {{-- Le plan en trois étapes, pour chaque événement (rappel masqué quand le plan est intégré à la page d'affectation). --}}
+    @unless ($embedded)
     <div class="grid gap-3 sm:grid-cols-3">
         @foreach ([
             ['1', 'Capacité', 'Nombre de bus et places par bus de chaque offre, vers J-2 : la vente s\'arrête quand la capacité est atteinte.'],
@@ -15,6 +16,7 @@
             </div>
         @endforeach
     </div>
+    @endunless
 
     @forelse ($events as $event)
         @php
@@ -25,6 +27,7 @@
         @endphp
         <x-ui.card wire:key="plan-{{ $event->id }}" padding="p-0">
             {{-- En-tête de l'événement --}}
+            @unless ($embedded)
             <div class="flex flex-wrap items-start justify-between gap-3 border-b border-hairline px-6 py-5">
                 <div>
                     <h2 class="text-title-3">{{ $event->name }}</h2>
@@ -33,6 +36,7 @@
                 </div>
                 <x-ui.badge :tone="$event->status->tone()">{{ $event->status->label() }}</x-ui.badge>
             </div>
+            @endunless
 
             {{-- Étape 1 · Capacité --}}
             <form wire:submit="save({{ $event->id }})" class="border-b border-hairline px-6 py-5">
@@ -86,7 +90,7 @@
             </form>
 
             {{-- Étape 2 · Départs --}}
-            <div class="border-b border-hairline px-6 py-5">
+            <div @class(['px-6 py-5', 'border-b border-hairline' => ! $embedded])>
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-2">
                         <span @class(['grid size-6 place-items-center rounded-full text-[12px] font-semibold', 'bg-brand text-white' => $plannable, 'bg-fill text-ink-tertiary' => ! $plannable])>2</span>
@@ -138,7 +142,8 @@
                 @endif
             </div>
 
-            {{-- Étape 3 · Bus et convoyeurs --}}
+            {{-- Étape 3 · Bus et convoyeurs (dans la page d'affectation, l'étape 3 suit directement). --}}
+            @unless ($embedded)
             <div class="flex flex-wrap items-center justify-between gap-3 px-6 py-5">
                 <div class="flex items-center gap-2">
                     <span @class(['grid size-6 place-items-center rounded-full text-[12px] font-semibold', 'bg-brand text-white' => $ready['total'] > 0, 'bg-fill text-ink-tertiary' => $ready['total'] === 0])>3</span>
@@ -153,6 +158,7 @@
                     <x-ui.button variant="secondary" size="sm" :href="route('company.assignments', ['evenement' => $event->id])">{{ $this->canManage() ? 'Affecter les bus' : 'Voir les affectations' }}</x-ui.button>
                 @endif
             </div>
+            @endunless
         </x-ui.card>
     @empty
         <x-ui.card padding="p-0"><x-ui.empty-state icon="route" title="Aucun événement à préparer" description="Les événements proposés ou acceptés par votre direction commerciale apparaîtront ici." /></x-ui.card>

@@ -17,7 +17,18 @@
     @if (! $event)
         <x-ui.card padding="p-0"><x-ui.empty-state icon="bus" title="Aucun événement à affecter" description="Les événements acceptés ou en vente de votre compagnie apparaîtront ici." /></x-ui.card>
     @else
-        {{-- Onglets --}}
+        {{-- Étapes 1 et 2 : capacité et départs de cet événement. --}}
+        @can('operations.view')
+            <livewire:company.transport-plan :event-id="$event->id" :key="'plan-'.$event->id" />
+        @endcan
+
+        {{-- Étape 3 : bus et convoyeurs. --}}
+        <div class="flex items-center gap-2 pt-2">
+            <span class="grid size-6 place-items-center rounded-full bg-brand text-[12px] font-semibold text-white">3</span>
+            <h2 class="text-[17px] font-semibold tracking-tight">Bus et convoyeurs</h2>
+            <p class="text-[13px] text-ink-secondary">· choisissez le bus de chaque départ : son convoyeur habituel le suit</p>
+        </div>
+
         <x-ui.segmented label="Rubrique">
             <x-ui.segment :active="$tab === 'aller'" wire:click="$set('direction', 'aller')">Départs aller</x-ui.segment>
             <x-ui.segment :active="$tab === 'retour'" wire:click="$set('direction', 'retour')">Départs retour</x-ui.segment>
@@ -82,9 +93,7 @@
 
         @elseif ($total === 0)
             <x-ui.card padding="p-0">
-                <x-ui.empty-state icon="route" title="Aucun départ {{ mb_strtolower($directionLabel) }} pour cet événement" description="Générez d'abord les départs depuis le Plan de transport : le nombre de bus par itinéraire découle des ventes.">
-                    <x-ui.button :href="route('company.transport-plan')">Plan de transport</x-ui.button>
-                </x-ui.empty-state>
+                <x-ui.empty-state icon="route" title="Aucun départ {{ mb_strtolower($directionLabel) }} pour cet événement" description="Cliquez d'abord sur « Générer les départs » à l'étape 2 ci-dessus : le nombre de bus par itinéraire découle des ventes." />
             </x-ui.card>
         @else
             {{-- Barre d'actions --}}

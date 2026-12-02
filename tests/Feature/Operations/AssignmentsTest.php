@@ -231,3 +231,17 @@ it('place le convoyeur habituel réglé dans la flotte sur les départs déjà a
     expect($this->mission->fresh()->conveyor_id)->toBe($awa->id)
         ->and($this->mission->assignmentChanges()->where('field', 'conveyor_id')->count())->toBe(2);
 });
+
+it('réunit capacité, départs et affectation sur une seule page, sous ses deux adresses', function () {
+    foreach (['/compagnie/affectations', '/compagnie/plan-de-transport'] as $path) {
+        $this->get($path.'?evenement='.$this->event->id)
+            ->assertOk()
+            ->assertSee('Plan de transport et affectations')
+            ->assertSeeInOrder(['Capacité', 'Départs', 'Bus et convoyeurs', 'Départs aller']);
+    }
+
+    Livewire::test(TransportPlan::class, ['eventId' => $this->event->id])
+        ->assertDontSee('Affecter les bus')
+        ->call('generate', $this->event->id)
+        ->assertDispatched('transport-plan-updated');
+});
