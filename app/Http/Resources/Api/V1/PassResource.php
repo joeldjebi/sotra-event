@@ -190,8 +190,8 @@ class PassResource extends JsonResource
             'via' => $via,
             /** Date à laquelle je l'ai reçu (transfert, ou paiement de la commande). */
             'received_at' => match ($via) {
-                'transfer' => $transfer?->created_at?->toIso8601String(),
-                'purchase' => $this->order?->paid_at?->toIso8601String(),
+                'transfer' => $transfer->created_at->toIso8601String(),
+                'purchase' => $this->order->paid_at?->toIso8601String(),
                 default => null,
             },
             'offered_by' => $person($offeredBy),
