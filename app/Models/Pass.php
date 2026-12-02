@@ -172,8 +172,9 @@ class Pass extends Model
 
     /**
      * Liste « Mes Pass » de l'app pour un spectateur (GET /me/passes), telle que l'API la renvoie : `upcoming`
-     * (à venir, par défaut), `history` ou `past` (historique), `purchased` (tous les Pass qu'il a achetés, même
-     * offerts ou transférés), `all` (toute sa liste). Sert aussi à la console pour montrer exactement la même réponse.
+     * (à venir, utilisables, par défaut), `history` ou `past` (historique : tous ses achats, gardés, offerts ou
+     * transférés, plus les Pass terminés, utilisés, annulés ou remboursés), `purchased` (tous les Pass qu'il a
+     * achetés), `all` (toute sa liste). Sert aussi à la console pour montrer exactement la même réponse.
      *
      * @return Builder<Pass>
      */
@@ -184,7 +185,12 @@ class Pass extends Model
             ->visibleTo($customer)
             ->whereIn('status', PassStatus::owned())
             ->when($status === 'purchased', fn (Builder $query) => $query->whereHas('order', fn (Builder $order) => $order->withoutGlobalScopes()->where('customer_id', $customer->id)))
-            ->when(in_array($status, ['upcoming', 'history', 'past'], true), fn (Builder $query) => $query->inHistoryOf($customer, $status !== 'upcoming'))
+            ->when($status === 'upcoming', fn (Builder $query) => $query->inHistoryOf($customer, false))
+            // Historique : tous les Pass qu'il a achetés (gardés, offerts ou transférés, chacun avec son statut), plus
+            // les Pass terminés, utilisés, annulés ou remboursés qu'on lui a offerts ou partagés.
+            ->when(in_array($status, ['history', 'past'], true), fn (Builder $query) => $query->where(fn (Builder $query) => $query
+                ->where(fn (Builder $query) => $query->inHistoryOf($customer))
+                ->orWhereHas('order', fn (Builder $order) => $order->withoutGlobalScopes()->where('customer_id', $customer->id))))
             ->when($status === 'upcoming', fn (Builder $query) => $query->orderBy('id'), fn (Builder $query) => $query->orderByDesc('id'));
     }
 

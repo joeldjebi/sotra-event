@@ -224,3 +224,30 @@ it('affiche sur le site l\'onglet « Mes achats » avec les Pass transférés', 
         ->set('period', 'achats')
         ->assertSee([$transferred->code, 'Mes achats']);
 });
+
+it('historique : 2 Pass achetés dont 1 transféré, les 2 y sont, chacun avec son statut', function () {
+    $kept = buyFor($this->awa, $this->event);
+    $transferred = buyFor($this->awa, $this->event);
+    $received = buyFor($this->ibou, $this->event);
+
+    Sanctum::actingAs($this->awa, ['customer']);
+    $this->postJson("/api/v1/passes/{$transferred->code}/transfer", ['phone' => '0505050505'])->assertOk();
+
+    $history = collect($this->getJson('/api/v1/me/passes?status=history')->assertOk()->json('data'))->keyBy('code');
+
+    expect($history->keys()->sort()->values()->all())->toBe(collect([$kept->code, $transferred->code])->sort()->values()->all())
+        ->and($history[$kept->code]['ownership'])->toBe('owner')
+        ->and($history[$kept->code]['history']['reason'])->toBeNull()
+        ->and($history[$kept->code]['status_label'])->toBe('Valide')
+        ->and($history[$kept->code]['qr'])->not->toBeNull()
+        ->and($history[$transferred->code]['ownership'])->toBe('gifted')
+        ->and($history[$transferred->code]['history']['reason_label'])->toBe('Transféré')
+        ->and($history[$transferred->code]['qr'])->toBeNull();
+
+    // « À venir » : seulement le Pass gardé.
+    expect(myPassCodes($this->awa))->toBe([$kept->code]);
+
+    // Ibou : le Pass reçu est à venir ; son propre achat est aussi dans son historique.
+    expect(myPassCodes($this->ibou))->toContain($transferred->code, $received->code)
+        ->and(myPassCodes($this->ibou, 'history'))->toBe([$received->code]);
+});

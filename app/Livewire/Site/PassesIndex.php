@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Site;
 
-use App\Enums\PassStatus;
 use App\Models\Customer;
 use App\Models\Pass;
 use Illuminate\View\View;
@@ -25,20 +24,16 @@ class PassesIndex extends Component
     {
         /** @var Customer $customer */
         $customer = auth('customer')->user();
-        $past = $this->period === 'passes';
-        // « Mes achats » : tous les Pass que j'ai payés, même offerts ou transférés depuis (sans QR pour ceux-là).
-        $purchased = $this->period === 'achats';
+        // Mêmes listes que l'app (GET /me/passes) : à venir, historique (« Passés »), mes achats.
+        $status = match ($this->period) {
+            'passes' => 'history',
+            'achats' => 'purchased',
+            default => 'upcoming',
+        };
 
         return view('livewire.site.passes-index', [
             'customer' => $customer,
-            'passes' => Pass::query()
-                ->with(['event.venue', 'boardingPoint', 'holder', 'sharedWith', 'transfers'])
-                ->visibleTo($customer)
-                ->whereIn('status', PassStatus::owned())
-                ->when($purchased, fn ($query) => $query->whereHas('order', fn ($order) => $order->withoutGlobalScopes()->where('customer_id', $customer->id)))
-                ->unless($purchased, fn ($query) => $query->inHistoryOf($customer, $past))
-                ->when($past || $purchased, fn ($query) => $query->orderByDesc('id'), fn ($query) => $query->orderBy('id'))
-                ->get(),
+            'passes' => Pass::appList($customer, $status)->get(),
         ]);
     }
 }

@@ -21,7 +21,7 @@ beforeEach(function () {
     app(RefundService::class)->cancel($this->cancelled->fresh(), RefundReason::Customer);
 });
 
-it('sépare les Pass à venir de l\'historique (utilisés, transférés, annulés)', function () {
+it('met dans l\'historique tous les Pass achetés, chacun avec son statut ; « à venir » garde les utilisables', function () {
     Sanctum::actingAs($this->me, ['customer']);
 
     $this->getJson('/api/v1/me/passes')
@@ -32,7 +32,10 @@ it('sépare les Pass à venir de l\'historique (utilisés, transférés, annulé
 
     $history = collect($this->getJson('/api/v1/me/passes?status=history')->assertOk()->json('data'))->keyBy('code');
 
-    expect($history->keys()->sort()->values()->all())->toBe(collect([$this->used->code, $this->transferred->code, $this->cancelled->code])->sort()->values()->all())
+    // Historique = tous ses achats : le Pass encore valide y est aussi, sans motif (« Valide »).
+    expect($history->keys()->sort()->values()->all())->toBe(collect([$this->upcoming->code, $this->used->code, $this->transferred->code, $this->cancelled->code])->sort()->values()->all())
+        ->and($history[$this->upcoming->code]['history']['reason'])->toBeNull()
+        ->and($history[$this->upcoming->code]['status_label'])->toBe('Valide')
         ->and($history[$this->used->code]['history']['reason'])->toBe('used')
         ->and($history[$this->cancelled->code]['history']['reason'])->toBe('refunded')
         ->and($history[$this->transferred->code]['history'])->toMatchArray(['reason' => 'transferred', 'reason_label' => 'Transféré'])
@@ -40,7 +43,7 @@ it('sépare les Pass à venir de l\'historique (utilisés, transférés, annulé
         ->and($history[$this->transferred->code]['qr_token'])->toBeNull();
 
     // « past » reste accepté ; une valeur inconnue est refusée.
-    $this->getJson('/api/v1/me/passes?status=past')->assertOk()->assertJsonCount(3, 'data');
+    $this->getJson('/api/v1/me/passes?status=past')->assertOk()->assertJsonCount(4, 'data');
     $this->getJson('/api/v1/me/passes?status=autre')->assertUnprocessable();
 });
 
@@ -60,5 +63,5 @@ it('montre l\'historique sur le site', function () {
     $this->actingAs($this->me, 'customer');
 
     Livewire::test(PassesIndex::class)->assertSee($this->upcoming->code)->assertDontSee($this->used->code)
-        ->set('period', 'passes')->assertSee($this->used->code)->assertSee($this->transferred->code)->assertDontSee($this->upcoming->code);
+        ->set('period', 'passes')->assertSee($this->used->code)->assertSee($this->transferred->code)->assertSee($this->upcoming->code);
 });

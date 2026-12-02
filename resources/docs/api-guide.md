@@ -121,10 +121,12 @@ Numéros acceptés : numéro ivoirien à 10 chiffres (`0707070707`, `07 07 07 07
 
 | Onglet | Appel | Contenu |
 |---|---|---|
-| À venir | `GET /me/passes` (ou `?status=upcoming`) | Pass encore utilisables : les miens, ceux partagés avec moi, ceux que j'ai achetés pour quelqu'un (sans QR) |
-| Historique | `GET /me/passes?status=history` | Pass **utilisés**, **transférés** à quelqu'un d'autre, **annulés**, **remboursés** ou d'un **événement terminé**, les plus récents d'abord |
+| À venir | `GET /me/passes` (ou `?status=upcoming`) | Pass encore utilisables, avec QR : les miens et ceux partagés avec moi |
+| Historique | `GET /me/passes?status=history` | **Tous les Pass que j'ai achetés** (gardés, offerts ou transférés), chacun avec son statut, plus les Pass **utilisés**, **annulés**, **remboursés** ou d'un **événement terminé**, les plus récents d'abord |
 
-Chaque Pass contient `history` : `reason` (`used`, `transferred`, `cancelled`, `refunded`, `event_ended`, ou `null` s'il est à venir), `reason_label` (prêt à afficher), `outbound_scanned_at` et `return_scanned_at` (heures de montée), et pour un Pass que j'ai transféré `transferred_to` (`name`, `phone`) et `transferred_at`. Un Pass transféré n'a plus de QR chez moi.
+Chaque Pass contient `history` : `reason` (`used`, `transferred`, `gifted` acheté pour quelqu'un, `cancelled`, `refunded`, `event_ended`, ou `null` s'il est encore valide), `reason_label` (prêt à afficher), `outbound_scanned_at` et `return_scanned_at` (heures de montée), et pour un Pass que j'ai transféré `transferred_to` (`name`, `phone`) et `transferred_at`. Dans l'historique, afficher sur chaque Pass son statut : `reason_label` s'il est renseigné (« Transféré », « Offert », « Utilisé »…), sinon `status_label` (« Valide »). Un Pass transféré ou offert n'a plus de QR chez moi.
+
+Exemple : un spectateur achète 2 Pass et en transfère 1. Son historique contient **les 2** : le premier `ownership: owner`, `history.reason: null`, « Valide », avec QR ; le second `ownership: gifted`, `history.reason: transferred`, « Transféré à {nom} », sans QR. Dans « À venir », seul le premier apparaît.
 
 Ne jamais considérer un paiement comme réussi à partir du retour de l'écran de paiement : seul `GET /orders/{order}/payment-status` fait foi (statut relu chez l'agrégateur par le serveur). En local et en recette sans agrégateur (pilote simulé), `instructions.simulator_url` ouvre une page pour accepter ou refuser le paiement ; avec FineoPay, ce champ vaut `null`.
 
@@ -320,6 +322,7 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 02/12/2026 | `gift.via` (`transfer` ou `purchase`) et `gift.received_at` : distinguer un Pass **transféré** d'un Pass **acheté pour moi**, et savoir quand je l'ai reçu. |
 | 02/12/2026 | `GET /me/passes?status=purchased` : **tous les Pass que j'ai achetés**, même offerts ou transférés depuis (ceux que je ne détiens plus : `ownership: gifted`, sans QR) ; `status=all` : toute ma liste (à venir et historique). |
 | 02/12/2026 | **Historique** : les Pass **achetés pour quelqu'un d'autre** y sont aussi (comme les Pass transférés), avec `history.reason: gifted` (« Offert ») ; ils ne sont plus dans « À venir » de l'acheteur. |
+| 02/12/2026 | **Historique = tous mes achats** : `GET /me/passes?status=history` contient **tous les Pass que j'ai achetés** (gardés, offerts, transférés), chacun avec son statut, plus les Pass terminés. Exemple : 2 Pass achetés dont 1 transféré → 2 Pass dans l'historique, l'un `ownership: owner` (`history.reason: null`, « Valide », avec QR), l'autre `ownership: gifted` (`history.reason: transferred`, sans QR). « À venir » ne change pas. |
 | 01/12/2026 | **Wallet** : champ `wallet` (`apple_url`, `google_url`) dans chaque Pass, pour ajouter le Pass à Apple Wallet ou Google Wallet (même QR que l'application). |
 | 01/12/2026 | **Partager un Pass** : `POST /passes/{pass}/share` et `DELETE /passes/{pass}/share` ; champs `ownership` et `sharing` dans chaque Pass ; `GET /me/passes` inclut les Pass partagés avec moi. Nouveaux codes `PASS_NOT_SHAREABLE` et `PASS_NOT_OWNED`. |
 | 01/12/2026 | Renvoi du code SMS : `OTP_RESEND_TOO_SOON` (429) renvoie désormais `retry_after` (secondes restantes) et l'en-tête `Retry-After` ; afficher un compte à rebours sur « Renvoyer le code ». |

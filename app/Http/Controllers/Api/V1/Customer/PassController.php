@@ -28,12 +28,12 @@ class PassController extends Controller
     /**
      * Mes Pass : à venir (par défaut), historique, achetés par moi, ou tous.
      *
-     * `status=upcoming` (par défaut) : Pass à venir, encore utilisables. `status=history` : historique, avec le motif
-     * dans `history.reason` : Pass utilisés (`used`), transférés à quelqu'un d'autre (`transferred`), achetés pour
-     * quelqu'un d'autre (`gifted`), annulés (`cancelled`), remboursés (`refunded`) ou d'un événement terminé (`event_ended`). `status=past` reste accepté
-     * (même chose que `history`). `status=purchased` : **tous les Pass que j'ai achetés**, même offerts ou transférés
-     * depuis (`ownership: gifted`, sans QR, pour ceux que je ne détiens plus). `status=all` : tous les Pass de ma
-     * liste (à venir et historique). Les plus récents d'abord, sauf « à venir » (par ordre d'achat).
+     * `status=upcoming` (par défaut) : Pass à venir, encore utilisables (avec QR). `status=history` : historique,
+     * **tous les Pass que j'ai achetés** (gardés, offerts ou transférés, chacun avec son statut) plus les Pass terminés,
+     * utilisés, annulés ou remboursés ; `history.reason` dit pourquoi un Pass n'est plus utilisable (`used`,
+     * `transferred`, `gifted` acheté pour quelqu'un, `cancelled`, `refunded`, `event_ended`) et vaut `null` pour un
+     * Pass encore valide. `status=past` reste accepté (même chose que `history`). `status=purchased` : tous les Pass
+     * que j'ai achetés. `status=all` : toute ma liste. Les plus récents d'abord, sauf « à venir » (ordre d'achat).
      */
     public function index(Request $request): AnonymousResourceCollection
     {
