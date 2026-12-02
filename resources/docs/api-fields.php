@@ -212,7 +212,7 @@ return [
         'boarding_point_id' => ['Identifiant du point d’embarquement choisi.', 1],
         'quantity' => ['Nombre de Pass (d\'une ligne, ou total de la commande), 10 au plus par commande.', 2],
         'items' => ['Lignes de la commande : chaque ligne a son point de montée, son offre, son type de Pass et sa quantité (plusieurs Pass différents en une seule commande).'],
-        'offer_label' => ['Nom de l\'offre, prêt à afficher.', 'Premium'],
+        'offer_label' => ['Nom de l\'offre, prêt à afficher.', 'Standard'],
         'pass_type_label' => ['Type de Pass, prêt à afficher.', 'Aller-retour'],
         'beneficiary_phone' => ['Facultatif : numéro à qui offrir directement les Pass.', '0505050505'],
         'accept_terms' => ['**Obligatoire pour réserver** : `true` quand le spectateur a coché « J’accepte les CGV et la politique de confidentialité ». Ignoré par le devis.', true],
