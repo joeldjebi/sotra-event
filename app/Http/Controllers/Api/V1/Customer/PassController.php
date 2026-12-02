@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api\V1\Customer;
 use App\Actions\Passes\ChooseBoardingStop;
 use App\Actions\Passes\SharePass;
 use App\Actions\Passes\TransferPass;
-use App\Enums\PassStatus;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\PassResource;
@@ -30,8 +29,8 @@ class PassController extends Controller
      * Mes Pass : à venir (par défaut), historique, achetés par moi, ou tous.
      *
      * `status=upcoming` (par défaut) : Pass à venir, encore utilisables. `status=history` : historique, avec le motif
-     * dans `history.reason` : Pass utilisés (`used`), transférés à quelqu'un d'autre (`transferred`), annulés
-     * (`cancelled`), remboursés (`refunded`) ou d'un événement terminé (`event_ended`). `status=past` reste accepté
+     * dans `history.reason` : Pass utilisés (`used`), transférés à quelqu'un d'autre (`transferred`), achetés pour
+     * quelqu'un d'autre (`gifted`), annulés (`cancelled`), remboursés (`refunded`) ou d'un événement terminé (`event_ended`). `status=past` reste accepté
      * (même chose que `history`). `status=purchased` : **tous les Pass que j'ai achetés**, même offerts ou transférés
      * depuis (`ownership: gifted`, sans QR, pour ceux que je ne détiens plus). `status=all` : tous les Pass de ma
      * liste (à venir et historique). Les plus récents d'abord, sauf « à venir » (par ordre d'achat).
@@ -39,17 +38,8 @@ class PassController extends Controller
     public function index(Request $request): AnonymousResourceCollection
     {
         $request->validate(['status' => ['nullable', 'in:upcoming,history,past,purchased,all']]);
-        $status = (string) $request->query('status', 'upcoming');
-        $customer = $this->customer($request);
 
-        $passes = Pass::query()
-            ->with(['event.venue', 'event.dropZones', 'boardingPoint.stops', 'boardingStop.boardingPoint', 'outboundMission', 'holder', 'sharedWith', 'transfers.to', 'scans', 'order'])
-            ->visibleTo($customer)
-            ->whereIn('status', PassStatus::owned())
-            ->when($status === 'purchased', fn ($query) => $query->whereHas('order', fn ($order) => $order->withoutGlobalScopes()->where('customer_id', $customer->id)))
-            ->when(in_array($status, ['upcoming', 'history', 'past'], true), fn ($query) => $query->inHistoryOf($customer, $status !== 'upcoming'))
-            ->when($status === 'upcoming', fn ($query) => $query->orderBy('id'), fn ($query) => $query->orderByDesc('id'))
-            ->get();
+        $passes = Pass::appList($this->customer($request), (string) $request->query('status', 'upcoming'))->get();
 
         return PassResource::collection($passes);
     }

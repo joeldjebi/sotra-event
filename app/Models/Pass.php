@@ -171,8 +171,27 @@ class Pass extends Model
     }
 
     /**
+     * Liste « Mes Pass » de l'app pour un spectateur (GET /me/passes), telle que l'API la renvoie : `upcoming`
+     * (à venir, par défaut), `history` ou `past` (historique), `purchased` (tous les Pass qu'il a achetés, même
+     * offerts ou transférés), `all` (toute sa liste). Sert aussi à la console pour montrer exactement la même réponse.
+     *
+     * @return Builder<Pass>
+     */
+    public static function appList(Customer $customer, string $status = 'upcoming'): Builder
+    {
+        return self::query()
+            ->with(['event.venue', 'event.dropZones', 'boardingPoint.stops', 'boardingStop.boardingPoint', 'outboundMission', 'holder', 'sharedWith', 'transfers.to', 'scans', 'order'])
+            ->visibleTo($customer)
+            ->whereIn('status', PassStatus::owned())
+            ->when($status === 'purchased', fn (Builder $query) => $query->whereHas('order', fn (Builder $order) => $order->withoutGlobalScopes()->where('customer_id', $customer->id)))
+            ->when(in_array($status, ['upcoming', 'history', 'past'], true), fn (Builder $query) => $query->inHistoryOf($customer, $status !== 'upcoming'))
+            ->when($status === 'upcoming', fn (Builder $query) => $query->orderBy('id'), fn (Builder $query) => $query->orderByDesc('id'));
+    }
+
+    /**
      * « Historique » (true) ou « À venir » (false) d'un spectateur : sont dans l'historique les Pass d'un événement
-     * terminé, entièrement utilisés, annulés ou remboursés, et ceux qu'il a transférés à quelqu'un d'autre.
+     * terminé, entièrement utilisés, annulés ou remboursés, ceux qu'il a transférés à quelqu'un d'autre et ceux qu'il
+     * a achetés pour quelqu'un d'autre (offerts à l'achat) : il les voit encore, mais ne peut plus s'en servir.
      *
      * @param  Builder<Pass>  $query
      */
@@ -182,7 +201,10 @@ class Pass extends Model
             ->whereHas('event', fn (Builder $event) => $event->withoutGlobalScopes()->where('ends_at', '<', now()))
             ->orWhereIn('status', [PassStatus::Completed, PassStatus::Cancelled, PassStatus::Refunded])
             ->orWhere(fn (Builder $query) => $query->where('holder_id', '!=', $customer->id)
-                ->whereHas('transfers', fn (Builder $transfer) => $transfer->where('from_customer_id', $customer->id)));
+                ->whereHas('transfers', fn (Builder $transfer) => $transfer->where('from_customer_id', $customer->id)))
+            ->orWhere(fn (Builder $query) => $query->where('holder_id', '!=', $customer->id)
+                ->where(fn (Builder $query) => $query->whereNull('shared_with_id')->orWhere('shared_with_id', '!=', $customer->id))
+                ->whereHas('order', fn (Builder $order) => $order->withoutGlobalScopes()->where('customer_id', $customer->id)));
 
         $history ? $query->where($condition) : $query->whereNot($condition);
     }
@@ -194,6 +216,8 @@ class Pass extends Model
     {
         return match (true) {
             $this->holder_id !== $customer->id && $this->transfers->contains('from_customer_id', $customer->id) => 'transferred',
+            // Acheté pour quelqu'un d'autre : il le voit, sans pouvoir s'en servir.
+            $this->holder_id !== $customer->id && $this->shared_with_id !== $customer->id && $this->order->customer_id === $customer->id => 'gifted',
             $this->status === PassStatus::Refunded => 'refunded',
             $this->status === PassStatus::Cancelled => 'cancelled',
             $this->status === PassStatus::Completed => 'used',

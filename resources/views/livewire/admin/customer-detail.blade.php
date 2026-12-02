@@ -83,6 +83,7 @@
                 'remboursements' => 'Remboursements ('.$refunds->count().')',
                 'reclamations' => 'Réclamations et avis ('.($complaints->count() + $reviews->count()).')',
                 'messages' => 'Messages ('.($sms->count() + $notifications->count()).')',
+                'api' => 'Réponse de l\'app',
             ] as $value => $label)
                 <x-ui.segment wire:key="tab-{{ $value }}" :active="$tab === $value" wire:click="$set('tab', '{{ $value }}')">{{ $label }}</x-ui.segment>
             @endforeach
@@ -291,6 +292,27 @@
                 <tr><td colspan="4"><x-ui.empty-state icon="star" title="Aucun avis" description="" /></td></tr>
             @endforelse
         </x-ui.table>
+    @elseif ($tab === 'api')
+        <x-ui.card>
+            <div x-data="{ copied: false }" class="space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="font-mono text-[15px] font-semibold">GET /api/v1/me/passes?status={{ $appListStatus }}</h2>
+                        <p class="text-[13px] text-ink-secondary">Exactement la réponse que l'app de ce spectateur reçoit (même requête que l'API). Secrets du QR masqués.</p>
+                    </div>
+                    <x-ui.segmented label="Vue">
+                        @foreach (['history' => 'Historique', 'upcoming' => 'À venir', 'purchased' => 'Mes achats', 'all' => 'Tout'] as $value => $label)
+                            <x-ui.segment wire:key="app-list-{{ $value }}" :active="$appListStatus === $value" wire:click="$set('appListStatus', '{{ $value }}')">{{ $label }}</x-ui.segment>
+                        @endforeach
+                    </x-ui.segmented>
+                </div>
+                <div class="flex items-center justify-between">
+                    <p class="text-[13px] text-ink-secondary">{{ count(json_decode($appListJson, true)['data'] ?? []) }} Pass dans la réponse</p>
+                    <button type="button" class="text-[13px] font-medium text-brand-text hover:underline" x-on:click="navigator.clipboard.writeText($refs.list.innerText); copied = true; setTimeout(() => copied = false, 2000)" x-text="copied ? 'Copié' : 'Copier le JSON'">Copier le JSON</button>
+                </div>
+                <pre x-ref="list" class="max-h-[70vh] overflow-auto rounded-xl bg-fill-subtle p-4 font-mono text-[12px] leading-relaxed whitespace-pre text-ink ring-1 ring-hairline">{{ $appListJson }}</pre>
+            </div>
+        </x-ui.card>
     @else
         <div class="grid gap-6 lg:grid-cols-2">
             <x-ui.card>

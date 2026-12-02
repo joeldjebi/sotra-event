@@ -31,9 +31,12 @@ it('montre le Pass offert à l\'acheteur, sans QR ni action, et au bénéficiair
     expect($this->pass->holder_id)->toBe($this->beneficiary->id);
 
     Sanctum::actingAs($this->buyer, ['customer']);
-    $this->getJson('/api/v1/me/passes')
+    // Acheté pour quelqu'un d'autre : dans l'historique de l'acheteur (motif « Offert »), plus dans « À venir ».
+    $this->getJson('/api/v1/me/passes')->assertOk()->assertJsonCount(0, 'data');
+    $this->getJson('/api/v1/me/passes?status=history')
         ->assertOk()
         ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.history.reason', 'gifted')
         ->assertJsonPath('data.0.ownership', 'gifted')
         ->assertJsonPath('data.0.qr_token', null)
         ->assertJsonPath('data.0.public_url', null)
@@ -77,7 +80,8 @@ it('garde le Pass dans l\'historique de la personne qui l\'a transféré, sans Q
 it('affiche le Pass offert sur le site : sans QR chez l\'acheteur, « offert par » chez le bénéficiaire', function () {
     $this->actingAs($this->buyer, 'customer');
 
-    Livewire::test(PassesIndex::class)->assertSee($this->pass->code)->assertSee('Offert à');
+    Livewire::test(PassesIndex::class)->assertDontSee($this->pass->code);
+    Livewire::test(PassesIndex::class)->set('period', 'passes')->assertSee($this->pass->code)->assertSee('Offert à');
     Livewire::test(PassShow::class, ['pass' => $this->pass])
         ->assertSee('Pass offert')
         ->assertSee('vous ne pouvez plus le faire scanner')

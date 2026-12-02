@@ -54,7 +54,11 @@ beforeEach(function () {
 it('acheté pour quelqu\'un : l\'acheteur le voit toujours dans ses Pass, sans QR, et ne peut ni l\'offrir, ni le partager, ni l\'annuler', function () {
     $pass = buyFor($this->awa, $this->event, '0505050505');
 
-    expect(myPassCodes($this->awa))->toContain($pass->code);
+    // Dans l'historique de l'acheteur (motif « Offert »), plus dans « À venir ».
+    expect(myPassCodes($this->awa))->not->toContain($pass->code)
+        ->and(myPassCodes($this->awa, 'history'))->toContain($pass->code);
+    Sanctum::actingAs($this->awa, ['customer']);
+    $this->getJson('/api/v1/me/passes?status=history')->assertJsonPath('data.0.history.reason', 'gifted')->assertJsonPath('data.0.history.reason_label', 'Offert');
 
     Sanctum::actingAs($this->awa, ['customer']);
     $this->getJson("/api/v1/passes/{$pass->code}")->assertOk()

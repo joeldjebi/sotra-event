@@ -56,6 +56,10 @@ class CustomerDetail extends Component
 
     public string $apiJson = '';
 
+    /** Vue de « Mes Pass » montrée dans l'onglet « Réponse de l'app » (paramètre status de GET /me/passes). */
+    #[Url(as: 'vue', except: 'history')]
+    public string $appListStatus = 'history';
+
     public bool $showEdit = false;
 
     public string $firstName = '';
@@ -109,6 +113,18 @@ class CustomerDetail extends Component
 
         $this->apiJson = (string) json_encode(['data' => $data], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $this->showApi = true;
+    }
+
+    /**
+     * Réponse exacte de GET /me/passes?status=… pour ce spectateur (même requête que l'API), secrets du QR masqués.
+     */
+    private function appListJson(Customer $customer): string
+    {
+        $request = Request::create('/api/v1/me/passes', 'GET', ['status' => $this->appListStatus]);
+        $request->setUserResolver(fn () => $customer);
+        $passes = PassResource::collection(Pass::appList($customer, $this->appListStatus)->get())->resolve($request);
+
+        return (string) json_encode(['data' => array_map(fn (array $pass): array => $this->maskSecrets($pass), $passes)], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     /**
@@ -284,7 +300,7 @@ class CustomerDetail extends Component
     public function render(): View
     {
         $customer = Customer::query()->withCount(['tokens', 'pushDevices'])->findOrFail($this->customerId);
-        $tabs = ['resume', 'commandes', 'pass', 'transferts', 'remboursements', 'reclamations', 'messages'];
+        $tabs = ['resume', 'commandes', 'pass', 'transferts', 'remboursements', 'reclamations', 'messages', 'api'];
         $this->tab = in_array($this->tab, $tabs, true) ? $this->tab : 'resume';
 
         $orders = $customer->orders()
@@ -311,7 +327,10 @@ class CustomerDetail extends Component
 
         $paidOrders = $orders->where('status', OrderStatus::Paid);
 
+        $this->appListStatus = in_array($this->appListStatus, ['upcoming', 'history', 'purchased', 'all'], true) ? $this->appListStatus : 'history';
+
         return view('livewire.admin.customer-detail', [
+            'appListJson' => $this->tab === 'api' ? $this->appListJson($customer) : null,
             'customer' => $customer,
             'orders' => $orders,
             'passes' => $passes,

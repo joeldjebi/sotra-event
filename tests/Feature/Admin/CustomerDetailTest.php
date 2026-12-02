@@ -18,6 +18,7 @@ use App\Livewire\Admin\MobileUsersTable;
 use App\Models\AuditLog;
 use App\Models\Customer;
 use App\Models\Staff;
+use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -212,4 +213,27 @@ it('affiche la réponse de l\'API que l\'app du spectateur reçoit pour chaque P
     // Un Pass qu'il ne voit pas dans l'app n'est pas affiché.
     $other = paidOrder($this->event, 1)->passes->first();
     Livewire::test(CustomerDetail::class, ['customerId' => $this->friend->id])->call('showApiResponse', 'pass', $other->id)->assertNotFound();
+});
+
+it('montre dans l\'onglet « Réponse de l\'app » la même réponse que GET /me/passes pour ce spectateur', function () {
+    $transferred = $this->order->passes->first()->fresh();
+
+    $component = Livewire::test(CustomerDetail::class, ['customerId' => $this->customer->id])
+        ->set('tab', 'api')
+        ->assertSee('GET /api/v1/me/passes?status=history');
+
+    // Comparaison avec l'API réelle appelée par le spectateur (hors secrets masqués).
+    $strip = fn (array $pass) => collect($pass)->except(['qr_token', 'qr', 'public_url', 'wallet'])->all();
+    $console = collect(json_decode($component->viewData('appListJson'), true)['data'])->map($strip)->all();
+    Sanctum::actingAs($this->customer, ['customer']);
+    $api = collect($this->getJson('/api/v1/me/passes?status=history')->json('data'))->map($strip)->all();
+
+    expect($console)->toBe($api)
+        ->and(collect($console)->pluck('code'))->toContain($transferred->code);
+
+    // Autres vues, et secrets masqués.
+    $this->actingAs(userWithRole(Role::SuperAdmin));
+    $upcoming = Livewire::test(CustomerDetail::class, ['customerId' => $this->customer->id])->set('tab', 'api')->set('appListStatus', 'upcoming');
+    $json = $upcoming->viewData('appListJson');
+    expect($json)->toContain('… (masqué)')->not->toContain((string) $this->order->passes->last()->fresh()->qr_secret);
 });

@@ -65,7 +65,7 @@ class PassResource extends JsonResource
             'ownership' => $role,
             'gift' => $this->gift($gifted),
             'sharing' => $this->sharing($role),
-            /** Historique : motif (`null` si le Pass est à venir), heures de scan, transfert que j'ai fait. */
+            /** Historique : motif (`null` si le Pass est à venir : `used`, `transferred`, `gifted` acheté pour quelqu'un, `cancelled`, `refunded`, `event_ended`), heures de scan, transfert que j'ai fait. */
             'history' => $this->history($viewer instanceof Customer ? $viewer : null),
             'transferable' => $isOwner && $this->isTransferable(),
             'cancellation' => $this->cancellation($role),
@@ -124,6 +124,7 @@ class PassResource extends JsonResource
             'reason_label' => match ($reason) {
                 'used' => 'Utilisé',
                 'transferred' => 'Transféré',
+                'gifted' => 'Offert',
                 'cancelled' => 'Annulé',
                 'refunded' => 'Remboursé',
                 'event_ended' => 'Événement terminé',
