@@ -173,3 +173,15 @@ it('retire une ligne du panier', function () {
         ->call('removeFromCart', 0)
         ->assertSee('Ma commande · 1 Pass');
 });
+
+it('répond en français avec un code stable quand l\'événement n\'existe pas ou n\'est pas en vente', function () {
+    $this->postJson('/api/v1/orders', ['event_id' => 999999, 'items' => [
+        ['boarding_point_id' => $this->yopougon->id, 'offer' => 'standard', 'pass_type' => 'aller_retour', 'quantity' => 1],
+    ], 'accept_terms' => true])
+        ->assertNotFound()
+        ->assertJsonPath('code', 'EVENT_NOT_FOUND')
+        ->assertJsonPath('message', 'Événement introuvable ou pas en vente sur l\'application : prenez son identifiant dans GET /events.');
+
+    $this->getJson('/api/v1/orders/CMD-INCONNUE')->assertNotFound()->assertJsonPath('code', 'ORDER_NOT_FOUND');
+    $this->getJson('/api/v1/adresse-inexistante')->assertNotFound()->assertJsonPath('code', 'NOT_FOUND');
+});

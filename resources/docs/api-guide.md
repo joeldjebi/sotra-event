@@ -258,6 +258,10 @@ Une erreur a toujours un `message` lisible, à afficher tel quel.
 | `CAPACITY_REACHED` | 409 | Plus assez de places dans cette offre : afficher « complet ». |
 | `ORDER_NOT_PAYABLE` | 422 | Commande expirée ou déjà payée : recommencer la réservation. |
 | `INVALID_MSISDN` | 422 | Numéro Mobile Money invalide. |
+| `EVENT_NOT_FOUND` | 404 | Événement inexistant, pas en vente ou pas ouvert à l'application : reprendre son `id` dans `GET /events`. |
+| `ORDER_NOT_FOUND` | 404 | Référence de commande inconnue (ou commande d'un autre compte). |
+| `PASS_NOT_FOUND` | 404 | Code de Pass inconnu (ou Pass d'un autre compte). |
+| `NOT_FOUND` | 404 | Adresse inconnue, ou élément qui n'appartient pas à ce compte. |
 | `PAYMENT_METHOD_UNAVAILABLE` | 422 | Moyen de paiement non proposé : reprendre la liste `GET /payment-methods`. |
 | `PAYMENT_PROVIDER_UNAVAILABLE` | 502 | L'agrégateur de paiement ne répond pas : proposer de réessayer. |
 | `PASS_NOT_OWNED` | 403 | Ce Pass n'appartient pas au spectateur connecté (ou action réservée au détenteur d'un Pass partagé). |
@@ -289,6 +293,7 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 01/12/2026 | Paiement FineoPay : la confirmation peut prendre **jusqu'à environ 7 minutes** (vérification automatique toutes les 5 minutes). Suivre `GET /orders/{order}` toutes les 5 s pendant 2 min puis toutes les 30 s jusqu'à 10 min ; ne proposer un nouveau paiement qu'après `echouee`. |
 | 02/12/2026 | **Retour de paiement et statut immédiat** : FineoPay renvoie la vue web sur `https://<domaine>/paiement/retour/PAY-…` à la fin du paiement (la fermer, ne pas croire son `status`). Nouvel appel `GET /orders/{order}/payment-status` : statut vérifié aussitôt chez FineoPay, `state` = `pending`, `paid`, `failed` ou `expired`, à appeler toutes les 3 s. Voir « Processus de paiement », étapes 3 et 4 ; le menu suit désormais l’ordre d’implémentation (étapes 1 à 4, puis annexes). |
 | 02/12/2026 | **Plusieurs Pass différents dans une commande** : `POST /orders` et `POST /orders/quote` acceptent `items` (une ligne par point de montée, offre et type de Pass, 10 Pass au total), payés en une fois. Tout ou rien sur la capacité. Les réponses de commande et de devis contiennent `items` ; `offer`, `pass_type`, `unit_price` à la racine désignent la première ligne, `quantity` le total. L'ancien format à une ligne reste accepté. Voir « Processus de paiement », étape 1. |
+| 02/12/2026 | **Erreurs 404 en français** avec un `code` : `EVENT_NOT_FOUND`, `ORDER_NOT_FOUND`, `PASS_NOT_FOUND`, `NOT_FOUND` (plus de message technique « No query results for model »). |
 | 01/12/2026 | **Wallet** : champ `wallet` (`apple_url`, `google_url`) dans chaque Pass, pour ajouter le Pass à Apple Wallet ou Google Wallet (même QR que l'application). |
 | 01/12/2026 | **Partager un Pass** : `POST /passes/{pass}/share` et `DELETE /passes/{pass}/share` ; champs `ownership` et `sharing` dans chaque Pass ; `GET /me/passes` inclut les Pass partagés avec moi. Nouveaux codes `PASS_NOT_SHAREABLE` et `PASS_NOT_OWNED`. |
 | 01/12/2026 | Renvoi du code SMS : `OTP_RESEND_TOO_SOON` (429) renvoie désormais `retry_after` (secondes restantes) et l'en-tête `Retry-After` ; afficher un compte à rebours sur « Renvoyer le code ». |
