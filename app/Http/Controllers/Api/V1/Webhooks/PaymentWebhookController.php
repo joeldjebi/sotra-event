@@ -17,7 +17,7 @@ use Illuminate\Http\Request;
 class PaymentWebhookController extends Controller
 {
     /**
-     * Étape 4 · Confirmation du paiement par FineoPay (serveur à serveur).
+     * Côté serveur · Confirmation par FineoPay (rien à appeler par l'app).
      *
      * Appelée par FineoPay, jamais par les applications : jeton vérifié, montant comparé, commande payée et Pass émis.
      * Le serveur vérifie aussi lui-même les transactions FineoPay toutes les 5 minutes, si cette notification n'arrive pas.

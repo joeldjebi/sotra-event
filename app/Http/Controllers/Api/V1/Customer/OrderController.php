@@ -80,9 +80,9 @@ class OrderController extends Controller
     }
 
     /**
-     * Détail d'une commande.
+     * Annexe · Détail d'une commande.
      *
-     * Pour suivre le paiement, préférer `GET /orders/{order}/payment-status` (étape 5), qui vérifie le statut chez
+     * Pour suivre le paiement, utiliser `GET /orders/{order}/payment-status` (étape 4), qui vérifie le statut chez
      * FineoPay. La confirmation peut prendre jusqu'à quelques minutes. `data.status` :
      * `en_attente_paiement` (attendre, sans proposer de nouveau paiement), `payee` (Pass émis, codes dans
      * `data.passes` : ouvrir « Mes Pass »), `echouee` (payer de nouveau, étape 2), `expiree` (recommencer à
@@ -97,13 +97,13 @@ class OrderController extends Controller
     }
 
     /**
-     * Étape 5 · Suivre le paiement : statut vérifié tout de suite chez FineoPay.
+     * Étape 4 · Suivre le paiement jusqu'au succès ou à l'échec (statut vérifié chez FineoPay).
      *
      * À appeler dès que la vue web arrive sur l'adresse de retour `https://<domaine>/paiement/retour/PAY-…`
      * (fin du paiement sur FineoPay : fermer la vue), ou dès sa fermeture, puis toutes les 3 secondes tant que
      * `state` vaut `pending` (2 minutes au plus, ensuite toutes les 30 secondes). Le serveur relit le statut chez
      * FineoPay (au plus toutes les 10 secondes) sans attendre le callback. `state` : `pending` (attendre),
-     * `paid` (Pass émis : ouvrir `GET /me/passes`), `failed` (refusé ou annulé : proposer de payer de nouveau,
+     * `paid` (Pass émis : étape 5, `GET /me/passes`), `failed` (refusé ou annulé : proposer de payer de nouveau,
      * `POST /orders/{order}/pay`), `expired` (délai dépassé : recommencer la commande).
      */
     #[Group(self::PAYMENT_GROUP, self::PAYMENT_GROUP_DESCRIPTION, weight: 3)]
@@ -140,11 +140,12 @@ class OrderController extends Controller
     }
 
     /**
-     * Étape 2 · Lancer le paiement : lien de la page FineoPay.
+     * Étapes 2 et 3 · Lancer le paiement, puis ouvrir la page FineoPay dans une vue web.
      *
-     * Sans corps. Ouvrir `data.instructions.redirect_url` dans une vue web : le spectateur y choisit Orange Money, MTN,
-     * Moov, Wave ou la carte. La fermeture de cette page ne dit rien du résultat : passer à l'étape 5. `{order}` :
-     * référence `CMD-…` de l'étape 1. Erreurs : **502** `PAYMENT_PROVIDER_UNAVAILABLE` (réessayer), **422**
+     * Sans corps. Étape 3 : ouvrir `data.instructions.redirect_url` dans une vue web ; le spectateur y choisit Orange
+     * Money, MTN, Moov, Wave ou la carte. À la fin, FineoPay charge `https://<domaine>/paiement/retour/PAY-…` dans la
+     * vue web : la fermer dès cette adresse (ou dès que le spectateur la ferme) et passer à l'étape 4, sans croire le
+     * `status` de l'adresse. `{order}` : référence `CMD-…` de l'étape 1. Erreurs : **502** `PAYMENT_PROVIDER_UNAVAILABLE` (réessayer), **422**
      * `ORDER_NOT_PAYABLE` (recommencer à l'étape 1).
      */
     #[Group(self::PAYMENT_GROUP, self::PAYMENT_GROUP_DESCRIPTION, weight: 3)]
@@ -167,7 +168,7 @@ class OrderController extends Controller
     }
 
     /**
-     * Moyens de paiement (un seul avec FineoPay).
+     * Annexe · Moyens de paiement (un seul avec FineoPay, facultatif).
      *
      * Moyens proposés par l'agrégateur en service. `method` est la valeur à envoyer dans `POST /orders/{order}/pay` ;
      * `requires_msisdn` indique s'il faut aussi demander le numéro Mobile Money qui paie (`msisdn`). Avec un seul

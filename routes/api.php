@@ -53,15 +53,16 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('events/{event}', [EventController::class, 'show'])->whereNumber('event')->middleware('cache.public')->name('events.show');
     Route::get('events/{event}/boarding-points', [EventController::class, 'boardingPoints'])->whereNumber('event')->middleware('cache.public')->name('events.boarding-points');
     Route::get('events/{event}/offers', [EventController::class, 'offers'])->whereNumber('event')->middleware('cache.public')->name('events.offers');
-    Route::get('payment-methods', [OrderController::class, 'paymentMethods'])->middleware('cache.public')->name('payment-methods');
 
     // Spectateur connecté
     Route::middleware(['auth:sanctum', 'abilities:'.TokenAbility::Customer->value])->group(function () {
-        Route::post('orders/quote', [OrderController::class, 'quote'])->name('orders.quote');
         Route::post('orders', [OrderController::class, 'store'])->middleware('throttle:30,1,orders.store')->name('orders.store');
+        // Ordre du menu « Processus de paiement » de la documentation : étapes 1, 2, 4, puis annexes.
         Route::post('orders/{order}/pay', [OrderController::class, 'pay'])->middleware('throttle:10,1,orders.pay')->name('orders.pay');
-        Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
         Route::get('orders/{order}/payment-status', [OrderController::class, 'paymentStatus'])->middleware('throttle:40,1,orders.payment-status')->name('orders.payment-status');
+        Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+        // Devis (rubrique « Commandes », après le processus de paiement dans la documentation).
+        Route::post('orders/quote', [OrderController::class, 'quote'])->name('orders.quote');
 
         Route::get('me/passes', [PassController::class, 'index'])->name('passes.index');
         Route::get('passes/{pass}', [PassController::class, 'show'])->name('passes.show');
@@ -77,6 +78,9 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::put('me/profile', [ProfileController::class, 'update'])->middleware('throttle:20,1,me.profile')->name('me.profile');
         Route::delete('me', AccountDeletionController::class)->middleware('throttle:5,1,me.destroy')->name('me.destroy');
     });
+
+    // Annexe du paiement (après les étapes dans la documentation).
+    Route::get('payment-methods', [OrderController::class, 'paymentMethods'])->middleware('cache.public')->name('payment-methods');
 
     // App convoyeur (CV-01 à CV-19) : missions, manifeste hors ligne, scans, positions.
     Route::middleware(['auth:sanctum', 'abilities:'.TokenAbility::Conveyor->value, 'staff.password', 'staff.device'])->group(function () {
