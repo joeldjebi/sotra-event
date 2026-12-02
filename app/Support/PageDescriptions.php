@@ -26,6 +26,7 @@ final class PageDescriptions
         'admin.devices' => 'Terminaux (PDA et smartphones) de toutes les compagnies : état, version de l\'application et dernière synchronisation. Consultation seule.',
         'admin.call-center' => 'Recherchez un spectateur par téléphone ou code de Pass pour voir ses Pass et son bus, renvoyer ou transférer un Pass, l\'annuler ou ouvrir une réclamation.',
         'admin.passes' => 'Recherchez un Pass par code ou téléphone : historique des scans et transferts, réclamations, transfert, annulation et remboursement.',
+        'admin.payments' => 'Historique des paiements : chaque tentative (PAY-…, transaction FineoPay, commande, spectateur, montant, statut, motif d\'échec), notifications reçues de FineoPay et vérification à la demande ; transactions du compte FineoPay lues en direct et rapprochées.',
         'admin.refunds' => 'Suivi des remboursements et de leurs délais. Relancez un remboursement automatique ou traitez-le à la main en saisissant la référence de l\'opération.',
         'admin.payouts' => 'Relevés de reversement par événement et par compagnie : recalcul tant qu\'ils ne sont pas validés, validation, paiement et justificatif.',
         'admin.venues' => 'Stades, salles et autres lieux d\'événements. Leur position GPS sert à calculer la zone tarifaire de chaque point d\'embarquement.',

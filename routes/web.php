@@ -138,6 +138,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             LivewirePage::route('terminaux', 'devices', 'admin.devices-overview', 'Terminaux', Permission::OperationsSupervise);
             LivewirePage::route('centre-appel', 'call-center', 'admin.call-center', 'Centre d\'appel', Permission::CallCenterAccess);
             LivewirePage::route('pass', 'passes', 'admin.passes-table', 'Pass & ventes', Permission::PassesManage);
+            LivewirePage::route('paiements', 'payments', 'admin.payments-table', 'Paiements', Permission::PassesManage);
             LivewirePage::route('remboursements', 'refunds', 'admin.refunds-table', 'Remboursements', Permission::PassesManage);
             LivewirePage::route('reversements', 'payouts', 'admin.payouts-table', 'Reversements', Permission::PayoutsView);
             Route::middleware('can:'.Permission::PayoutsView->value)->group(function () {

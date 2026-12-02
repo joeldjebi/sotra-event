@@ -207,6 +207,36 @@ class FineoPayAggregator implements PaymentGateway
     }
 
     /**
+     * Une page des transactions du compte FineoPay (console : historique en direct), de la plus récente à la plus
+     * ancienne. `error` renseigné si FineoPay est injoignable ou refuse l'accès.
+     *
+     * @return array{transactions: list<array<string, mixed>>, total: int|null, error: string|null}
+     */
+    public function transactionsPage(int $page = 1, int $limit = 50): array
+    {
+        try {
+            $response = Http::timeout((int) config('services.fineopay.timeout', 15))
+                ->acceptJson()
+                ->withHeaders($this->headers())
+                ->get($this->endpoint('/transactions'), ['page' => max(1, $page), 'limit' => min(100, max(1, $limit))]);
+        } catch (ConnectionException) {
+            return ['transactions' => [], 'total' => null, 'error' => 'FineoPay est injoignable pour le moment.'];
+        }
+
+        if (! $response->successful()) {
+            return ['transactions' => [], 'total' => null, 'error' => 'FineoPay a refusé la lecture des transactions (HTTP '.$response->status().').'];
+        }
+
+        $transactions = $response->json('data.transactions');
+
+        return [
+            'transactions' => is_array($transactions) ? array_values(array_filter($transactions, 'is_array')) : [],
+            'total' => is_numeric($response->json('data.total')) ? (int) $response->json('data.total') : null,
+            'error' => null,
+        ];
+    }
+
+    /**
      * Transactions du compte depuis une date, de la plus récente à la plus ancienne, lues page par page.
      *
      * @return list<array<string, mixed>>

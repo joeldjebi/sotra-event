@@ -32,6 +32,7 @@ final class Navigation
                     ['Promoteurs', 'megaphone', 'admin.promoters', Permission::PromotersView],
                     ['Demandes des promoteurs', 'inbox', 'admin.event-requests', Permission::EventsView],
                     ['Pass & ventes', 'ticket', 'admin.passes', Permission::PassesManage],
+                    ['Paiements', 'banknotes', 'admin.payments', Permission::PassesManage],
                     ['Remboursements', 'lifebuoy', 'admin.refunds', Permission::PassesManage],
                     ['Reversements', 'banknotes', 'admin.payouts', Permission::PayoutsView],
                     ['Utilisateurs & rôles', 'users', 'admin.users', Permission::UsersManage],
