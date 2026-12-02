@@ -185,3 +185,16 @@ it('répond en français avec un code stable quand l\'événement n\'existe pas 
     $this->getJson('/api/v1/orders/CMD-INCONNUE')->assertNotFound()->assertJsonPath('code', 'ORDER_NOT_FOUND');
     $this->getJson('/api/v1/adresse-inexistante')->assertNotFound()->assertJsonPath('code', 'NOT_FOUND');
 });
+
+it('signale un corps JSON mal formé au lieu de dire que tous les champs manquent', function () {
+    $this->call('POST', '/api/v1/orders', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'],
+        '{"event_id": 5, "items": [{"boarding_point_id": 21 "offer": "standard"}]}')
+        ->assertStatus(400)
+        ->assertJsonPath('code', 'INVALID_JSON');
+});
+
+it('traduit en français les champs obligatoires sans items', function () {
+    $this->postJson('/api/v1/orders', ['event_id' => $this->event->id, 'accept_terms' => true])
+        ->assertStatus(422)
+        ->assertJsonPath('errors.offer.0', 'Le champ offre est obligatoire quand lignes de la commande (items) n\'est pas renseigné.');
+});

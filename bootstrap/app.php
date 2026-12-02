@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureSpace;
 use App\Http\Middleware\EnsureStaffPasswordChanged;
 use App\Http\Middleware\EnsureTwoFactorEnrolled;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\RejectInvalidJson;
 use App\Http\Middleware\ResolveStaffDevice;
 use App\Http\Middleware\SecurityHeaders;
 use App\Models\BoardingPoint;
@@ -46,6 +47,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->append(SecurityHeaders::class);
+        $middleware->appendToGroup('api', RejectInvalidJson::class);
         $middleware->throttleApi();
 
         // Derrière un répartiteur de charge ou un proxy TLS (TRUSTED_PROXIES=* ou liste d'adresses).

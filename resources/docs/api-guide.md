@@ -238,6 +238,7 @@ Une erreur a toujours un `message` lisible, à afficher tel quel.
 
 | Code | HTTP | Signification et conduite à tenir |
 |---|---|---|
+| `INVALID_JSON` | 400 | Corps de la requête mal formé (virgule, guillemet ou accolade) : corriger le JSON envoyé. |
 | `OTP_RESEND_TOO_SOON` | 429 | Un code vient d'être envoyé il y a moins de 60 s : attendre `retry_after` secondes (aussi dans l'en-tête `Retry-After`) avant d'en redemander un. |
 | `OTP_NOT_FOUND` | 422 | Aucun code en cours pour ce numéro. |
 | `OTP_INVALID` | 422 | Code incorrect. |
