@@ -9,6 +9,7 @@ use App\Models\BoardingStop;
 use App\Models\CompanyLine;
 use App\Models\Event;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Services\CompanyDefaultLines;
 use App\Services\ZoneResolver;
 use Clickbar\Magellan\Data\Geometries\Point;
@@ -191,7 +192,7 @@ class BoardingPointsStep extends Component
     {
         $point = $this->event->boardingPoints()->findOrFail($pointId);
 
-        if (Order::query()->where('boarding_point_id', $point->id)->exists()) {
+        if (OrderItem::query()->where('boarding_point_id', $point->id)->exists() || Order::query()->where('boarding_point_id', $point->id)->exists()) {
             $this->notify("{$point->commune} · {$point->place} a déjà des commandes : il ne peut pas être supprimé. Pour le fermer en prévenant les spectateurs, utilisez « Annuler ou reporter ».", 'danger');
 
             return;

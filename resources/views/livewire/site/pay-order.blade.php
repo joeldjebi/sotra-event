@@ -3,9 +3,14 @@
 
     <div class="mt-6 rounded-[22px] bg-surface p-5 ring-1 ring-hairline">
         <p class="text-[17px] font-semibold">Récapitulatif</p>
-        <p class="mt-0.5 text-[14px] text-ink-secondary">{{ $order->event->name }} · {{ $order->boardingPoint->commune }} · {{ $order->boardingPoint->place }}</p>
+        <p class="mt-0.5 text-[14px] text-ink-secondary">{{ $order->event->name }}</p>
         <dl class="mt-4 space-y-2 text-[15px]">
-            <div class="flex justify-between"><dt class="text-ink-secondary">Pass {{ $order->offer->label() }} {{ mb_strtolower($order->pass_type->label()) }} × {{ $order->quantity }}</dt><dd class="tabular-nums">{{ number_format($order->subtotal, 0, ',', ' ') }} FCFA</dd></div>
+            @foreach ($order->items as $item)
+                <div wire:key="item-{{ $item->id }}" class="flex justify-between gap-4">
+                    <dt class="text-ink-secondary">Pass {{ $item->offer->label() }} {{ mb_strtolower($item->pass_type->label()) }} × {{ $item->quantity }}<span class="block text-[13px] text-ink-tertiary">{{ $item->boardingPoint->commune }} · {{ $item->boardingPoint->place }}</span></dt>
+                    <dd class="shrink-0 tabular-nums">{{ number_format($item->subtotal, 0, ',', ' ') }} FCFA</dd>
+                </div>
+            @endforeach
             <div class="flex justify-between"><dt class="text-ink-secondary">Frais de paiement ({{ rtrim(rtrim($order->fee_rate, '0'), '.') }} %)</dt><dd class="tabular-nums">{{ number_format($order->fee_amount, 0, ',', ' ') }} FCFA</dd></div>
             <div class="flex justify-between border-t border-hairline pt-2 text-[17px] font-semibold"><dt>Total</dt><dd class="tabular-nums">{{ number_format($order->total, 0, ',', ' ') }} FCFA</dd></div>
         </dl>

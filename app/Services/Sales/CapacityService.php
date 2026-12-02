@@ -57,6 +57,38 @@ class CapacityService
     }
 
     /**
+     * Places demandées sur une offre, à l'aller et au retour (plusieurs lignes d'une même commande) : null si
+     * elles tiennent (ou si la capacité n'est pas fixée), sinon les places encore libres dans le sens le plus juste.
+     *
+     * @param  EventOffer|null  $lockedOffer  ligne déjà verrouillée par lockOffer
+     */
+    public function shortfall(Event $event, Offer $offer, int $outboundSeats, int $returnSeats, ?EventOffer $lockedOffer = null): ?int
+    {
+        $remaining = $this->remainingByType($event, $offer, $lockedOffer);
+        $outbound = $remaining[PassType::Outbound->value];
+        $return = $remaining[PassType::Return->value];
+
+        if ($outbound === null || $return === null || ($outboundSeats <= $outbound && $returnSeats <= $return)) {
+            return null;
+        }
+
+        return min($outboundSeats > 0 ? $outbound : PHP_INT_MAX, $returnSeats > 0 ? $return : PHP_INT_MAX);
+    }
+
+    /**
+     * Places occupées par des Pass d'un type : un aller-retour prend une place dans chaque sens.
+     *
+     * @return array{0: int, 1: int} [aller, retour]
+     */
+    public static function seatsOf(PassType $type, int $quantity): array
+    {
+        return [
+            in_array($type, [PassType::RoundTrip, PassType::Outbound], true) ? $quantity : 0,
+            in_array($type, [PassType::RoundTrip, PassType::Return], true) ? $quantity : 0,
+        ];
+    }
+
+    /**
      * Verrouille la ligne de capacité de l'offre jusqu'à la fin de la transaction en cours.
      */
     public function lockOffer(Event $event, Offer $offer): ?EventOffer

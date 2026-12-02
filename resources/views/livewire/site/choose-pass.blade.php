@@ -123,6 +123,39 @@
             </div>
         </div>
 
+        {{-- Plusieurs Pass différents dans la même commande --}}
+        <div class="rounded-[22px] bg-surface p-5 ring-1 ring-hairline">
+            <x-ui.button variant="secondary" class="w-full" type="button" wire:click="addToCart" :disabled="! $quote" wire:loading.attr="disabled" wire:target="addToCart">+ Ajouter à ma commande</x-ui.button>
+            <p class="mt-2 text-center text-[13px] text-ink-secondary">Pour prendre aussi d'autres Pass (autre offre, autre trajet, autre point de départ) et tout payer en une fois.</p>
+        </div>
+
+        @if ($cart !== [])
+            <section class="rounded-[22px] bg-surface p-5 ring-2 ring-brand/40">
+                <div class="flex items-baseline justify-between">
+                    <h3 class="text-[17px] font-semibold">Ma commande · {{ $cartCount }} Pass</h3>
+                    <p class="text-[13px] text-ink-secondary">{{ $cartCount }} / {{ config('eventtrans.sales.max_passes_per_order') }} au plus</p>
+                </div>
+                <ul class="mt-3 divide-y divide-separator">
+                    @foreach ($cartQuote?->lines ?? [] as $index => $line)
+                        <li wire:key="cart-{{ $index }}-{{ $line['line']->key() }}" class="flex items-center justify-between gap-3 py-3">
+                            <div class="min-w-0">
+                                <p class="text-[15px] font-medium">{{ $line['quote']->quantity }} × {{ $line['line']->offer->label() }} · {{ mb_strtolower($line['line']->type->label()) }}</p>
+                                <p class="truncate text-[13px] text-ink-secondary">{{ $line['point']->commune }} · {{ $line['point']->place }}@if ($line['line']->boardingStopId) · arrêt {{ $line['point']->stops->firstWhere('id', $line['line']->boardingStopId)?->name }}@endif</p>
+                            </div>
+                            <div class="flex shrink-0 items-center gap-3">
+                                <span class="text-[15px] font-semibold tabular-nums">{{ number_format($line['quote']->subtotal(), 0, ',', ' ') }} FCFA</span>
+                                <button type="button" wire:click="removeFromCart({{ $index }})" class="grid size-8 place-items-center rounded-full text-ink-secondary ring-1 ring-hairline hover:bg-canvas hover:text-danger" aria-label="Retirer cette ligne">×</button>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+                @if ($cartError)
+                    <x-ui.alert tone="danger" class="mt-2">{{ $cartError }}</x-ui.alert>
+                @endif
+                <p class="mt-2 text-[13px] text-ink-tertiary">La sélection ci-dessus n'est ajoutée que par « Ajouter à ma commande ».</p>
+            </section>
+        @endif
+
         @if ($gift)
             <div class="rounded-[22px] bg-brand-soft p-5">
                 <x-ui.input label="Numéro du bénéficiaire" name="beneficiaryPhone" type="tel" wire:model="beneficiaryPhone" placeholder="+33 6 12 34 56 78 ou 07 00 00 00 00"
@@ -137,10 +170,12 @@
     <div class="sticky bottom-20 z-20 mt-8 rounded-[22px] bg-surface/90 p-4 shadow-[var(--shadow-float)] ring-1 ring-hairline backdrop-blur-xl sm:bottom-4">
         <div class="flex items-end justify-between gap-4">
             <div class="min-w-0">
-                <p class="text-[13px] text-ink-secondary">Total · {{ $quantity }} Pass</p>
+                @php($payTotal = $cart !== [] ? $cartQuote?->total() : $quote?->total())
+                @php($payCount = $cart !== [] ? $cartCount : $quantity)
+                <p class="text-[13px] text-ink-secondary">Total · {{ $payCount }} Pass{{ $cart !== [] ? ' · ma commande' : '' }}</p>
                 <p class="text-[12px] text-ink-tertiary">frais de paiement {{ rtrim(rtrim($event->fee_rate, '0'), '.') }} % inclus</p>
             </div>
-            <p class="text-[24px] leading-none font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums">{{ $quote ? number_format($quote->total(), 0, ',', ' ') : '—' }}<span class="ml-1 text-[14px] font-semibold text-ink-secondary">FCFA</span></p>
+            <p class="text-[24px] leading-none font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums">{{ $payTotal ? number_format($payTotal, 0, ',', ' ') : '—' }}<span class="ml-1 text-[14px] font-semibold text-ink-secondary">FCFA</span></p>
         </div>
         <label class="mt-3 flex items-start gap-2.5 text-[13px] text-ink-secondary">
             <input type="checkbox" wire:model="acceptTerms" class="mt-0.5 size-4 shrink-0 rounded accent-[var(--color-brand)]">
@@ -149,9 +184,9 @@
         </label>
         @error('acceptTerms')<p class="mt-1 text-[13px] text-danger">{{ $message }}</p>@enderror
         <div class="mt-3 grid gap-2 {{ $gift ? '' : 'sm:grid-cols-2' }}">
-            <x-ui.button size="lg" type="button" wire:click="pay" :disabled="! $quote" wire:loading.attr="disabled">{{ $gift ? 'Payer et offrir' : 'Payer' }}</x-ui.button>
+            <x-ui.button size="lg" type="button" wire:click="pay" :disabled="! $payTotal" wire:loading.attr="disabled">{{ $gift ? 'Payer et offrir' : 'Payer' }}{{ $payCount > 1 ? ' '.$payCount.' Pass' : '' }}</x-ui.button>
             @unless ($gift)
-                <x-ui.button size="lg" variant="secondary" type="button" wire:click="$set('gift', true)">Offrir ce Pass</x-ui.button>
+                <x-ui.button size="lg" variant="secondary" type="button" wire:click="$set('gift', true)">{{ $payCount > 1 ? 'Offrir ces Pass' : 'Offrir ce Pass' }}</x-ui.button>
             @else
                 <button type="button" class="text-[14px] font-medium text-ink-secondary hover:text-ink" wire:click="$set('gift', false)">Annuler le cadeau</button>
             @endunless

@@ -9,6 +9,7 @@ use App\Livewire\Concerns\AuthorizesPermission;
 use App\Models\AuditLog;
 use App\Models\Event;
 use App\Models\EventPrice;
+use App\Models\OrderItem;
 use App\Services\ZoneResolver;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -83,7 +84,8 @@ class PricingStep extends Component
         $errors += $this->gridErrors();
 
         // Une offre déjà vendue reste active : la retirer couperait les Pass vendus de leur capacité.
-        $soldOffers = $this->event->orders()->distinct()->pluck('offer')->map(fn ($offer) => $offer instanceof Offer ? $offer->value : (string) $offer)->all();
+        $soldOffers = OrderItem::query()->whereIn('order_id', $this->event->orders()->select('id'))->distinct()->pluck('offer')
+            ->merge($this->event->orders()->distinct()->pluck('offer'))->unique()->map(fn ($offer) => $offer instanceof Offer ? $offer->value : (string) $offer)->all();
 
         foreach (array_diff($soldOffers, $this->activeOffers) as $offer) {
             $errors['activeOffers'] = Offer::from($offer)->label().' a déjà des commandes : cette offre ne peut pas être désactivée. Laissez-la cochée.';

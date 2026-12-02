@@ -31,23 +31,38 @@ répéter toutes les 3 s (2 min), puis toutes les 30 s (jusqu'à 10 min) :
 
 **Étape 1 · Créer la commande** : `POST /orders`
 
+Une commande peut réunir **plusieurs Pass de types, d'offres et de points de montée différents**, payés en une fois : les envoyer dans `items`, une ligne par combinaison (10 Pass au total au plus). Côté écran : un panier où le spectateur ajoute des lignes (« + Ajouter à ma commande »), avec `POST /orders/quote` (mêmes champs) pour afficher le total à chaque changement.
+
 ```http
 POST /orders
-{"event_id": 5, "boarding_point_id": 12, "offer": "standard", "pass_type": "aller_retour", "quantity": 1, "accept_terms": true}
+{"event_id": 5, "accept_terms": true, "items": [
+  {"boarding_point_id": 12, "offer": "premium",  "pass_type": "aller_retour", "quantity": 2},
+  {"boarding_point_id": 14, "offer": "standard", "pass_type": "aller_simple", "quantity": 1, "boarding_stop_id": 3}
+]}
 
 → 201
-{"data": {"reference": "CMD-ASHKQWCG", "status": "en_attente_paiement", "unit_price": 4000, "subtotal": 4000, "fee_rate": 2, "fee_amount": 80, "total": 4080, "expires_at": "2026-11-30T17:37:04+00:00", "paid_at": null, "…": "…"}}
+{"data": {"reference": "CMD-ASHKQWCG", "status": "en_attente_paiement", "quantity": 3, "subtotal": 14000, "fee_rate": 2, "fee_amount": 280, "total": 14280,
+  "items": [
+    {"boarding_point": {"id": 12, "commune": "Yopougon", "place": "Gare Siporex"}, "offer": "premium", "offer_label": "Premium", "pass_type": "aller_retour", "pass_type_label": "Aller-retour", "quantity": 2, "unit_price": 6000, "subtotal": 12000},
+    {"boarding_point": {"id": 14, "commune": "Cocody", "place": "Riviera 2"}, "boarding_stop_id": 3, "offer": "standard", "offer_label": "Standard", "pass_type": "aller_simple", "pass_type_label": "Aller simple", "quantity": 1, "unit_price": 2000, "subtotal": 2000}],
+  "expires_at": "2026-11-30T17:37:04+00:00", "paid_at": null, "…": "…"}}
 ```
 
 | Variable | Obligatoire | D'où vient-elle | Rôle |
 |---|---|---|---|
-| `event_id` | oui | `GET /events` → `data[].id` | Événement acheté. |
-| `boarding_point_id` | oui | `GET /events/{event}/boarding-points` → `data[].id` | Point de montée ; sa zone fixe le prix. |
-| `offer` | oui | `GET /events/{event}/offers` → `data[].offer` | `standard`, `premium` ou `gold`. |
-| `pass_type` | oui | même appel → `pass_types[].pass_type` (si `available`) | `aller_retour`, `aller_simple` ou `retour_simple`. |
-| `quantity` | oui | saisie | Nombre de Pass, de 1 à 10. |
+| `event_id` | oui | `GET /events` → `data[].id` | Événement acheté (un seul par commande). |
+| `items` | oui | panier | Lignes de la commande (1 à 10 Pass au total). |
+| `items[].boarding_point_id` | oui | `GET /events/{event}/boarding-points` → `data[].id` | Point de montée de la ligne ; sa zone fixe le prix. |
+| `items[].offer` | oui | `GET /events/{event}/offers` → `data[].offer` | `standard`, `premium` ou `gold`. |
+| `items[].pass_type` | oui | même appel → `pass_types[].pass_type` (si `available`) | `aller_retour`, `aller_simple` ou `retour_simple`. |
+| `items[].quantity` | oui | saisie | Nombre de Pass de la ligne. |
+| `items[].boarding_stop_id` | non | `stops` du point | Arrêt du trajet où ces passagers monteront (même prix). |
 | `accept_terms` | oui | case à cocher | `true` : CGV et politique de confidentialité acceptées. |
-| `beneficiary_phone` | non | saisie | Numéro de la personne à qui le Pass est offert. |
+| `beneficiary_phone` | non | saisie | Numéro de la personne à qui **tous** les Pass de la commande sont offerts. |
+
+- **Tout ou rien** : si une ligne n'a plus de place, rien n'est réservé : **409** `CAPACITY_REACHED`, `message` cite l'offre (« Il ne reste que 4 place(s) en Premium. »). Plus de 10 Pass : **422** `QUANTITY_OUT_OF_RANGE`.
+- Deux lignes identiques (même point, arrêt, offre et type) sont regroupées.
+- **Ancien format toujours accepté** pour une seule ligne : `boarding_point_id`, `offer`, `pass_type`, `quantity` (et `boarding_stop_id`) à la racine, sans `items`. La réponse contient aussi `items` (une ligne).
 
 À garder : `data.reference` (identifiant de la commande pour toutes les étapes suivantes), `data.total` (montant affiché), `data.expires_at` (fin du blocage des places : afficher un compte à rebours).
 

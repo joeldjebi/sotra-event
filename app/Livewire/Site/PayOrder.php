@@ -124,7 +124,7 @@ class PayOrder extends Component
             'payment' => $payment,
             'failed' => $payment?->status === PaymentStatus::Failed,
             'expired' => ! $this->order->isPayable() && $this->order->status !== OrderStatus::Paid,
-            'order' => $this->order->loadMissing(['event', 'boardingPoint']),
+            'order' => $this->order->loadMissing(['event', 'boardingPoint', 'items.boardingPoint']),
         ]);
     }
 }

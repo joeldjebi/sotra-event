@@ -3,6 +3,7 @@
 namespace App\Actions\Payments;
 
 use App\Actions\Passes\IssuePasses;
+use App\Enums\Offer;
 use App\Enums\OrderStatus;
 use App\Enums\PassStatus;
 use App\Enums\PaymentStatus;
@@ -48,10 +49,23 @@ class ApplyPaymentResult
             }
 
             if ($order->status !== OrderStatus::PendingPayment || $order->expires_at->isPast()) {
-                $this->capacity->lockOffer($order->event, $order->offer);
-                $remaining = $this->capacity->remaining($order->event, $order->offer, $order->pass_type);
+                // Places de nouveau demandées, par offre et par sens (une commande peut avoir plusieurs lignes).
+                $seats = [];
 
-                if ($remaining !== null && $remaining < $order->quantity) {
+                foreach ($order->items()->get() as $item) {
+                    [$outbound, $return] = CapacityService::seatsOf($item->pass_type, $item->quantity);
+                    $seats[$item->offer->value] = [($seats[$item->offer->value][0] ?? 0) + $outbound, ($seats[$item->offer->value][1] ?? 0) + $return];
+                }
+
+                ksort($seats);
+                $short = false;
+
+                foreach ($seats as $offerValue => [$outbound, $return]) {
+                    $offer = Offer::from($offerValue);
+                    $short = $this->capacity->shortfall($order->event, $offer, $outbound, $return, $this->capacity->lockOffer($order->event, $offer)) !== null || $short;
+                }
+
+                if ($short) {
                     $order->update(['status' => OrderStatus::RefundRequired]);
                     $order->passes()->where('status', PassStatus::PendingPayment)->update(['status' => PassStatus::Expired]);
                     AuditLog::record('late_payment_refund_required', $order, [], ['payment' => $payment->provider_reference]);

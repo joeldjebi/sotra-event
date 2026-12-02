@@ -2725,9 +2725,9 @@
                                                         },
                                                         "offer_label": {
                                                             "type": "string",
-                                                            "description": "Libellé de l’offre, prêt à afficher.",
+                                                            "description": "Nom de l'offre, prêt à afficher.",
                                                             "examples": [
-                                                                "Standard"
+                                                                "Premium"
                                                             ]
                                                         },
                                                         "boarding_point": {

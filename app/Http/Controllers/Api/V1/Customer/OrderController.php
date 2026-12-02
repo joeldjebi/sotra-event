@@ -7,7 +7,6 @@ use App\Actions\Payments\InitiatePayment;
 use App\Actions\Payments\VerifyPayment;
 use App\Contracts\PaymentGateway;
 use App\Enums\Offer;
-use App\Enums\PassType;
 use App\Enums\PaymentMethod;
 use App\Enums\SalesChannel;
 use App\Http\Controllers\Controller;
@@ -15,7 +14,6 @@ use App\Http\Controllers\Web\Site\PaymentReturnController;
 use App\Http\Requests\Api\V1\CreateOrderRequest;
 use App\Http\Requests\Api\V1\PayOrderRequest;
 use App\Http\Resources\Api\V1\OrderResource;
-use App\Models\BoardingPoint;
 use App\Models\Customer;
 use App\Models\Order;
 use App\Services\Sales\EventCatalog;
@@ -39,44 +37,46 @@ class OrderController extends Controller
 
     /**
      * Calculer le total d'une commande (frais de paiement inclus), sans bloquer de place.
+     *
+     * Mêmes champs que `POST /orders` : plusieurs lignes dans `items`, ou une seule ligne (ancien format). Réponse :
+     * totaux de la commande et détail de chaque ligne dans `items`.
      */
     public function quote(CreateOrderRequest $request, PricingService $pricing): JsonResponse
     {
         $event = $this->catalog->onSale(SalesChannel::App)->findOrFail($request->integer('event_id'));
-        $point = BoardingPoint::query()->where('event_id', $event->id)->findOrFail($request->integer('boarding_point_id'));
 
-        $quote = $pricing->quote($event, $point, Offer::from($request->string('offer')->toString()), PassType::from($request->string('pass_type')->toString()), $request->integer('quantity'));
-
-        return response()->json(['data' => $quote->toArray()]);
+        return response()->json(['data' => $pricing->quoteLines($event, $request->lines())->toArray()]);
     }
 
     /**
      * Étape 1 · Créer la commande (places bloquées 15 minutes).
      *
+     * Une commande peut réunir **plusieurs Pass de types, offres et points de montée différents** : les envoyer dans
+     * `items` (chaque ligne : `boarding_point_id`, `offer`, `pass_type`, `quantity`, `boarding_stop_id` facultatif ;
+     * 10 Pass au total au plus). Une seule ligne : `items` à un élément, ou l'ancien format (`boarding_point_id`,
+     * `offer`, `pass_type`, `quantity` à la racine), toujours accepté. Tout ou rien : si une ligne n'a plus de place,
+     * rien n'est réservé (**409** `CAPACITY_REACHED`, message avec l'offre concernée).
+     *
      * Garder `data.reference` (`CMD-…`) pour les étapes suivantes, afficher `data.total` et un compte à rebours
      * jusqu'à `data.expires_at`. Variables : `event_id` (`GET /events`), `boarding_point_id`
-     * (`GET /events/{event}/boarding-points`), `offer` et `pass_type` (`GET /events/{event}/offers`), `quantity`
-     * (1 à 10), `accept_terms` (`true`), `beneficiary_phone` (facultatif, Pass offert), `boarding_stop_id` (facultatif :
-     * arrêt du trajet où le spectateur montera, `stops` de `GET /events/{event}/boarding-points`, même prix).
+     * (`GET /events/{event}/boarding-points`), `offer` et `pass_type` (`GET /events/{event}/offers`), `quantity`,
+     * `accept_terms` (`true`), `beneficiary_phone` (facultatif, Pass offert : tous les Pass de la commande),
+     * `boarding_stop_id` (facultatif : arrêt du trajet où le spectateur montera, même prix).
      */
     #[Group(self::PAYMENT_GROUP, self::PAYMENT_GROUP_DESCRIPTION, weight: 3)]
     public function store(CreateOrderRequest $request, CreateOrder $createOrder): JsonResponse
     {
         $event = $this->catalog->onSale(SalesChannel::App)->findOrFail($request->integer('event_id'));
 
-        $order = $createOrder->handle(
+        $order = $createOrder->handleLines(
             $this->customer($request),
             $event,
-            $request->integer('boarding_point_id'),
-            Offer::from($request->string('offer')->toString()),
-            PassType::from($request->string('pass_type')->toString()),
-            $request->integer('quantity'),
+            $request->lines(),
             SalesChannel::App,
             $request->filled('beneficiary_phone') ? $request->string('beneficiary_phone')->toString() : null,
-            $request->filled('boarding_stop_id') ? $request->integer('boarding_stop_id') : null,
         );
 
-        return (new OrderResource($order->load(['event', 'boardingPoint'])))->response()->setStatusCode(201);
+        return (new OrderResource($order->load(['event', 'boardingPoint', 'items.boardingPoint'])))->response()->setStatusCode(201);
     }
 
     /**
@@ -86,14 +86,14 @@ class OrderController extends Controller
      * FineoPay. La confirmation peut prendre jusqu'à quelques minutes. `data.status` :
      * `en_attente_paiement` (attendre, sans proposer de nouveau paiement), `payee` (Pass émis, codes dans
      * `data.passes` : ouvrir « Mes Pass »), `echouee` (payer de nouveau, étape 2), `expiree` (recommencer à
-     * l'étape 1), `a_rembourser` (paiement tardif, remboursé).
+     * l'étape 1), `a_rembourser` (paiement tardif, remboursé). `data.items` détaille chaque ligne de la commande.
      */
     #[Group(self::PAYMENT_GROUP, self::PAYMENT_GROUP_DESCRIPTION, weight: 3)]
     public function show(Request $request, Order $order): OrderResource
     {
         $this->ensureOwner($request, $order);
 
-        return new OrderResource($order->load(['event', 'boardingPoint', 'passes']));
+        return new OrderResource($order->load(['event', 'boardingPoint', 'passes', 'items.boardingPoint']));
     }
 
     /**

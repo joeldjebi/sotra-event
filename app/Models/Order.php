@@ -8,6 +8,7 @@ use App\Enums\PassType;
 use App\Enums\SalesChannel;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,7 +43,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $terms_version
  * @property-read Customer $customer
  * @property-read Event $event
- * @property-read BoardingPoint $boardingPoint
+ * @property-read BoardingPoint $boardingPoint première ligne (voir items pour toutes les lignes)
+ * @property-read Collection<int, OrderItem> $items
  */
 #[Fillable([
     'reference', 'customer_id', 'event_id', 'boarding_point_id', 'offer', 'pass_type', 'quantity', 'beneficiary_phone',
@@ -103,6 +105,25 @@ class Order extends Model
     public function boardingPoint(): BelongsTo
     {
         return $this->belongsTo(BoardingPoint::class);
+    }
+
+    /**
+     * Lignes de la commande (offre, type, point et quantité de chacune). Les colonnes offer, pass_type et
+     * boarding_point_id de la commande gardent la première ligne ; quantity est le total des Pass.
+     *
+     * @return HasMany<OrderItem, $this>
+     */
+    public function items(): HasMany
+    {
+        return $this->hasMany(OrderItem::class)->orderBy('id');
+    }
+
+    /**
+     * Résumé lisible : « 2 × Premium aller-retour · Yopougon, 1 × Standard aller simple · Cocody ».
+     */
+    public function summary(): string
+    {
+        return $this->items->map(fn (OrderItem $item): string => $item->label())->implode(', ');
     }
 
     /**

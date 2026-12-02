@@ -28,9 +28,10 @@ class IssuePasses
         $issued = DB::transaction(function () use ($order): int {
             $count = 0;
 
-            foreach ($order->passes()->where('status', PassStatus::PendingPayment)->lockForUpdate()->get() as $pass) {
+            // Chaque Pass porte le code de la commune de son propre point (une commande peut en réunir plusieurs).
+            foreach ($order->passes()->with('boardingPoint')->where('status', PassStatus::PendingPayment)->lockForUpdate()->get() as $pass) {
                 $pass->forceFill([
-                    'code' => $this->codes->next($order->event, $order->boardingPoint->commune_code),
+                    'code' => $this->codes->next($order->event, $pass->boardingPoint->commune_code),
                     'issued_at' => now(),
                 ])->save();
                 $pass->transitionTo(PassStatus::Valid);

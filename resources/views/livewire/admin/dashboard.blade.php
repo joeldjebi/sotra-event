@@ -168,7 +168,7 @@
                                         <ul class="mt-2 space-y-1">
                                             @foreach ($alerts['refund_orders'] as $order)
                                                 <li class="flex items-center justify-between gap-2 text-footnote" wire:key="refund-{{ $order->id }}">
-                                                    <span class="truncate"><span class="font-mono text-[12px]">{{ $order->reference }}</span> · {{ $order->offer->label() }}</span>
+                                                    <span class="truncate"><span class="font-mono text-[12px]">{{ $order->reference }}</span> · {{ $order->items->count() > 1 ? $order->quantity.' Pass · '.$order->items->count().' lignes' : $order->offer->label() }}</span>
                                                     <span class="shrink-0 tabular-nums">{{ Amount::fcfa($order->total) }}</span>
                                                 </li>
                                             @endforeach
@@ -398,8 +398,8 @@
                     <tr wire:key="recent-{{ $order->id }}">
                         <td class="font-mono text-[12px] whitespace-nowrap">{{ $order->reference }}</td>
                         <td class="max-w-56 truncate">{{ $order->event->name }}</td>
-                        <td>{{ $order->boardingPoint->commune }}</td>
-                        <td>{{ $order->offer->label() }}</td>
+                        <td>{{ $order->items->count() > 1 ? $order->items->pluck('boardingPoint.commune')->unique()->implode(', ') : $order->boardingPoint->commune }}</td>
+                        <td>{{ $order->items->count() > 1 ? $order->items->map(fn ($item) => $item->quantity.' '.$item->offer->label())->implode(', ') : $order->offer->label() }}</td>
                         <td class="text-right tabular-nums">{{ $order->quantity }}</td>
                         <td class="text-right whitespace-nowrap tabular-nums">{{ Amount::fcfa($order->total) }}</td>
                         <td><x-ui.badge>{{ $order->channel === \App\Enums\SalesChannel::App ? 'Application' : $order->channel->label() }}</x-ui.badge></td>

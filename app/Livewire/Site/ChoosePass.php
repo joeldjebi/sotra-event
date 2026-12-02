@@ -3,6 +3,7 @@
 namespace App\Livewire\Site;
 
 use App\Actions\Orders\CreateOrder;
+use App\Data\OrderLine;
 use App\Enums\Offer;
 use App\Enums\PassType;
 use App\Enums\SalesChannel;
@@ -23,8 +24,9 @@ use Livewire\Features\SupportRedirects\Redirector;
 
 /**
  * « Choisir mon Pass » (SP-04 à SP-08) : point de départ (et arrêt du trajet, facultatif), type de Pass, offre,
- * nombre, total frais inclus.
- * La sélection est conservée dans l'URL : après connexion, le spectateur la retrouve intacte.
+ * nombre, total frais inclus. Plusieurs lignes dans une même commande : « Ajouter à ma commande » met la sélection
+ * dans le panier, puis on en compose une autre (autre offre, autre type, autre point) ; « Payer » règle tout.
+ * La sélection est conservée dans l'URL et le panier dans la session : après connexion, tout est retrouvé intact.
  */
 #[Layout('components.layouts.site', ['width' => 'max-w-3xl'])]
 class ChoosePass extends Component
@@ -54,11 +56,54 @@ class ChoosePass extends Component
     /** NF-14 : CGV et politique de confidentialité acceptées à l'achat. */
     public bool $acceptTerms = false;
 
+    /**
+     * Panier : lignes déjà ajoutées à la commande.
+     *
+     * @var list<array{point: int, stop: int|null, type: string, offer: string, quantity: int}>
+     */
+    public array $cart = [];
+
     public function mount(string $slug, EventCatalog $catalog): void
     {
         $this->event = $catalog->onSale(SalesChannel::Web)->with(['venue', 'category', 'boardingPoints' => fn ($query) => $query->whereNull('cancelled_at'), 'boardingPoints.stops', 'offers', 'prices', 'dropZones'])->where('slug', $slug)->firstOrFail();
         $this->pointId ??= $this->event->boardingPoints->first()?->id;
+        $this->cart = array_values((array) session('cart.'.$this->event->id, []));
         $this->quantity = max(1, min($this->quantity, $this->max()));
+    }
+
+    /**
+     * Ajoute la sélection au panier (même ligne : quantités additionnées) et repart d'un Pass pour la suivante.
+     */
+    public function addToCart(PricingService $pricing): void
+    {
+        $this->resetErrorBag('order');
+
+        if ($this->cartCount() + $this->quantity > $this->maxPerOrder()) {
+            $this->addError('order', "Une commande compte {$this->maxPerOrder()} Pass au plus.");
+
+            return;
+        }
+
+        try {
+            $pricing->quoteLines($this->event, [$this->currentLine()]);
+        } catch (ApiException $exception) {
+            $this->addError('order', $exception->getMessage());
+
+            return;
+        }
+
+        $this->cart = array_map(fn (OrderLine $line): array => [
+            'point' => $line->boardingPointId, 'stop' => $line->boardingStopId, 'type' => $line->type->value, 'offer' => $line->offer->value, 'quantity' => $line->quantity,
+        ], OrderLine::merge([...$this->cartLines(), $this->currentLine()]));
+        $this->quantity = 1;
+        $this->saveCart();
+    }
+
+    public function removeFromCart(int $index): void
+    {
+        unset($this->cart[$index]);
+        $this->cart = array_values($this->cart);
+        $this->saveCart();
     }
 
     /**
@@ -72,6 +117,41 @@ class ChoosePass extends Component
     public function increment(): void
     {
         $this->quantity = min($this->quantity + 1, $this->max());
+    }
+
+    /**
+     * Lignes à commander : le panier, ou la seule sélection en cours s'il est vide.
+     *
+     * @return list<OrderLine>
+     */
+    private function orderLines(): array
+    {
+        return $this->cart === [] ? [$this->currentLine()] : $this->cartLines();
+    }
+
+    /**
+     * @return list<OrderLine>
+     */
+    private function cartLines(): array
+    {
+        return array_map(fn (array $line): OrderLine => OrderLine::fromArray([
+            'boarding_point_id' => $line['point'], 'offer' => $line['offer'], 'pass_type' => $line['type'], 'quantity' => $line['quantity'], 'boarding_stop_id' => $line['stop'],
+        ]), $this->cart);
+    }
+
+    private function currentLine(): OrderLine
+    {
+        return new OrderLine((int) $this->pointId, Offer::from($this->offer), PassType::from($this->passType), $this->quantity, $this->stopId);
+    }
+
+    private function cartCount(): int
+    {
+        return (int) array_sum(array_column($this->cart, 'quantity'));
+    }
+
+    private function saveCart(): void
+    {
+        session()->put('cart.'.$this->event->id, $this->cart);
     }
 
     public function decrement(): void
@@ -96,27 +176,27 @@ class ChoosePass extends Component
         }
 
         try {
-            $order = $createOrder->handle(
-                $customer,
-                $this->event,
-                (int) $this->pointId,
-                Offer::from($this->offer),
-                PassType::from($this->passType),
-                $this->quantity,
-                SalesChannel::Web,
-                $this->gift ? $this->beneficiaryPhone : null,
-                $this->stopId,
-            );
+            $order = $createOrder->handleLines($customer, $this->event, $this->orderLines(), SalesChannel::Web, $this->gift ? $this->beneficiaryPhone : null);
         } catch (ApiException $exception) {
             $this->addError('order', $exception->getMessage());
 
             return null;
         }
 
+        session()->forget('cart.'.$this->event->id);
+
         return $this->redirectRoute('site.orders.pay', $order);
     }
 
+    /**
+     * Pass encore possibles pour la sélection en cours (10 au plus par commande, panier compris).
+     */
     private function max(): int
+    {
+        return max(1, $this->maxPerOrder() - $this->cartCount());
+    }
+
+    private function maxPerOrder(): int
     {
         return (int) config('eventtrans.sales.max_passes_per_order');
     }
@@ -148,7 +228,21 @@ class ChoosePass extends Component
             }
         }
 
+        $cartQuote = null;
+        $cartError = null;
+
+        if ($this->cart !== []) {
+            try {
+                $cartQuote = $pricing->quoteLines($this->event, $this->cartLines());
+            } catch (ApiException $exception) {
+                $cartError = $exception->getMessage();
+            }
+        }
+
         return view('livewire.site.choose-pass', [
+            'cartQuote' => $cartQuote,
+            'cartError' => $cartError,
+            'cartCount' => $this->cartCount(),
             'point' => $point,
             'offers' => $offers,
             'availableTypes' => $availableTypes,

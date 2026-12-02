@@ -127,8 +127,10 @@ final class PlatformMetrics
     public function topCommunes(int $limit = 6): array
     {
         return $this->paidOrders($this->from, $this->now)
-            ->join('boarding_points', 'boarding_points.id', '=', 'orders.boarding_point_id')
-            ->selectRaw('boarding_points.commune as commune, sum(orders.quantity) as passes, sum(orders.total) as revenue')
+            // Par ligne de commande : une commande peut partir de plusieurs points.
+            ->join('order_items', 'order_items.order_id', '=', 'orders.id')
+            ->join('boarding_points', 'boarding_points.id', '=', 'order_items.boarding_point_id')
+            ->selectRaw('boarding_points.commune as commune, sum(order_items.quantity) as passes, sum(order_items.subtotal + order_items.unit_fee * order_items.quantity) as revenue')
             ->groupBy('boarding_points.commune')
             ->orderByDesc('passes')
             ->orderBy('commune')
@@ -245,7 +247,7 @@ final class PlatformMetrics
         return [
             'refund_count' => (int) ($refundTotals->orders ?? 0),
             'refund_amount' => (int) ($refundTotals->amount ?? 0),
-            'refund_orders' => $refunds->with(['event:id,name', 'boardingPoint:id,commune'])->latest('updated_at')->limit(4)->get(),
+            'refund_orders' => $refunds->with(['event:id,name', 'boardingPoint:id,commune', 'items.boardingPoint:id,commune'])->latest('updated_at')->limit(4)->get(),
             'stale_payments' => (int) ($stale->payments ?? 0),
             'stale_amount' => (int) ($stale->amount ?? 0),
         ];
@@ -260,7 +262,7 @@ final class PlatformMetrics
     {
         return $this->orders()
             ->where('status', OrderStatus::Paid)
-            ->with(['event:id,name', 'boardingPoint:id,commune'])
+            ->with(['event:id,name', 'boardingPoint:id,commune', 'items.boardingPoint:id,commune'])
             ->latest('paid_at')
             ->latest('id')
             ->limit($limit)

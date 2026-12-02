@@ -2,6 +2,8 @@
 
 namespace App\Services\Sales;
 
+use App\Data\OrderLine;
+use App\Data\OrderQuote;
 use App\Data\Quote;
 use App\Enums\Offer;
 use App\Enums\PassType;
@@ -51,6 +53,36 @@ class PricingService
             feeRate: $feeRate,
             commissionRate: $commissionRate,
         );
+    }
+
+    /**
+     * Devis d'une commande à plusieurs lignes : chaque ligne est chiffrée à son prix (zone du point, offre, type).
+     * Lignes identiques regroupées. Point inconnu, départ annulé ou arrêt hors trajet : erreur sur la ligne.
+     *
+     * @param  list<OrderLine>  $lines
+     */
+    public function quoteLines(Event $event, array $lines): OrderQuote
+    {
+        $points = BoardingPoint::query()->with('stops')->where('event_id', $event->id)
+            ->whereIn('id', array_map(fn (OrderLine $line): int => $line->boardingPointId, $lines))->get()->keyBy('id');
+        $quoted = [];
+
+        foreach (OrderLine::merge($lines) as $line) {
+            $point = $points->get($line->boardingPointId)
+                ?? throw new ApiException('Point d\'embarquement inconnu pour cet événement.', 'BOARDING_POINT_NOT_FOUND', 404);
+
+            if ($point->cancelled_at !== null) {
+                throw new ApiException("Le départ de {$point->commune} · {$point->place} est annulé.", 'DEPARTURE_CANCELLED', 409);
+            }
+
+            if ($line->boardingStopId !== null && $point->stops->doesntContain('id', $line->boardingStopId)) {
+                throw new ApiException('Cet arrêt ne fait pas partie du trajet de ce point d\'embarquement.', 'STOP_NOT_FOUND', 422);
+            }
+
+            $quoted[] = ['line' => $line, 'point' => $point, 'quote' => $this->quote($event, $point, $line->offer, $line->type, $line->quantity)];
+        }
+
+        return new OrderQuote($quoted, (string) $event->fee_rate, (string) $event->commission_rate);
     }
 
     /**
