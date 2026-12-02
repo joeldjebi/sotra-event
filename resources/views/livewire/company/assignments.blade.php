@@ -10,72 +10,134 @@
         <x-ui.button variant="secondary" :href="route('company.assignments.fleet')" icon="bus">Flotte</x-ui.button>
     </div>
 
+    {{-- Mode d'emploi : ce que la page attend, dans l'ordre. --}}
+    <x-ui.card>
+        <h2 class="text-[17px] font-semibold tracking-tight">Affecter un bus et un équipage à chaque départ</h2>
+        <ol class="mt-3 grid gap-3 text-[14px] sm:grid-cols-3">
+            <li class="flex gap-3">
+                <span class="grid size-6 shrink-0 place-items-center rounded-full bg-brand text-[12px] font-semibold text-white">1</span>
+                <span><span class="font-medium">Les départs viennent du <a href="{{ route('company.transport-plan') }}" class="text-brand-text hover:underline">Plan de transport</a></span><br><span class="text-ink-secondary">Une « mission » = un bus à faire partir d'un point, pour une offre (Standard n° 1, n° 2…), d'après les ventes.</span></span>
+            </li>
+            <li class="flex gap-3">
+                <span class="grid size-6 shrink-0 place-items-center rounded-full bg-brand text-[12px] font-semibold text-white">2</span>
+                <span><span class="font-medium">Pour chaque mission, choisissez</span><br><span class="text-ink-secondary">le bus, le chauffeur et le convoyeur (obligatoires), et le terminal de scan si le convoyeur n'utilise pas son téléphone. Enregistré dès le choix.</span></span>
+            </li>
+            <li class="flex gap-3">
+                <span class="grid size-6 shrink-0 place-items-center rounded-full bg-brand text-[12px] font-semibold text-white">3</span>
+                <span><span class="font-medium">Le convoyeur voit sa mission dans l'app pro</span><br><span class="text-ink-secondary">Aller et retour s'affectent séparément. Vous pouvez changer en cours de journée : chaque changement est gardé dans l'« Historique ».</span></span>
+            </li>
+        </ol>
+        <div class="mt-4 flex flex-wrap gap-2 border-t border-hairline pt-4 text-[13px]">
+            <span class="text-ink-secondary">Disponibles :</span>
+            @foreach ($resources as [$label, $count, $url])
+                <a href="{{ $url }}" wire:key="resource-{{ $loop->index }}" @class(['rounded-full px-2.5 py-0.5 font-medium hover:underline', 'bg-fill text-ink' => $count > 0, 'bg-danger-soft text-danger' => $count === 0 && $loop->index < 3, 'bg-fill text-ink-tertiary' => $count === 0 && $loop->index === 3])>{{ $label }}</a>
+            @endforeach
+        </div>
+    </x-ui.card>
+
     @if (! $event)
         <x-ui.card padding="p-0"><x-ui.empty-state icon="bus" title="Aucun événement à affecter" description="Les événements acceptés ou en vente de votre compagnie apparaîtront ici." /></x-ui.card>
     @elseif ($total === 0)
         <x-ui.card padding="p-0">
-            <x-ui.empty-state icon="route" title="Plan de transport non généré" description="Les missions sont générées depuis le Plan de transport : le nombre de bus par point découle des ventes.">
+            <x-ui.empty-state icon="route" title="Aucune mission {{ mb_strtolower($directionLabel) }} pour cet événement" description="Générez d'abord les missions depuis le Plan de transport : le nombre de bus par point découle des ventes.">
                 <x-ui.button :href="route('company.transport-plan')">Plan de transport</x-ui.button>
             </x-ui.empty-state>
         </x-ui.card>
     @else
-        <div class="flex items-center gap-3">
-            <x-ui.badge :tone="$staffed === $total ? 'success' : 'warning'">{{ $staffed }} / {{ $total }} missions complètes</x-ui.badge>
-            <p class="text-[13px] text-ink-secondary">Chaque choix est enregistré immédiatement et historisé. Un bus, un convoyeur : un bus ou un membre d'équipage ne peut être que sur une mission {{ $direction }}. L'affectation peut changer dans la journée ; le convoyeur voit aussitôt sa nouvelle mission dans l'app pro.</p>
-        </div>
+        {{-- Avancement --}}
+        <x-ui.card>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <p class="text-[17px] font-semibold tracking-tight">{{ $staffed }} / {{ $total }} missions {{ mb_strtolower($directionLabel) }} prêtes</p>
+                    @if ($staffed < $total)
+                        <p class="text-[13px] text-ink-secondary">
+                            Reste à choisir :
+                            {{ implode(' · ', array_keys($missing)) }}
+                        </p>
+                    @else
+                        <p class="text-[13px] text-success">Tous les départs ont un bus, un chauffeur et un convoyeur.</p>
+                    @endif
+                </div>
+                <x-ui.segmented label="Afficher">
+                    <x-ui.segment :active="! $incompleteOnly" wire:click="$set('incompleteOnly', false)">Toutes</x-ui.segment>
+                    <x-ui.segment :active="$incompleteOnly" wire:click="$set('incompleteOnly', true)">À compléter</x-ui.segment>
+                </x-ui.segmented>
+            </div>
+            <div class="mt-3 h-1.5 overflow-hidden rounded-full bg-fill">
+                <div class="h-full rounded-full {{ $staffed === $total ? 'bg-success' : 'bg-brand' }}" style="width: {{ $total ? round($staffed / $total * 100) : 0 }}%"></div>
+            </div>
+        </x-ui.card>
+
+        @if ($missionsByPoint->isEmpty())
+            <x-ui.card><p class="text-[14px] text-ink-secondary">Rien à compléter : toutes les missions {{ mb_strtolower($directionLabel) }} sont prêtes.</p></x-ui.card>
+        @endif
 
         @foreach ($missionsByPoint as $pointLabel => $missions)
-            <x-ui.table wire:key="point-{{ $loop->index }}">
-                <x-slot:head>
-                    <th>{{ $pointLabel }}</th>
-                    <th>Départ</th>
-                    <th>Passagers</th>
-                    <th>Bus</th>
-                    <th>Chauffeur</th>
-                    <th>Convoyeur</th>
-                    <th>Terminal</th>
-                </x-slot:head>
+            <section wire:key="point-{{ $pointLabel }}" class="space-y-3">
+                <h3 class="px-1 text-[15px] font-semibold">
+                    {{ $pointLabel }}
+                    <span class="font-normal text-ink-secondary">· {{ $missions->count() }} mission(s)</span>
+                </h3>
+
                 @foreach ($missions as $mission)
-                    <tr wire:key="mission-{{ $mission->id }}">
-                        <td class="whitespace-nowrap">
-                            <p class="font-medium">{{ $mission->offer->label() }} n° {{ $mission->sequence }}</p>
-                            @if ($mission->isFullyStaffed())
-                                <x-ui.badge tone="success">Prête</x-ui.badge>
-                            @else
-                                <x-ui.badge tone="warning">À compléter</x-ui.badge>
-                            @endif
-                            @if ($mission->assignment_changes_count > 0)
-                                <button type="button" wire:click="history({{ $mission->id }})" class="mt-1 block text-[12px] font-medium text-brand-text hover:underline">Historique ({{ $mission->assignment_changes_count }})</button>
-                            @endif
-                        </td>
-                        <td class="tabular-nums whitespace-nowrap">{{ $mission->planned_departure_at->format('H\hi') }}</td>
-                        <td class="tabular-nums whitespace-nowrap">
-                            @if ($mission->direction->value === 'aller')
-                                {{ $mission->outbound_passes_count }} / {{ $mission->seats }}
-                            @else
-                                <span class="text-ink-secondary">{{ $mission->seats }} places</span>
-                            @endif
-                        </td>
-                        @foreach ([
-                            'bus_id' => [$buses, fn ($bus) => 'Bus '.$bus->number.' · '.$bus->capacity.' pl.'],
-                            'driver_id' => [$drivers, fn ($staff) => $staff->shortName()],
-                            'conveyor_id' => [$conveyors, fn ($staff) => $staff->shortName()],
-                            'device_id' => [$devices, fn ($device) => $device->label],
-                        ] as $field => [$options, $label])
-                            <td class="min-w-36">
-                                <select wire:change="assign({{ $mission->id }}, '{{ $field }}', $event.target.value)" aria-label="{{ $field }}" @disabled(! $this->canManage())
-                                        class="ui-field h-9 w-full rounded-[9px] bg-field px-2.5 text-[13px] ring-1 ring-inset ring-hairline focus:ring-2 focus:ring-brand focus:outline-none">
-                                    <option value="">—</option>
-                                    @foreach ($options as $option)
-                                        <option value="{{ $option->id }}" @selected($mission->{$field} === $option->id) wire:key="opt-{{ $mission->id }}-{{ $field }}-{{ $option->id }}">{{ $label($option) }}</option>
-                                    @endforeach
-                                </select>
-                                @error("mission.{$mission->id}.{$field}") <p class="mt-1 text-[11px] text-danger">{{ $message }}</p> @enderror
-                            </td>
-                        @endforeach
-                    </tr>
+                    @php
+                        $missingFields = collect(['bus_id' => 'bus', 'driver_id' => 'chauffeur', 'conveyor_id' => 'convoyeur'])->filter(fn ($label, $field) => $mission->{$field} === null);
+                    @endphp
+                    <x-ui.card wire:key="mission-{{ $mission->id }}" padding="p-4 sm:p-5">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div>
+                                <p class="text-[16px] font-semibold">Mission {{ $mission->offer->label() }} n° {{ $mission->sequence }}</p>
+                                <p class="text-[13px] text-ink-secondary">
+                                    {{ $directionLabel }} · départ {{ $mission->planned_departure_at->format('H\hi') }}
+                                    · @if ($mission->direction->value === 'aller') {{ $mission->outbound_passes_count }} passager(s) prévu(s) / {{ $mission->seats }} places @else {{ $mission->seats }} places @endif
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                @if ($missingFields->isEmpty())
+                                    <x-ui.badge tone="success">Prête</x-ui.badge>
+                                @else
+                                    <x-ui.badge tone="warning">Manque : {{ $missingFields->implode(', ') }}</x-ui.badge>
+                                @endif
+                                @if ($mission->assignment_changes_count > 0)
+                                    <button type="button" wire:click="history({{ $mission->id }})" class="text-[12px] font-medium text-brand-text hover:underline">Historique ({{ $mission->assignment_changes_count }})</button>
+                                @endif
+                            </div>
+                        </div>
+
+                        <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                            @foreach ([
+                                'bus_id' => ['Bus', $buses, fn ($bus) => 'Bus '.$bus->number.' · '.$bus->capacity.' places', 'Choisir un bus', null],
+                                'driver_id' => ['Chauffeur', $drivers, fn ($staff) => $staff->fullName(), 'Choisir un chauffeur', null],
+                                'conveyor_id' => ['Convoyeur', $conveyors, fn ($staff) => $staff->fullName(), 'Choisir un convoyeur', 'Scanne les Pass et signale les étapes dans l\'app pro.'],
+                                'device_id' => ['Terminal de scan (facultatif)', $devices, fn ($device) => $device->label, 'Son téléphone', 'PDA de la compagnie, sinon le téléphone du convoyeur.'],
+                            ] as $field => [$fieldLabel, $options, $optionLabel, $placeholder, $hint])
+                                <div wire:key="mission-{{ $mission->id }}-{{ $field }}" class="space-y-1.5">
+                                    <label for="mission-{{ $mission->id }}-{{ $field }}" class="block px-0.5 text-footnote font-medium text-ink-secondary">{{ $fieldLabel }}</label>
+                                    <select id="mission-{{ $mission->id }}-{{ $field }}" wire:change="assign({{ $mission->id }}, '{{ $field }}', $event.target.value)" @disabled(! $this->canManage())
+                                            @class(['ui-field h-11 w-full cursor-pointer pl-3.5', 'ring-2 ring-warning/60' => $field !== 'device_id' && $mission->{$field} === null])>
+                                        <option value="">{{ $placeholder }}</option>
+                                        @foreach ($options as $option)
+                                            @php $usedBy = $takenBy[$field][$option->id] ?? null; @endphp
+                                            <option value="{{ $option->id }}" @selected($mission->{$field} === $option->id) @disabled($usedBy !== null && $usedBy['mission'] !== $mission->id) wire:key="opt-{{ $mission->id }}-{{ $field }}-{{ $option->id }}">
+                                                {{ $optionLabel($option) }}@if ($usedBy !== null && $usedBy['mission'] !== $mission->id) — déjà sur {{ $usedBy['label'] }}@endif
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    @error("mission.{$mission->id}.{$field}")
+                                        <p class="px-0.5 text-footnote text-danger">{{ $message }}</p>
+                                    @else
+                                        @if ($options->isEmpty() && $field !== 'device_id')
+                                            <p class="px-0.5 text-footnote text-danger">Aucun disponible : ajoutez-en d'abord.</p>
+                                        @elseif ($hint)
+                                            <p class="px-0.5 text-footnote text-ink-tertiary">{{ $hint }}</p>
+                                        @endif
+                                    @enderror
+                                </div>
+                            @endforeach
+                        </div>
+                    </x-ui.card>
                 @endforeach
-            </x-ui.table>
+            </section>
         @endforeach
     @endif
 

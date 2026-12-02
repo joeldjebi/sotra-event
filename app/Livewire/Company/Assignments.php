@@ -19,6 +19,7 @@ use App\Models\Staff;
 use App\Models\TechTeam;
 use App\Services\Operations\MissionAssignment;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -38,6 +39,10 @@ class Assignments extends Component
 
     #[Url(as: 'sens')]
     public string $direction = 'aller';
+
+    /** Afficher seulement les missions à compléter. */
+    #[Url(as: 'a-completer')]
+    public bool $incompleteOnly = false;
 
     public ?int $reserveBusId = null;
 
@@ -176,16 +181,36 @@ class Assignments extends Component
         $reserves = $event?->reserveBuses()->with('bus')->get() ?? collect();
         $usedBusIds = $event ? Mission::query()->where('event_id', $event->id)->whereNotNull('bus_id')->pluck('bus_id')->merge($reserves->pluck('bus_id')) : collect();
 
+        $buses = Bus::query()->whereNotIn('status', [BusStatus::Broken, BusStatus::OutOfService])->orderByRaw('length(number), number')->get();
+        $drivers = Staff::query()->where('role', StaffRole::Driver)->where('is_active', true)->orderBy('last_name')->get();
+        $conveyors = Staff::query()->where('role', StaffRole::Conveyor)->where('is_active', true)->orderBy('last_name')->get();
+        $devices = Device::query()->where('status', DeviceStatus::Active)->orderBy('label')->get();
+
         return view('livewire.company.assignments', [
             'event' => $event,
+            'directionLabel' => $direction->label(),
             'eventOptions' => $this->events()->pluck('name', 'id')->all(),
-            'missionsByPoint' => $missions->groupBy(fn (Mission $mission) => $mission->boardingPoint->commune.' · '.$mission->boardingPoint->place),
+            'missionsByPoint' => $missions
+                ->when($this->incompleteOnly, fn ($missions) => $missions->reject(fn (Mission $mission) => $mission->isFullyStaffed()))
+                ->groupBy(fn (Mission $mission) => $mission->boardingPoint->commune.' · '.$mission->boardingPoint->place),
             'staffed' => $missions->filter(fn (Mission $mission) => $mission->isFullyStaffed())->count(),
             'total' => $missions->count(),
-            'buses' => Bus::query()->whereNotIn('status', [BusStatus::Broken, BusStatus::OutOfService])->orderByRaw('length(number), number')->get(),
-            'drivers' => Staff::query()->where('role', StaffRole::Driver)->where('is_active', true)->orderBy('last_name')->get(),
-            'conveyors' => Staff::query()->where('role', StaffRole::Conveyor)->where('is_active', true)->orderBy('last_name')->get(),
-            'devices' => Device::query()->where('status', DeviceStatus::Active)->orderBy('label')->get(),
+            'missing' => array_filter([
+                ($count = $missions->whereNull('bus_id')->count()).' bus' => $count,
+                ($count = $missions->whereNull('driver_id')->count()).' '.($count > 1 ? 'chauffeurs' : 'chauffeur') => $count,
+                ($count = $missions->whereNull('conveyor_id')->count()).' '.($count > 1 ? 'convoyeurs' : 'convoyeur') => $count,
+            ]),
+            'resources' => [
+                [$buses->count().' bus en service', $buses->count(), route('company.assignments.fleet')],
+                [$drivers->count().' '.($drivers->count() > 1 ? 'chauffeurs' : 'chauffeur'), $drivers->count(), route('company.staff')],
+                [$conveyors->count().' '.($conveyors->count() > 1 ? 'convoyeurs' : 'convoyeur'), $conveyors->count(), route('company.staff')],
+                [$devices->count().' '.($devices->count() > 1 ? 'terminaux de scan' : 'terminal de scan'), $devices->count(), route('company.devices')],
+            ],
+            'buses' => $buses,
+            'drivers' => $drivers,
+            'conveyors' => $conveyors,
+            'devices' => $devices,
+            'takenBy' => $this->takenBy($missions),
             'reserves' => $reserves,
             'historyMission' => $this->historyMissionId !== null
                 ? Mission::query()->with(['boardingPoint', 'assignmentChanges' => fn ($query) => $query->with('user')->latest('created_at')->latest('id')])->find($this->historyMissionId)
@@ -195,5 +220,26 @@ class Assignments extends Component
             'reserveOptions' => Bus::query()->whereNotIn('id', $usedBusIds)->whereNotIn('status', [BusStatus::Broken, BusStatus::OutOfService])
                 ->orderByRaw('length(number), number')->get()->mapWithKeys(fn (Bus $bus) => [$bus->id => "Bus {$bus->number} · {$bus->capacity} places"])->all(),
         ]);
+    }
+
+    /**
+     * Pour chaque champ, qui occupe déjà chaque bus, membre d'équipage ou terminal dans ce sens (un seul par mission).
+     *
+     * @param  Collection<int, Mission>  $missions
+     * @return array<string, array<int, array{mission: int, label: string}>>
+     */
+    private function takenBy(Collection $missions): array
+    {
+        $taken = [];
+
+        foreach (['bus_id', 'driver_id', 'conveyor_id', 'device_id'] as $field) {
+            foreach ($missions as $mission) {
+                if ($mission->{$field} !== null) {
+                    $taken[$field][$mission->{$field}] = ['mission' => $mission->id, 'label' => $mission->boardingPoint->commune.' · '.$mission->offer->label().' n° '.$mission->sequence];
+                }
+            }
+        }
+
+        return $taken;
     }
 }
