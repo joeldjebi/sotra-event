@@ -39,6 +39,8 @@
             <th class="text-right">Places</th>
             <th>Gamme</th>
             <th>Type & équipements</th>
+            <th>Convoyeur habituel</th>
+            <th>Chauffeur habituel</th>
             <th>Dépôt</th>
             <th>Statut</th>
             <th></th>
@@ -61,6 +63,21 @@
                         <p class="text-[12px] text-ink-secondary">{{ implode(' · ', $bus->featureLabels()) }}</p>
                     @endif
                 </td>
+                @foreach (['conveyor_id' => [$conveyorOptions, $bus->conveyor, 'Aucun convoyeur'], 'driver_id' => [$driverOptions, $bus->driver, 'Aucun chauffeur']] as $field => [$crewOptions, $current, $none])
+                    <td class="min-w-44" wire:key="bus-{{ $bus->id }}-{{ $field }}">
+                        @if ($this->canManage())
+                            <select wire:change="setCrew({{ $bus->id }}, '{{ $field }}', $event.target.value)" aria-label="{{ $field === 'conveyor_id' ? 'Convoyeur habituel' : 'Chauffeur habituel' }} du bus {{ $bus->number }}"
+                                    class="ui-field h-9 w-full cursor-pointer rounded-[9px] px-2.5 text-[13px]">
+                                <option value="">{{ $none }}</option>
+                                @foreach ($crewOptions as $member)
+                                    <option value="{{ $member->id }}" @selected($bus->{$field} === $member->id) wire:key="bus-{{ $bus->id }}-{{ $field }}-{{ $member->id }}">{{ $member->fullName() }}</option>
+                                @endforeach
+                            </select>
+                        @else
+                            <span class="text-ink-secondary">{{ $current?->fullName() ?? '—' }}</span>
+                        @endif
+                    </td>
+                @endforeach
                 <td class="text-ink-secondary">{{ $bus->depot?->name ?? '—' }}</td>
                 <td><x-ui.badge :tone="$bus->status->tone()">{{ $bus->status->label() }}</x-ui.badge></td>
                 <td class="text-right whitespace-nowrap">
@@ -71,7 +88,7 @@
                 </td>
             </tr>
         @empty
-            <tr><td colspan="8"><x-ui.empty-state icon="bus" title="Aucun bus" :description="$this->canManage() ? 'Ajoutez vos bus un par un ou importez toute la flotte depuis un fichier Excel.' : 'La direction de l\'exploitation n\'a pas encore enregistré de bus.'" /></td></tr>
+            <tr><td colspan="10"><x-ui.empty-state icon="bus" title="Aucun bus" :description="$this->canManage() ? 'Ajoutez vos bus un par un ou importez toute la flotte depuis un fichier Excel.' : 'La direction de l\'exploitation n\'a pas encore enregistré de bus.'" /></td></tr>
         @endforelse
 
         @if ($buses->hasPages())

@@ -6,6 +6,7 @@ use App\Enums\BusType;
 use App\Enums\EventStatus;
 use App\Enums\Offer;
 use App\Enums\Role;
+use App\Enums\StaffRole;
 use App\Livewire\Admin\Events\OfferCapacity;
 use App\Livewire\Company\BusesTable;
 use App\Livewire\Company\DepotsTable;
@@ -15,6 +16,7 @@ use App\Models\Company;
 use App\Models\Depot;
 use App\Models\Event;
 use App\Models\OfferSetting;
+use App\Models\Staff;
 use Illuminate\Http\UploadedFile;
 use Livewire\Livewire;
 
@@ -263,4 +265,24 @@ it('garde une compagnie sur sa propre flotte, même avec l\'identifiant d\'une a
 
     Livewire::test(BusesTable::class, ['companyId' => $other->id])
         ->assertSet('companyId', $this->company->id);
+});
+
+it('rattache à chaque bus son convoyeur et son chauffeur habituels, un seul bus par personne', function () {
+    $bus12 = Bus::factory()->create(['company_id' => $this->company->id, 'number' => '12']);
+    $bus40 = Bus::factory()->create(['company_id' => $this->company->id, 'number' => '40']);
+    $konan = Staff::factory()->role(StaffRole::Conveyor)->create(['company_id' => $this->company->id, 'first_name' => 'Konan', 'last_name' => 'Yao']);
+    $driver = Staff::factory()->role(StaffRole::Driver)->create(['company_id' => $this->company->id]);
+    $other = Staff::factory()->role(StaffRole::Conveyor)->create();
+
+    Livewire::test(BusesTable::class)
+        ->call('setCrew', $bus12->id, 'conveyor_id', (string) $konan->id)
+        ->call('setCrew', $bus12->id, 'driver_id', (string) $driver->id)
+        ->call('setCrew', $bus40->id, 'conveyor_id', (string) $konan->id)
+        ->call('setCrew', $bus12->id, 'driver_id', (string) $konan->id)
+        ->call('setCrew', $bus40->id, 'driver_id', (string) $other->id);
+
+    expect($bus40->fresh()->conveyor_id)->toBe($konan->id)
+        ->and($bus12->fresh()->conveyor_id)->toBeNull()
+        ->and($bus12->fresh()->driver_id)->toBe($driver->id)
+        ->and($bus40->fresh()->driver_id)->toBeNull();
 });

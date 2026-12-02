@@ -8,6 +8,7 @@ use App\Enums\BusStatus;
 use App\Enums\BusType;
 use App\Enums\Offer;
 use App\Enums\Permission;
+use App\Enums\StaffRole;
 use App\Imports\BusesImport;
 use App\Livewire\Concerns\HandlesImport;
 use App\Livewire\Concerns\ManagesRecords;
@@ -15,6 +16,7 @@ use App\Models\Bus;
 use App\Models\Company;
 use App\Models\Depot;
 use App\Models\Scopes\CompanyScope;
+use App\Models\Staff;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -181,6 +183,42 @@ class BusesTable extends Component
         $this->notify($this->editingId ? "Bus {$bus->number} mis à jour." : "Bus {$bus->number} ajouté.");
     }
 
+    /**
+     * Équipage habituel du bus (chauffeur ou convoyeur), enregistré dès le choix. Un membre déjà rattaché à un autre
+     * bus y est retiré : il ne suit qu'un seul bus.
+     */
+    public function setCrew(int $busId, string $field, ?string $value): void
+    {
+        $this->authorizeManage();
+        abort_unless(in_array($field, ['driver_id', 'conveyor_id'], true), 400);
+        $bus = $this->buses()->findOrFail($busId);
+        $staffId = $value === null || $value === '' ? null : (int) $value;
+        $staff = null;
+        $previousBus = null;
+
+        if ($staffId !== null) {
+            $role = $field === 'driver_id' ? StaffRole::Driver : StaffRole::Conveyor;
+            $staff = Staff::query()->withoutGlobalScopes()->where('company_id', $this->companyId)->where('role', $role)->where('is_active', true)->find($staffId);
+
+            if ($staff === null) {
+                $this->notify("Choisissez un {$role->label()} actif de la compagnie.", 'danger');
+
+                return;
+            }
+
+            $previousBus = $this->buses()->where($field, $staffId)->whereKeyNot($bus->id)->first();
+            $previousBus?->update([$field => null]);
+        }
+
+        $bus->update([$field => $staffId]);
+
+        $this->notify(match (true) {
+            $staff === null => "Bus {$bus->number} : équipage retiré.",
+            $previousBus !== null => "{$staff->fullName()} passe du bus {$previousBus->number} au bus {$bus->number}.",
+            default => "{$staff->fullName()} est rattaché au bus {$bus->number}.",
+        });
+    }
+
     public function delete(int $busId): void
     {
         $this->authorizeManage();
@@ -213,7 +251,7 @@ class BusesTable extends Component
             'company' => Company::query()->findOrFail($this->companyId),
             'managedByAdmin' => $this->managedByAdmin(),
             'buses' => $this->buses()
-                ->with('depot')
+                ->with(['depot', 'driver', 'conveyor'])
                 ->when($this->statusFilter !== '', fn ($query) => $query->where('status', $this->statusFilter))
                 ->when($this->search !== '', fn ($query) => $query->where(fn ($query) => $query
                     ->whereRaw('lower(number) like ?', [$this->searchTerm()])
@@ -226,6 +264,8 @@ class BusesTable extends Component
             'types' => BusType::options(),
             'featureOptions' => BusFeature::options(),
             'statuses' => BusStatus::options(),
+            'driverOptions' => Staff::query()->where('company_id', $this->companyId)->where('role', StaffRole::Driver)->where('is_active', true)->orderBy('last_name')->get(),
+            'conveyorOptions' => Staff::query()->where('company_id', $this->companyId)->where('role', StaffRole::Conveyor)->where('is_active', true)->orderBy('last_name')->get(),
             'depots' => Depot::query()->where('company_id', $this->companyId)->orderBy('name')->pluck('name', 'id')->all(),
         ]);
     }

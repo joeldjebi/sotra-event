@@ -195,9 +195,12 @@ class Mission extends Model
         return "{$this->direction->label()} · {$this->boardingPoint->commune} · {$this->offer->label()} n° {$this->sequence}";
     }
 
+    /**
+     * Départ prêt : un bus et son convoyeur (le chauffeur est facultatif, il n'a pas d'accès à l'app).
+     */
     public function isFullyStaffed(): bool
     {
-        return $this->bus_id !== null && $this->driver_id !== null && $this->conveyor_id !== null;
+        return $this->bus_id !== null && $this->conveyor_id !== null;
     }
 
     /**

@@ -91,6 +91,24 @@ class Assignments extends Component
     }
 
     /**
+     * Affecte un bus libre (avec son équipage habituel) à chaque départ sans bus du sens affiché.
+     */
+    public function autoAssign(MissionAssignment $assignment): void
+    {
+        $this->authorizeManage();
+        $event = $this->events()->findOrFail($this->eventId);
+        $direction = Direction::tryFrom($this->direction) ?? Direction::Outbound;
+        $assigned = $assignment->autoAssign($event, $direction);
+        $left = Mission::query()->where('event_id', $event->id)->where('direction', $direction)->whereNull('bus_id')->count();
+
+        $this->notify(match (true) {
+            $assigned === 0 && $left > 0 => 'Aucun bus libre de la bonne gamme et assez grand : ajoutez des bus dans Flotte ou libérez-en.',
+            $left > 0 => "{$assigned} départ(s) affecté(s). Il reste {$left} départ(s) sans bus : pas assez de bus libres de la bonne gamme.",
+            default => "{$assigned} départ(s) affecté(s), avec l'équipage habituel de chaque bus.",
+        }, $assigned === 0 && $left > 0 ? 'danger' : 'success');
+    }
+
+    /**
      * Historique d'une mission : chaque changement de bus, chauffeur, convoyeur ou terminal, par qui et quand.
      */
     public function history(int $missionId): void
@@ -181,7 +199,7 @@ class Assignments extends Component
         $reserves = $event?->reserveBuses()->with('bus')->get() ?? collect();
         $usedBusIds = $event ? Mission::query()->where('event_id', $event->id)->whereNotNull('bus_id')->pluck('bus_id')->merge($reserves->pluck('bus_id')) : collect();
 
-        $buses = Bus::query()->whereNotIn('status', [BusStatus::Broken, BusStatus::OutOfService])->orderByRaw('length(number), number')->get();
+        $buses = Bus::query()->with(['conveyor', 'driver'])->whereNotIn('status', [BusStatus::Broken, BusStatus::OutOfService])->orderByRaw('length(number), number')->get();
         $drivers = Staff::query()->where('role', StaffRole::Driver)->where('is_active', true)->orderBy('last_name')->get();
         $conveyors = Staff::query()->where('role', StaffRole::Conveyor)->where('is_active', true)->orderBy('last_name')->get();
         $devices = Device::query()->where('status', DeviceStatus::Active)->orderBy('label')->get();
@@ -192,20 +210,13 @@ class Assignments extends Component
             'eventOptions' => $this->events()->pluck('name', 'id')->all(),
             'missionsByPoint' => $missions
                 ->when($this->incompleteOnly, fn ($missions) => $missions->reject(fn (Mission $mission) => $mission->isFullyStaffed()))
-                ->groupBy(fn (Mission $mission) => $mission->boardingPoint->commune.' · '.$mission->boardingPoint->place),
+                ->groupBy(fn (Mission $mission) => $direction === Direction::Outbound
+                    ? $mission->boardingPoint->commune.' · '.$mission->boardingPoint->place.' → '.$event?->venue->name
+                    : $event?->venue->name.' → '.$mission->boardingPoint->commune.' · '.$mission->boardingPoint->place),
             'staffed' => $missions->filter(fn (Mission $mission) => $mission->isFullyStaffed())->count(),
             'total' => $missions->count(),
-            'missing' => array_filter([
-                ($count = $missions->whereNull('bus_id')->count()).' bus' => $count,
-                ($count = $missions->whereNull('driver_id')->count()).' '.($count > 1 ? 'chauffeurs' : 'chauffeur') => $count,
-                ($count = $missions->whereNull('conveyor_id')->count()).' '.($count > 1 ? 'convoyeurs' : 'convoyeur') => $count,
-            ]),
-            'resources' => [
-                [$buses->count().' bus en service', $buses->count(), route('company.assignments.fleet')],
-                [$drivers->count().' '.($drivers->count() > 1 ? 'chauffeurs' : 'chauffeur'), $drivers->count(), route('company.staff')],
-                [$conveyors->count().' '.($conveyors->count() > 1 ? 'convoyeurs' : 'convoyeur'), $conveyors->count(), route('company.staff')],
-                [$devices->count().' '.($devices->count() > 1 ? 'terminaux de scan' : 'terminal de scan'), $devices->count(), route('company.devices')],
-            ],
+            'withoutBus' => $missions->whereNull('bus_id')->count(),
+            'busesWithCrew' => $buses->whereNotNull('conveyor_id')->count(),
             'buses' => $buses,
             'drivers' => $drivers,
             'conveyors' => $conveyors,

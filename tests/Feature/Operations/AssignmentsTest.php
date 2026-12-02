@@ -149,39 +149,67 @@ it('historise chaque changement d\'affectation dans la journée : le convoyeur c
         ->assertSee('Awa Koné');
 });
 
-it('guide l\'affectation : ce qui manque, et les bus ou convoyeurs déjà pris grisés avec leur mission', function () {
-    $other = tap($this->mission->replicate()->fill(['sequence' => 2]))->save();
-    $bus = Bus::factory()->create(['company_id' => $this->event->company_id, 'number' => '40', 'capacity' => 50]);
+it('fait suivre l\'équipage habituel du bus : choisir le bus suffit, le chauffeur est facultatif', function () {
     $konan = Staff::factory()->role(StaffRole::Conveyor)->create(['company_id' => $this->event->company_id, 'first_name' => 'Konan', 'last_name' => 'Yao']);
+    $driver = Staff::factory()->role(StaffRole::Driver)->create(['company_id' => $this->event->company_id]);
+    $bus = Bus::factory()->create(['company_id' => $this->event->company_id, 'number' => '40', 'capacity' => 50, 'conveyor_id' => $konan->id, 'driver_id' => $driver->id]);
 
-    $component = Livewire::test(Assignments::class, ['eventId' => $this->event->id])
-        ->assertSee('Affecter un bus et un équipage à chaque départ')
-        ->assertSee('0 / 2 missions aller prêtes')
-        ->assertSee('2 bus · 2 chauffeurs · 2 convoyeurs')
-        ->call('assign', $other->id, 'bus_id', (string) $bus->id)
-        ->call('assign', $other->id, 'conveyor_id', (string) $konan->id)
-        ->assertHasNoErrors();
+    Livewire::test(Assignments::class, ['eventId' => $this->event->id])
+        ->assertSee('0 / 1 départs aller prêts')
+        ->call('assign', $this->mission->id, 'bus_id', (string) $bus->id)
+        ->assertHasNoErrors()
+        ->assertSee('1 / 1 départs aller prêts')
+        ->assertSee('Konan Yao');
 
-    expect($other->fresh()->only(['bus_id', 'conveyor_id']))->toBe(['bus_id' => $bus->id, 'conveyor_id' => $konan->id]);
+    expect($this->mission->fresh()->only(['bus_id', 'conveyor_id', 'driver_id']))->toBe(['bus_id' => $bus->id, 'conveyor_id' => $konan->id, 'driver_id' => $driver->id])
+        ->and($this->mission->assignmentChanges()->count())->toBe(3);
 
-    $html = $component->html();
-    expect(substr_count($html, '— déjà sur Yopougon · Standard n° 2'))->toBe(2)
-        ->and($html)->toMatch('/<option value="'.$bus->id.'"\s+disabled/')
-        ->and($html)->toContain('Manque : bus, chauffeur, convoyeur')
-        ->and($html)->toContain('Manque : chauffeur');
+    // Sans chauffeur, le départ est quand même prêt.
+    $this->mission->update(['driver_id' => null]);
+    expect($this->mission->fresh()->isFullyStaffed())->toBeTrue();
 });
 
-it('n\'affiche que les missions à compléter sur demande', function () {
-    $bus = Bus::factory()->create(['company_id' => $this->event->company_id, 'capacity' => 50]);
-    $driver = Staff::factory()->role(StaffRole::Driver)->create(['company_id' => $this->event->company_id]);
+it('affecte automatiquement les bus libres de la bonne gamme avec leur équipage', function () {
+    $other = tap($this->mission->replicate()->fill(['sequence' => 2]))->save();
+    $konan = Staff::factory()->role(StaffRole::Conveyor)->create(['company_id' => $this->event->company_id]);
+    $awa = Staff::factory()->role(StaffRole::Conveyor)->create(['company_id' => $this->event->company_id]);
+    $premium = Bus::factory()->create(['company_id' => $this->event->company_id, 'category' => 'premium', 'capacity' => 50, 'conveyor_id' => $konan->id]);
+    $first = Bus::factory()->create(['company_id' => $this->event->company_id, 'category' => 'standard', 'capacity' => 50, 'conveyor_id' => $awa->id]);
+    $second = Bus::factory()->create(['company_id' => $this->event->company_id, 'category' => 'standard', 'capacity' => 60]);
+
+    Livewire::test(Assignments::class, ['eventId' => $this->event->id])
+        ->assertSee('Affecter automatiquement (2)')
+        ->call('autoAssign')
+        // Le second bus n'a pas de convoyeur habituel : départ à compléter.
+        ->assertSee('1 / 2 départs aller prêts')
+        ->assertSee('Pas de convoyeur')
+        ->assertDontSee('Affecter automatiquement');
+
+    $missions = Mission::query()->where('direction', Direction::Outbound)->orderBy('sequence')->get();
+
+    expect($missions->pluck('bus_id')->all())->toBe([$first->id, $second->id])
+        ->and($missions[0]->conveyor_id)->toBe($awa->id)
+        ->and($missions->pluck('bus_id'))->not->toContain($premium->id);
+});
+
+it('grise les bus déjà pris par un autre départ du même sens', function () {
+    $other = tap($this->mission->replicate()->fill(['sequence' => 2]))->save();
+    $bus = Bus::factory()->create(['company_id' => $this->event->company_id, 'number' => '40', 'capacity' => 50]);
+
+    $html = Livewire::test(Assignments::class, ['eventId' => $this->event->id])
+        ->call('assign', $other->id, 'bus_id', (string) $bus->id)
+        ->html();
+
+    expect($html)->toMatch('/<option value="'.$bus->id.'"\s+disabled/')
+        ->and($html)->toContain('— pris');
+});
+
+it('n\'affiche que les départs à compléter sur demande', function () {
     $conveyor = Staff::factory()->role(StaffRole::Conveyor)->create(['company_id' => $this->event->company_id]);
+    $bus = Bus::factory()->create(['company_id' => $this->event->company_id, 'capacity' => 50, 'conveyor_id' => $conveyor->id]);
 
     Livewire::test(Assignments::class, ['eventId' => $this->event->id])
         ->call('assign', $this->mission->id, 'bus_id', (string) $bus->id)
-        ->call('assign', $this->mission->id, 'driver_id', (string) $driver->id)
-        ->call('assign', $this->mission->id, 'conveyor_id', (string) $conveyor->id)
-        ->assertSee('1 / 1 missions aller prêtes')
         ->set('incompleteOnly', true)
-        ->assertSee('Rien à compléter')
-        ->assertDontSee('Mission Standard n° 1');
+        ->assertSee('Rien à compléter');
 });

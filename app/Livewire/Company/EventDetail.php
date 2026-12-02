@@ -121,7 +121,7 @@ class EventDetail extends Component
     }
 
     /**
-     * Missions générées et affectations complètes (bus, chauffeur, convoyeur), par sens.
+     * Missions générées et affectations complètes (bus et convoyeur ; chauffeur facultatif), par sens.
      *
      * @return array<string, array{label: string, missions: int, assigned: int}>
      */
@@ -134,7 +134,7 @@ class EventDetail extends Component
             $rows[$direction->value] = [
                 'label' => $direction->label(),
                 'missions' => (clone $missions)->count(),
-                'assigned' => (clone $missions)->whereNotNull('bus_id')->whereNotNull('driver_id')->whereNotNull('conveyor_id')->count(),
+                'assigned' => (clone $missions)->whereNotNull('bus_id')->whereNotNull('conveyor_id')->count(),
             ];
         }
 

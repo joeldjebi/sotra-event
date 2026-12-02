@@ -20,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int $company_id
  * @property int|null $depot_id
+ * @property int|null $driver_id chauffeur habituel
+ * @property int|null $conveyor_id convoyeur habituel
  * @property string $number
  * @property string $plate
  * @property int $capacity
@@ -32,8 +34,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property BusStatus $status
  * @property string|null $notes
  * @property-read Depot|null $depot
+ * @property-read Staff|null $driver
+ * @property-read Staff|null $conveyor
  */
-#[Fillable(['company_id', 'depot_id', 'number', 'plate', 'capacity', 'category', 'type', 'features', 'brand', 'model', 'year', 'status', 'notes'])]
+#[Fillable(['company_id', 'depot_id', 'driver_id', 'conveyor_id', 'number', 'plate', 'capacity', 'category', 'type', 'features', 'brand', 'model', 'year', 'status', 'notes'])]
 class Bus extends Model
 {
     /** @use HasFactory<BusFactory> */
@@ -85,5 +89,25 @@ class Bus extends Model
     public function depot(): BelongsTo
     {
         return $this->belongsTo(Depot::class);
+    }
+
+    /**
+     * Chauffeur habituel : il suit le bus quand le bus est affecté à un départ.
+     *
+     * @return BelongsTo<Staff, $this>
+     */
+    public function driver(): BelongsTo
+    {
+        return $this->belongsTo(Staff::class, 'driver_id');
+    }
+
+    /**
+     * Convoyeur habituel : il suit le bus quand le bus est affecté à un départ.
+     *
+     * @return BelongsTo<Staff, $this>
+     */
+    public function conveyor(): BelongsTo
+    {
+        return $this->belongsTo(Staff::class, 'conveyor_id');
     }
 }
