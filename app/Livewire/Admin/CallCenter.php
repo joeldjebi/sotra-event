@@ -25,6 +25,7 @@ use App\Support\PhoneNumber;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
@@ -37,6 +38,8 @@ class CallCenter extends Component
 {
     use AuthorizesPermission;
 
+    /** Téléphone ou code recherché ; repris de l'adresse (?q=…) quand on vient de la fiche d'un spectateur. */
+    #[Url(as: 'q', except: '')]
     public string $query = '';
 
     #[Locked]
@@ -71,6 +74,13 @@ class CallCenter extends Component
     protected function permission(): Permission
     {
         return Permission::CallCenterAccess;
+    }
+
+    public function mount(): void
+    {
+        if ($this->query !== '') {
+            $this->search();
+        }
     }
 
     public function search(): void

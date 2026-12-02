@@ -149,6 +149,12 @@ Route::middleware(['auth', 'active'])->group(function () {
             LivewirePage::route('offres', 'offers', 'admin.offers-table', 'Offres', Permission::EventsManage);
             LivewirePage::route('utilisateurs', 'users', 'admin.users-table', 'Utilisateurs & rôles', Permission::UsersManage);
             LivewirePage::route('utilisateurs-mobiles', 'mobile-users', 'admin.mobile-users-table', 'Utilisateurs mobiles', Permission::MobileUsersView);
+            Route::get('utilisateurs-mobiles/spectateurs/{customerId}', fn (int $customerId) => view('pages.livewire', [
+                'livewireComponent' => 'admin.customer-detail',
+                'parameters' => ['customerId' => $customerId],
+                'title' => 'Fiche spectateur',
+                'subtitle' => 'Utilisateurs mobiles',
+            ]))->whereNumber('customerId')->middleware('can:'.Permission::MobileUsersView->value)->name('mobile-users.customer');
             LivewirePage::route('journal', 'audit', 'admin.audit-log-table', 'Journal d\'audit', Permission::AuditView);
             LivewirePage::route('documentation', 'documentation', 'admin.documentation', 'Documentation', Permission::EventsView);
         });

@@ -12,10 +12,10 @@
 
     @if ($tab === 'spectateurs')
         <x-ui.table>
-            <x-slot:head><th>Spectateur</th><th>Téléphone</th><th>Connexion</th><th class="text-right">Commandes</th><th class="text-right">Pass</th><th>Inscrit</th><th>Dernière connexion</th></x-slot:head>
+            <x-slot:head><th>Spectateur</th><th>Téléphone</th><th>Connexion</th><th class="text-right">Commandes</th><th class="text-right">Pass</th><th>Inscrit</th><th>Dernière connexion</th><th></th></x-slot:head>
             @forelse ($customers as $customer)
-                <tr wire:key="customer-{{ $customer->id }}">
-                    <td class="font-medium">{{ $customer->fullName() ?: '—' }}</td>
+                <tr wire:key="customer-{{ $customer->id }}" class="cursor-pointer hover:bg-fill-subtle" onclick="window.location='{{ route('admin.mobile-users.customer', $customer->id) }}'">
+                    <td class="font-medium"><a href="{{ route('admin.mobile-users.customer', $customer->id) }}" class="hover:underline">{{ $customer->fullName() ?: '—' }}</a></td>
                     <td class="font-mono text-[13px]">{{ $customer->phone }}</td>
                     <td>
                         @if ($customer->password !== null)
@@ -28,9 +28,10 @@
                     <td class="text-right tabular-nums">{{ $customer->passes_count }}</td>
                     <td class="text-ink-secondary">{{ $customer->created_at?->format('d/m/Y') }}</td>
                     <td class="text-ink-secondary">{{ $customer->last_login_at?->diffForHumans() ?? 'Jamais' }}</td>
+                    <td class="text-right"><a href="{{ route('admin.mobile-users.customer', $customer->id) }}" class="text-[13px] font-medium text-brand-text hover:underline">Voir la fiche</a></td>
                 </tr>
             @empty
-                <tr><td colspan="7"><x-ui.empty-state icon="users" title="Aucun spectateur" description="Les spectateurs apparaissent ici dès leur inscription dans l'application ou sur le site." /></td></tr>
+                <tr><td colspan="8"><x-ui.empty-state icon="users" title="Aucun spectateur" description="Les spectateurs apparaissent ici dès leur inscription dans l'application ou sur le site." /></td></tr>
             @endforelse
             @if ($customers->hasPages())
                 <x-slot:footer>{{ $customers->links() }}</x-slot:footer>

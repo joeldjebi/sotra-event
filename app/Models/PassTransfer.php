@@ -18,11 +18,20 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property-read Customer $from
  * @property-read Customer $to
+ * @property-read Pass $pass
  */
 #[Fillable(['pass_id', 'from_customer_id', 'to_customer_id', 'previous_token_version'])]
 class PassTransfer extends Model
 {
     public const UPDATED_AT = null;
+
+    /**
+     * @return BelongsTo<Pass, $this>
+     */
+    public function pass(): BelongsTo
+    {
+        return $this->belongsTo(Pass::class);
+    }
 
     /**
      * @return BelongsTo<Customer, $this>
