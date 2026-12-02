@@ -68,7 +68,7 @@ class PassResource extends JsonResource
             /** Historique : motif (`null` si le Pass est à venir), heures de scan, transfert que j'ai fait. */
             'history' => $this->history($viewer instanceof Customer ? $viewer : null),
             'transferable' => $isOwner && $this->isTransferable(),
-            'cancellation' => $this->cancellation($isOwner),
+            'cancellation' => $this->cancellation($role),
             'refund' => $this->refund ? [
                 'reference' => $this->refund->reference,
                 'amount' => $this->refund->amount,
@@ -141,8 +141,9 @@ class PassResource extends JsonResource
      *
      * @return array<string, mixed>
      */
-    private function cancellation(bool $isOwner): array
+    private function cancellation(string $role): array
     {
+        $isOwner = $role === Pass::ROLE_OWNER;
         $quote = app(RefundPolicy::class)->quote($this->resource);
 
         return [
@@ -152,7 +153,11 @@ class PassResource extends JsonResource
             'retained' => $quote['retained'],
             'refund_amount' => $quote['amount'],
             'deadline' => $quote['deadline']?->toIso8601String(),
-            'message' => $isOwner ? $quote['message'] : 'Seule la personne qui vous a partagé ce Pass peut l\'annuler.',
+            'message' => match ($role) {
+                Pass::ROLE_OWNER => $quote['message'],
+                Pass::ROLE_SHARED_WITH_ME => 'Seule la personne qui vous a partagé ce Pass peut l\'annuler.',
+                default => 'Ce Pass appartient maintenant à la personne à qui vous l\'avez offert : elle seule peut l\'annuler.',
+            },
         ];
     }
 

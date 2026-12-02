@@ -41,6 +41,7 @@ it('montre le Pass offert à l\'acheteur, sans QR ni action, et au bénéficiair
         ->assertJsonPath('data.0.gift.offered_to.phone', '+2250758754662')
         ->assertJsonPath('data.0.transferable', false)
         ->assertJsonPath('data.0.cancellation.allowed', false)
+        ->assertJsonPath('data.0.cancellation.message', 'Ce Pass appartient maintenant à la personne à qui vous l\'avez offert : elle seule peut l\'annuler.')
         ->assertJsonPath('data.0.sharing.shareable', false);
 
     $this->postJson("/api/v1/passes/{$this->pass->code}/share", ['phone' => '0505050505'])->assertForbidden();

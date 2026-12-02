@@ -155,10 +155,28 @@ Le détenteur d'un Pass peut le **partager** avec une autre personne, par son nu
 - **Une personne à la fois** : un nouveau numéro remplace le précédent.
 - **Même sans compte**, la personne est prévenue par SMS et WhatsApp (lien de son Pass, invitation à installer l'application). Quand elle se connecte ensuite avec **ce numéro** (`POST /auth/otp` puis `POST /auth/verify`, ou inscription), le Pass est déjà dans `GET /me/passes`.
 - Dans `GET /me/passes` et `GET /passes/{pass}`, chaque Pass indique :
-  - `ownership` : `owner` (mon Pass) ou `shared_with_me` (partagé avec moi) ;
+  - `ownership` : `owner` (mon Pass), `shared_with_me` (partagé avec moi) ou `gifted` (offert ou transféré par moi, sans QR) ;
   - `sharing` : `shareable`, `shared`, `shared_with` (pour le détenteur : `name`, `phone`), `shared_by` (pour la personne : `name`, `phone`), `shared_at`.
 - Pour un Pass `shared_with_me` : afficher « Partagé par {nom} », le QR, le trajet, le wallet, l'avis et la réclamation ; **masquer** Partager, Offrir et Annuler (`transferable: false`, `cancellation.allowed: false`). Ces actions répondent **404** ou **403** (`PASS_NOT_OWNED`).
 - Offrir ou annuler le Pass met fin au partage.
+
+## Afficher un Pass selon la situation
+
+Un même Pass n'apparaît pas de la même façon pour chacun : la réponse dépend de **qui la demande**. Se fier à `ownership`, `gift`, `sharing` et `history` (jamais à la seule présence de champs) :
+
+| Situation | Qui regarde | `ownership` | QR (`qr`, `qr_token`) | Onglet (`GET /me/passes`) | Champs utiles | À afficher |
+|---|---|---|---|---|---|---|
+| Acheté pour soi | l'acheteur | `owner` | oui | À venir | `transferable: true`, `sharing.shareable: true`, `cancellation.allowed` | Le Pass complet : QR tournant, trajet, wallet ; boutons **Offrir**, **Partager**, **Annuler** |
+| Transféré (après l'achat) | celui qui l'a donné | `gifted` | **non** (`null`) | **Historique** | `history.reason: transferred`, `history.transferred_to` (`name`, `phone`), `history.transferred_at`, `gift.offered_to` | Carte grisée « Transféré à {nom} · {numéro} le {date} », **sans QR ni bouton** |
+| Transféré (après l'achat) | celui qui l'a reçu | `owner` | oui | À venir | `gift.received: true`, `gift.offered_by` (`name`, `phone`) | Le Pass complet avec un badge **« Cadeau de {nom} »** ; il peut à son tour l'offrir, le partager ou l'annuler |
+| Offert à l'achat (`beneficiary_phone`) | l'acheteur | `gifted` | **non** | À venir (jusqu'à l'événement) | `gift.offered_to` | Carte « Offert à {nom} · {numéro} », **sans QR ni bouton** |
+| Offert à l'achat | le bénéficiaire | `owner` | oui | À venir | `gift.received: true`, `gift.offered_by` | Comme un Pass reçu : badge **« Cadeau de {nom} »** |
+| Partagé (même QR) | le détenteur | `owner` | oui | À venir | `sharing.shared: true`, `sharing.shared_with` | Le Pass complet + « Partagé avec {nom} » et bouton **Arrêter le partage** (`DELETE /passes/{pass}/share`) |
+| Partagé (même QR) | la personne avec qui on partage | `shared_with_me` | oui | À venir | `sharing.shared_by` | Le QR, le trajet, l'avis, la réclamation + « Partagé par {nom} » ; **masquer** Offrir, Partager, Annuler |
+
+- **Réponse de `POST /passes/{pass}/transfer`** : le Pass **vu par celui qui vient de le donner** (`ownership: gifted`, `history.reason: transferred`, sans QR). Afficher « Pass offert à {nom} », effacer le QR et le `qr_token` gardés sur le téléphone, et faire passer le Pass dans l'historique. Le nouveau détenteur reçoit un **nouveau QR** : l'ancien est refusé au bus (rouge, `qr_perime`).
+- `cancellation.message` explique toujours pourquoi l'annulation est possible ou non : l'afficher sous le bouton (ou à la place).
+- Les QR et liens publics (`qr`, `qr_token`, `public_url`, `wallet`) valent `null` dès que la personne ne peut pas faire scanner le Pass : ne jamais réafficher un QR gardé en cache pour un Pass `gifted`.
 
 ## QR tournant (anti-capture d'écran)
 
@@ -297,6 +315,7 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 02/12/2026 | **Plusieurs Pass différents dans une commande** : `POST /orders` et `POST /orders/quote` acceptent `items` (une ligne par point de montée, offre et type de Pass, 10 Pass au total), payés en une fois. Tout ou rien sur la capacité. Les réponses de commande et de devis contiennent `items` ; `offer`, `pass_type`, `unit_price` à la racine désignent la première ligne, `quantity` le total. L'ancien format à une ligne reste accepté. Voir « Processus de paiement », étape 1. |
 | 02/12/2026 | **Erreurs 404 en français** avec un `code` : `EVENT_NOT_FOUND`, `ORDER_NOT_FOUND`, `PASS_NOT_FOUND`, `NOT_FOUND` (plus de message technique « No query results for model »). |
 | 02/12/2026 | **Compte suspendu** : un spectateur suspendu par la console reçoit **403** `ACCOUNT_DISABLED` à la connexion et sur chaque appel ; ses sessions sont fermées. |
+| 02/12/2026 | Nouvelle rubrique **« Afficher un Pass selon la situation »** (acheté, transféré, reçu, offert, partagé) ; `cancellation.message` corrigé pour un Pass offert ou transféré. |
 | 01/12/2026 | **Wallet** : champ `wallet` (`apple_url`, `google_url`) dans chaque Pass, pour ajouter le Pass à Apple Wallet ou Google Wallet (même QR que l'application). |
 | 01/12/2026 | **Partager un Pass** : `POST /passes/{pass}/share` et `DELETE /passes/{pass}/share` ; champs `ownership` et `sharing` dans chaque Pass ; `GET /me/passes` inclut les Pass partagés avec moi. Nouveaux codes `PASS_NOT_SHAREABLE` et `PASS_NOT_OWNED`. |
 | 01/12/2026 | Renvoi du code SMS : `OTP_RESEND_TOO_SOON` (429) renvoie désormais `retry_after` (secondes restantes) et l'en-tête `Retry-After` ; afficher un compte à rebours sur « Renvoyer le code ». |
