@@ -37,6 +37,7 @@ class Assignments extends Component
     #[Url(as: 'evenement')]
     public ?int $eventId = null;
 
+    /** Onglet : `aller`, `retour` (départs de ce sens) ou `reserve` (bus de réserve et équipes techniques). */
     #[Url(as: 'sens')]
     public string $direction = 'aller';
 
@@ -204,8 +205,22 @@ class Assignments extends Component
         $conveyors = Staff::query()->where('role', StaffRole::Conveyor)->where('is_active', true)->orderBy('last_name')->get();
         $devices = Device::query()->where('status', DeviceStatus::Active)->orderBy('label')->get();
 
+        $allMissions = $event === null ? collect() : Mission::query()->where('event_id', $event->id)->get(['id', 'direction', 'bus_id', 'conveyor_id']);
+        $progress = [];
+
+        foreach (Direction::cases() as $case) {
+            $ofDirection = $allMissions->filter(fn (Mission $mission) => $mission->direction === $case);
+            $progress[$case->value] = [
+                'label' => $case->label(),
+                'ready' => $ofDirection->filter(fn (Mission $mission) => $mission->isFullyStaffed())->count(),
+                'total' => $ofDirection->count(),
+            ];
+        }
+
         return view('livewire.company.assignments', [
             'event' => $event,
+            'tab' => in_array($this->direction, ['aller', 'retour', 'reserve'], true) ? $this->direction : 'aller',
+            'progress' => $progress,
             'directionLabel' => $direction->label(),
             'eventOptions' => $this->events()->pluck('name', 'id')->all(),
             'missionsByPoint' => $missions

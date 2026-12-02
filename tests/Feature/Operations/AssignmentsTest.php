@@ -83,7 +83,7 @@ it('refuse de mettre le même bus sur deux missions simultanées', function () {
 it('gère les bus de réserve de l\'événement', function () {
     $bus = Bus::factory()->create(['company_id' => $this->event->company_id]);
 
-    Livewire::test(Assignments::class, ['eventId' => $this->event->id])
+    Livewire::test(Assignments::class, ['eventId' => $this->event->id, 'direction' => 'reserve'])
         ->set('reserveBusId', $bus->id)
         ->set('waitingPlace', 'Parking P5 Ebimpé')
         ->call('addReserve')
@@ -155,10 +155,10 @@ it('fait suivre l\'équipage habituel du bus : choisir le bus suffit, le chauffe
     $bus = Bus::factory()->create(['company_id' => $this->event->company_id, 'number' => '40', 'capacity' => 50, 'conveyor_id' => $konan->id, 'driver_id' => $driver->id]);
 
     Livewire::test(Assignments::class, ['eventId' => $this->event->id])
-        ->assertSee('0 / 1 départs aller prêts')
+        ->assertSee('Aller · 0 / 1 prêts')
         ->call('assign', $this->mission->id, 'bus_id', (string) $bus->id)
         ->assertHasNoErrors()
-        ->assertSee('1 / 1 départs aller prêts')
+        ->assertSee('Aller · 1 / 1 prêts')
         ->assertSee('Konan Yao');
 
     expect($this->mission->fresh()->only(['bus_id', 'conveyor_id', 'driver_id']))->toBe(['bus_id' => $bus->id, 'conveyor_id' => $konan->id, 'driver_id' => $driver->id])
@@ -178,11 +178,11 @@ it('affecte automatiquement les bus libres de la bonne gamme avec leur équipage
     $second = Bus::factory()->create(['company_id' => $this->event->company_id, 'category' => 'standard', 'capacity' => 60]);
 
     Livewire::test(Assignments::class, ['eventId' => $this->event->id])
-        ->assertSee('Affecter automatiquement (2)')
+        ->assertSee('Affecter automatiquement (2 sans bus)')
         ->call('autoAssign')
         // Le second bus n'a pas de convoyeur habituel : départ à compléter.
-        ->assertSee('1 / 2 départs aller prêts')
-        ->assertSee('Pas de convoyeur')
+        ->assertSee('Aller · 1 / 2 prêts')
+        ->assertSee('Convoyeur à choisir')
         ->assertDontSee('Affecter automatiquement');
 
     $missions = Mission::query()->where('direction', Direction::Outbound)->orderBy('sequence')->get();

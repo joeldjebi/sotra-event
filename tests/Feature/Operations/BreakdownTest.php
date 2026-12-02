@@ -222,7 +222,7 @@ it('mobilise une équipe sur l\'événement et réserve l\'écran Pannes à l\'e
     $this->actingAs(userWithRole(Role::Operations, ['company_id' => $this->event->company_id]));
     $team = TechTeam::factory()->create(['company_id' => $this->event->company_id, 'code' => 'T9']);
 
-    Livewire::test(Assignments::class, ['eventId' => $this->event->id])
+    Livewire::test(Assignments::class, ['eventId' => $this->event->id, 'direction' => 'reserve'])
         ->set('techTeamId', $team->id)->set('sector', 'Secteur Sud')->call('addTechTeam')->assertHasNoErrors()->assertSee('Équipe T9');
 
     $this->actingAs(userWithRole(Role::Commercial, ['company_id' => $this->event->company_id]))->get('/compagnie/pannes')->assertForbidden();
