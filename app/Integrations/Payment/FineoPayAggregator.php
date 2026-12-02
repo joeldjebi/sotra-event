@@ -21,13 +21,17 @@ use Illuminate\Support\Str;
  * Agrégateur FineoPay (PAYMENT_DRIVER=fineopay), sur le modèle de l'intégration TOO AUTO :
  *
  * 1. `POST {base_url}{checkout_path}` (en-têtes `businessCode` et `apiKey`) avec `title`, `amount`, `syncRef`
- *    (notre référence PAY-…) et `callbackUrl` → `data.checkoutLink`, la page de paiement hébergée où le spectateur
- *    choisit Orange Money, MTN, Moov, Wave ou la carte ;
+ *    (notre référence PAY-…), `callbackUrl`, `redirectUrl` (page d'attente /paiement/retour/PAY-…) et
+ *    `autoRedirect` → `data.checkoutLink`, la page de paiement hébergée où le spectateur choisit Orange Money, MTN,
+ *    Moov, Wave ou la carte ; après le paiement, FineoPay le renvoie sur `redirectUrl` avec `reference`, `syncRef`
+ *    et `status` (ce dernier n'est jamais cru : le statut est relu chez FineoPay) ;
  * 2. FineoPay appelle `callbackUrl` (`/api/v1/payments/webhook/fineopay`) avec `syncRef`, `reference`, `amount`,
  *    `status` (`success` ou un échec), `clientAccountNumber` et `timestamp`. Le callback n'est pas signé : il est
  *    protégé par un jeton partagé (FINEOPAY_CALLBACK_TOKEN), passé dans l'URL ou en en-tête `X-Callback-Token`.
  *
- * Réconciliation (toutes les 5 minutes, sans dépendre du callback) : `GET {base_url}/transactions?page=&limit=`,
+ * Vérification d'un paiement : `GET {base_url}/transactions/{reference}` quand la référence FineoPay est connue
+ * (retour de la page de paiement ou callback). Sinon, réconciliation (sans dépendre du callback) :
+ * `GET {base_url}/transactions?page=&limit=`,
  * liste des transactions du compte, de la plus récente à la plus ancienne. Elle ne renvoie pas le `syncRef` : la
  * référence PAY-… est donc écrite à la fin du titre du lien (`payLink.title`), ce qui relie une transaction à notre
  * paiement. Le montant doit correspondre.
@@ -72,6 +76,8 @@ class FineoPayAggregator implements PaymentGateway
             'amount' => $payment->amount,
             'syncRef' => $payment->provider_reference,
             'callbackUrl' => $this->callbackUrl(),
+            'redirectUrl' => route('payments.return', $payment->provider_reference),
+            'autoRedirect' => true,
         ];
 
         try {
@@ -111,11 +117,51 @@ class FineoPayAggregator implements PaymentGateway
      */
     public function fetchStatus(Payment $payment): PaymentStatus
     {
+        foreach (array_unique(array_filter([$payment->operator_reference, $payment->return_reference])) as $reference) {
+            $transaction = $this->transaction($reference);
+
+            if ($transaction !== null && $this->belongsTo($transaction, $payment)) {
+                return $this->statusOf($payment, $transaction);
+            }
+        }
+
         $transaction = collect($this->transactionsSince($payment->created_at->copy()->subMinutes(10)))
             ->first(fn (array $transaction): bool => str_contains((string) data_get($transaction, 'payLink.title'), $payment->provider_reference)
                 || str_contains((string) data_get($transaction, 'description'), $payment->provider_reference));
 
         if ($transaction === null) {
+            return PaymentStatus::Pending;
+        }
+
+        return $this->statusOf($payment, $transaction);
+    }
+
+    /**
+     * La transaction est bien celle de ce paiement : même syncRef, ou référence PAY-… dans le titre du lien. La
+     * référence TRX… reçue au retour de la page de paiement vient du navigateur : elle n'est crue qu'à ce prix.
+     *
+     * @param  array<string, mixed>  $transaction
+     */
+    private function belongsTo(array $transaction, Payment $payment): bool
+    {
+        return data_get($transaction, 'syncRef') === $payment->provider_reference
+            || str_contains((string) data_get($transaction, 'payLink.title'), $payment->provider_reference)
+            || str_contains((string) data_get($transaction, 'title'), $payment->provider_reference);
+    }
+
+    /**
+     * Statut d'une transaction FineoPay pour notre paiement : montant identique (et même syncRef s'il est fourni),
+     * sinon en attente.
+     *
+     * @param  array<string, mixed>  $transaction
+     */
+    private function statusOf(Payment $payment, array $transaction): PaymentStatus
+    {
+        $syncRef = data_get($transaction, 'syncRef');
+
+        if (is_string($syncRef) && $syncRef !== '' && $syncRef !== $payment->provider_reference) {
+            Log::warning('Transaction FineoPay d\'un autre paiement', ['reference' => $payment->provider_reference, 'sync_ref' => $syncRef]);
+
             return PaymentStatus::Pending;
         }
 
@@ -135,6 +181,29 @@ class FineoPayAggregator implements PaymentGateway
         }
 
         return $status;
+    }
+
+    /**
+     * Détail d'une transaction par sa référence FineoPay (TRX…), ou null si introuvable ou FineoPay injoignable.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function transaction(string $reference): ?array
+    {
+        try {
+            $response = Http::timeout((int) config('services.fineopay.timeout', 15))
+                ->acceptJson()
+                ->withHeaders($this->headers())
+                ->get($this->endpoint('/transactions/'.rawurlencode($reference)));
+        } catch (ConnectionException $exception) {
+            Log::warning('FineoPay injoignable pour le détail d\'une transaction', ['reference' => $reference, 'error' => $exception->getMessage()]);
+
+            return null;
+        }
+
+        $transaction = $response->successful() ? ($response->json('data.transaction') ?? $response->json('data')) : null;
+
+        return is_array($transaction) && data_get($transaction, 'status') !== null ? $transaction : null;
     }
 
     /**

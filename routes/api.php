@@ -61,6 +61,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('orders', [OrderController::class, 'store'])->middleware('throttle:30,1,orders.store')->name('orders.store');
         Route::post('orders/{order}/pay', [OrderController::class, 'pay'])->middleware('throttle:10,1,orders.pay')->name('orders.pay');
         Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+        Route::get('orders/{order}/payment-status', [OrderController::class, 'paymentStatus'])->middleware('throttle:40,1,orders.payment-status')->name('orders.payment-status');
 
         Route::get('me/passes', [PassController::class, 'index'])->name('passes.index');
         Route::get('passes/{pass}', [PassController::class, 'show'])->name('passes.show');

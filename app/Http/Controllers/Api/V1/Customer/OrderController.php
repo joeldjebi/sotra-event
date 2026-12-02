@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Api\V1\Customer;
 
 use App\Actions\Orders\CreateOrder;
 use App\Actions\Payments\InitiatePayment;
+use App\Actions\Payments\VerifyPayment;
 use App\Contracts\PaymentGateway;
 use App\Enums\Offer;
 use App\Enums\PassType;
 use App\Enums\PaymentMethod;
 use App\Enums\SalesChannel;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Web\Site\PaymentReturnController;
 use App\Http\Requests\Api\V1\CreateOrderRequest;
 use App\Http\Requests\Api\V1\PayOrderRequest;
 use App\Http\Resources\Api\V1\OrderResource;
@@ -78,10 +80,10 @@ class OrderController extends Controller
     }
 
     /**
-     * Étape 5 · Suivre la commande jusqu'au paiement.
+     * Détail d'une commande.
      *
-     * Appeler dès la fermeture de la page FineoPay, puis toutes les 5 secondes pendant 2 minutes et toutes les
-     * 30 secondes jusqu'à 10 minutes : la confirmation peut prendre jusqu'à environ 7 minutes. `data.status` :
+     * Pour suivre le paiement, préférer `GET /orders/{order}/payment-status` (étape 5), qui vérifie le statut chez
+     * FineoPay. La confirmation peut prendre jusqu'à quelques minutes. `data.status` :
      * `en_attente_paiement` (attendre, sans proposer de nouveau paiement), `payee` (Pass émis, codes dans
      * `data.passes` : ouvrir « Mes Pass »), `echouee` (payer de nouveau, étape 2), `expiree` (recommencer à
      * l'étape 1), `a_rembourser` (paiement tardif, remboursé).
@@ -92,6 +94,49 @@ class OrderController extends Controller
         $this->ensureOwner($request, $order);
 
         return new OrderResource($order->load(['event', 'boardingPoint', 'passes']));
+    }
+
+    /**
+     * Étape 5 · Suivre le paiement : statut vérifié tout de suite chez FineoPay.
+     *
+     * À appeler dès que la vue web arrive sur l'adresse de retour `https://<domaine>/paiement/retour/PAY-…`
+     * (fin du paiement sur FineoPay : fermer la vue), ou dès sa fermeture, puis toutes les 3 secondes tant que
+     * `state` vaut `pending` (2 minutes au plus, ensuite toutes les 30 secondes). Le serveur relit le statut chez
+     * FineoPay (au plus toutes les 10 secondes) sans attendre le callback. `state` : `pending` (attendre),
+     * `paid` (Pass émis : ouvrir `GET /me/passes`), `failed` (refusé ou annulé : proposer de payer de nouveau,
+     * `POST /orders/{order}/pay`), `expired` (délai dépassé : recommencer la commande).
+     */
+    #[Group(self::PAYMENT_GROUP, self::PAYMENT_GROUP_DESCRIPTION, weight: 3)]
+    public function paymentStatus(Request $request, Order $order, VerifyPayment $verify): JsonResponse
+    {
+        $this->ensureOwner($request, $order);
+        $payment = $order->payments()->latest('id')->first();
+
+        if ($payment !== null) {
+            $verify->handle($payment);
+            $payment->refresh();
+        }
+
+        $order->refresh();
+        $state = $payment !== null ? PaymentReturnController::state($payment) : ($order->isPayable() ? 'pending' : 'expired');
+
+        return response()->json(['data' => [
+            /** `pending`, `paid`, `failed` ou `expired`. */
+            'state' => $state,
+            /** Message prêt à afficher. */
+            'message' => match ($state) {
+                'paid' => 'Paiement confirmé : votre Pass est prêt.',
+                'failed' => 'Paiement refusé ou annulé. Aucun montant n\'a été débité : vous pouvez réessayer.',
+                'expired' => 'Délai de paiement dépassé : les places ont été libérées.',
+                default => 'Paiement en cours de confirmation…',
+            },
+            'order_status' => $order->status->value,
+            'payment_reference' => $payment?->provider_reference,
+            'failure_reason' => $payment?->failure_reason,
+            /** Codes des Pass émis (`paid`). */
+            'passes' => $state === 'paid' ? $order->passes()->orderBy('id')->pluck('code')->all() : [],
+            'expires_at' => $order->expires_at->toIso8601String(),
+        ]]);
     }
 
     /**

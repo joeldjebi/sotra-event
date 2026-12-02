@@ -3,6 +3,7 @@
 namespace App\Livewire\Site;
 
 use App\Actions\Payments\InitiatePayment;
+use App\Actions\Payments\VerifyPayment;
 use App\Contracts\PaymentGateway;
 use App\Enums\OrderStatus;
 use App\Enums\PaymentMethod;
@@ -48,12 +49,12 @@ class PayOrder extends Component
         $this->msisdn = str_starts_with($customer->phone, '+225') ? substr($customer->phone, 4) : $customer->phone;
         $this->method = app(PaymentGateway::class)->methods()[0]->value;
 
-        // Retour de la page de paiement hébergée : reprendre l'attente du paiement en cours.
-        $pending = $order->payments()->where('status', PaymentStatus::Pending)->whereNotNull('checkout_url')->latest('id')->first();
+        // Retour de la page de paiement hébergée : reprendre l'attente du paiement en cours, ou montrer son échec.
+        $latest = $order->payments()->whereNotNull('checkout_url')->latest('id')->first();
 
-        if ($pending !== null && $order->isPayable()) {
-            $this->paymentId = $pending->id;
-            $this->instructions = 'Paiement en cours sur la page FineoPay. Cette page se met à jour dès sa confirmation.';
+        if ($latest !== null && $order->isPayable() && in_array($latest->status, [PaymentStatus::Pending, PaymentStatus::Failed], true)) {
+            $this->paymentId = $latest->id;
+            $this->instructions = 'Paiement en cours de confirmation. Cette page se met à jour dès que l\'opérateur confirme.';
         }
     }
 
@@ -88,8 +89,13 @@ class PayOrder extends Component
     /**
      * Appelée toutes les 2 secondes pendant l'attente (wire:poll).
      */
-    public function checkStatus(): Redirector|RedirectResponse|null
+    public function checkStatus(VerifyPayment $verify): Redirector|RedirectResponse|null
     {
+        // Sans attendre le callback : statut relu chez l'agrégateur (au plus toutes les 10 secondes).
+        if ($this->paymentId !== null && ($payment = Payment::query()->find($this->paymentId)) !== null) {
+            $verify->handle($payment);
+        }
+
         $this->order->refresh();
 
         if ($this->order->status === OrderStatus::Paid) {

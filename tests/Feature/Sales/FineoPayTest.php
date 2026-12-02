@@ -282,3 +282,101 @@ it('marque en échec un paiement refusé lu dans les transactions FineoPay', fun
     expect($payment->fresh()->status)->toBe(PaymentStatus::Failed)
         ->and($order->fresh()->isPayable())->toBeTrue();
 });
+
+/**
+ * Détail d'une transaction (GET /transactions/{reference}).
+ *
+ * @param  array<string, mixed>  $transaction
+ */
+function fakeFineoDetail(string $reference, array $transaction): void
+{
+    Http::fake([
+        "https://dev.fineopay.com/api/v1/business/dev/transactions/{$reference}" => Http::response(['success' => true, 'data' => $transaction]),
+        'https://dev.fineopay.com/api/v1/business/dev/transactions*' => Http::response(['success' => true, 'data' => ['transactions' => [], 'total' => 0]]),
+    ]);
+}
+
+it('demande à FineoPay de renvoyer le spectateur sur la page de retour après le paiement', function () {
+    $order = fineoOrder();
+    $this->postJson("/api/v1/orders/{$order->reference}/pay")->assertStatus(202);
+    $payment = Payment::query()->sole();
+
+    Http::assertSent(fn (HttpRequest $request) => $request->url() === FINEOPAY_CHECKOUT
+        && $request['redirectUrl'] === route('payments.return', $payment->provider_reference)
+        && $request['autoRedirect'] === true);
+});
+
+it('vérifie le paiement chez FineoPay au retour et affiche le succès, sans croire le statut de l\'adresse', function () {
+    $order = fineoOrder();
+    $this->postJson("/api/v1/orders/{$order->reference}/pay");
+    $payment = Payment::query()->sole();
+    fakeFineoDetail('TRXOK123', ['reference' => 'TRXOK123', 'syncRef' => $payment->provider_reference, 'amount' => $payment->amount, 'status' => 'success']);
+
+    $this->get("/paiement/retour/{$payment->provider_reference}?reference=TRXOK123&syncRef={$payment->provider_reference}&status=success")
+        ->assertOk()
+        ->assertSee('data-state="paid"', false)
+        ->assertSee('Paiement confirmé');
+
+    expect($order->fresh()->status)->toBe(OrderStatus::Paid)
+        ->and($payment->fresh()->operator_reference)->toBe('TRXOK123');
+});
+
+it('ignore au retour une référence FineoPay qui n\'est pas celle de ce paiement', function () {
+    $order = fineoOrder();
+    $this->postJson("/api/v1/orders/{$order->reference}/pay");
+    $payment = Payment::query()->sole();
+    // Transaction réussie d'un autre paiement, de même montant : ne doit pas payer cette commande.
+    fakeFineoDetail('TRXAUTRE', ['reference' => 'TRXAUTRE', 'syncRef' => 'PAY-AUTRECOMMANDE', 'amount' => $payment->amount, 'status' => 'success']);
+
+    $this->get("/paiement/retour/{$payment->provider_reference}?reference=TRXAUTRE&status=success")
+        ->assertOk()
+        ->assertSee('data-state="pending"', false);
+
+    expect($order->fresh()->status)->toBe(OrderStatus::PendingPayment);
+});
+
+it('renvoie le spectateur connecté au site sur la page de paiement de sa commande', function () {
+    $order = fineoOrder();
+    $this->postJson("/api/v1/orders/{$order->reference}/pay");
+    $payment = Payment::query()->sole();
+    fakeFineoDetail('TRXKO', ['reference' => 'TRXKO', 'syncRef' => $payment->provider_reference, 'amount' => $payment->amount, 'status' => 'failed']);
+
+    $this->actingAs($this->customer, 'customer')
+        ->get("/paiement/retour/{$payment->provider_reference}?reference=TRXKO&status=failed")
+        ->assertRedirect(route('site.orders.pay', $order));
+
+    Livewire::test(PayOrder::class, ['order' => $order->fresh()])->assertSee('Paiement refusé');
+});
+
+it('donne à l\'app le statut du paiement vérifié chez FineoPay : en attente, puis payé avec les Pass', function () {
+    $order = fineoOrder(1);
+    $this->postJson("/api/v1/orders/{$order->reference}/pay");
+    $payment = Payment::query()->sole();
+    Http::fake(['https://dev.fineopay.com/api/v1/business/dev/transactions*' => Http::sequence()
+        ->push(['success' => true, 'data' => ['transactions' => [], 'total' => 0]])
+        ->push(['success' => true, 'data' => ['transactions' => [fineoTransaction($payment)], 'total' => 1]])]);
+
+    $this->getJson("/api/v1/orders/{$order->reference}/payment-status")
+        ->assertOk()
+        ->assertJsonPath('data.state', 'pending')
+        ->assertJsonPath('data.passes', []);
+
+    // FineoPay n'est relu qu'une fois toutes les 10 secondes par paiement.
+    $this->travel(11)->seconds();
+
+    $this->getJson("/api/v1/orders/{$order->reference}/payment-status")
+        ->assertOk()
+        ->assertJsonPath('data.state', 'paid')
+        ->assertJsonPath('data.order_status', 'payee')
+        ->assertJsonCount(1, 'data.passes');
+});
+
+it('signale à l\'app un paiement refusé et le statut de la page d\'attente', function () {
+    $order = fineoOrder(1);
+    $this->postJson("/api/v1/orders/{$order->reference}/pay");
+    $payment = Payment::query()->sole();
+    fineoCallback($payment, ['status' => 'failed'])->assertOk();
+
+    $this->getJson("/api/v1/orders/{$order->reference}/payment-status")->assertJsonPath('data.state', 'failed');
+    $this->getJson("/paiement/retour/{$payment->provider_reference}/statut")->assertJsonPath('state', 'failed');
+});

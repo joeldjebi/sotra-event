@@ -14,6 +14,7 @@ use App\Http\Controllers\Web\Promoter\EventExportController as PromoterEventExpo
 use App\Http\Controllers\Web\Promoter\PromoKitController;
 use App\Http\Controllers\Web\Promoter\ReportController as PromoterReportController;
 use App\Http\Controllers\Web\Site\AppleWalletPassController;
+use App\Http\Controllers\Web\Site\PaymentReturnController;
 use App\Http\Controllers\Web\Site\PaymentSimulatorController;
 use App\Http\Controllers\Web\Site\PublicPassController;
 use App\Http\Controllers\Web\SpaceRedirectController;
@@ -49,6 +50,9 @@ Route::get('/pass/{pass}', PublicPassController::class)->middleware('signed')->n
 Route::get('/wallet/apple/{pass}.pkpass', AppleWalletPassController::class)->middleware(['signed', 'throttle:20,1'])->name('wallet.apple');
 Route::get('/mon-trajet', SiteTrip::class)->name('site.trip');
 Route::view('/hors-ligne', 'site.offline')->name('site.offline');
+// Retour de la page de paiement FineoPay : statut relu chez FineoPay, puis attente, succès ou échec.
+Route::get('/paiement/retour/{reference}', [PaymentReturnController::class, 'show'])->middleware('throttle:30,1')->name('payments.return');
+Route::get('/paiement/retour/{reference}/statut', [PaymentReturnController::class, 'status'])->middleware('throttle:40,1')->name('payments.return.status');
 // App convoyeur, version web (PWA) : connexion et données par l'API pro (jeton), fonctionne sans réseau.
 Route::view('/pro', 'pro.app')->name('pro');
 Route::get('/devenir-promoteur', BecomePromoter::class)->name('promoters.apply');

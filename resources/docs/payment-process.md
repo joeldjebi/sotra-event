@@ -1,12 +1,12 @@
-Paiement d'une commande de bout en bout, de l'écran « Récapitulatif » jusqu'au Pass. Le spectateur paie sur la **page sécurisée FineoPay** (Orange Money, MTN MoMo, Moov Money, Wave ou carte bancaire) ; l'application ne demande ni moyen de paiement ni numéro. Seul le serveur reçoit la confirmation de FineoPay : l'application suit le **statut de la commande**.
+Paiement d'une commande de bout en bout, de l'écran « Récapitulatif » jusqu'au Pass. Le spectateur paie sur la **page sécurisée FineoPay** (Orange Money, MTN MoMo, Moov Money, Wave ou carte bancaire) ; l'application ne demande ni moyen de paiement ni numéro. Seul le serveur fait foi : à la fin du paiement, FineoPay renvoie la vue web sur notre **adresse de retour**, et l'application demande le statut au serveur, qui le **vérifie aussitôt chez FineoPay**.
 
 | Étape | Qui | Appel | Résultat |
 |---|---|---|---|
 | 1 | App | `POST /orders` | Commande `CMD-…`, places bloquées 15 min |
 | 2 | App | `POST /orders/{reference}/pay` | Lien de la page FineoPay (`redirect_url`) |
-| 3 | Spectateur | Page FineoPay dans une vue web | Paiement sur son téléphone ou par carte |
+| 3 | Spectateur | Page FineoPay dans une vue web | Paiement, puis retour automatique sur `https://<domaine>/paiement/retour/PAY-…` |
 | 4 | FineoPay → serveur | Callback (automatique) | Commande payée, Pass émis |
-| 5 | App | `GET /orders/{reference}` | Statut `payee`, codes des Pass |
+| 5 | App | `GET /orders/{reference}/payment-status` | `state` : `pending`, `paid`, `failed` ou `expired` |
 | 6 | App | `GET /me/passes` | QR codes à enregistrer sur le téléphone |
 
 Toutes les requêtes : `Accept: application/json`, `Authorization: Bearer <token>` (jeton du spectateur), et `Content-Type: application/json` quand il y a un corps.
@@ -54,33 +54,39 @@ POST /orders/CMD-ASHKQWCG/pay
 
 Un nouvel appel à l'étape 2 sur la même commande crée un nouveau lien (après un refus, par exemple). Erreurs : **502** `PAYMENT_PROVIDER_UNAVAILABLE` (FineoPay ne répond pas : proposer « Réessayer ») ; **422** `ORDER_NOT_PAYABLE` (commande expirée ou déjà payée : recommencer à l'étape 1).
 
-**Étape 3 · Paiement sur la page FineoPay** : le spectateur choisit son opérateur et valide (code ou confirmation sur son téléphone, ou 3-D Secure pour la carte). La fermeture de la vue web ne dit **rien** du résultat : passer à l'étape 5 dans tous les cas.
+**Étape 3 · Paiement sur la page FineoPay** : le spectateur choisit son opérateur et valide (code ou confirmation sur son téléphone, ou 3-D Secure pour la carte). À la fin, FineoPay **renvoie automatiquement la vue web** sur `https://<domaine>/paiement/retour/PAY-…?reference=TRX…&syncRef=PAY-…&status=success|failed`.
+
+- **Surveiller l'adresse chargée par la vue web** : dès qu'elle commence par `https://<domaine>/paiement/retour/`, fermer la vue web et passer à l'étape 5. Le paramètre `status` de cette adresse **n'est pas fiable** (il vient du navigateur) : ne rien afficher d'après lui.
+- Si la vue reste ouverte, cette adresse affiche elle-même une page d'attente qui se met à jour seule, puis « Paiement confirmé » ou « Paiement non abouti ».
+- Si le spectateur ferme la vue avant la fin : passer aussi à l'étape 5.
 
 **Étape 4 · Confirmation du paiement** : automatique, côté serveur, l'application n'a rien à appeler. Le serveur vérifie lui-même les transactions FineoPay **toutes les 5 minutes** (et accepte aussi la notification directe de FineoPay sur `POST /payments/webhook/fineopay` quand elle arrive) ; il contrôle le montant, marque la commande payée et émet les Pass (SMS et WhatsApp au spectateur). **Délai habituel : de quelques secondes à environ 7 minutes après le paiement.**
 
-**Étape 5 · Suivre la commande** : `GET /orders/{reference}`, dès la fermeture de la vue web, puis toutes les 5 secondes pendant 2 minutes, puis toutes les 30 secondes jusqu'à 10 minutes. Pendant l'attente, afficher « Paiement en cours de vérification, cela peut prendre quelques minutes. Votre Pass vous sera aussi envoyé par SMS. »
+**Étape 5 · Suivre le paiement** : `GET /orders/{reference}/payment-status`, dès le retour (ou la fermeture de la vue web), puis toutes les **3 secondes** tant que `state` vaut `pending`, pendant 2 minutes, puis toutes les 30 secondes jusqu'à 10 minutes. À chaque appel, le serveur **relit le statut chez FineoPay** (au plus toutes les 10 secondes) sans attendre le callback : le résultat arrive en général en quelques secondes. Afficher pendant l'attente : « Paiement en cours de confirmation… Votre Pass vous sera aussi envoyé par SMS. »
 
 ```http
-GET /orders/CMD-ASHKQWCG
+GET /orders/CMD-ASHKQWCG/payment-status
 
 → 200
-{"data": {"reference": "CMD-ASHKQWCG", "status": "payee", "paid_at": "2026-11-30T17:24:10+00:00", "passes": ["ET-3011-0512-ABO"], "…": "…"}}
+{"data": {"state": "paid", "message": "Paiement confirmé : votre Pass est prêt.", "order_status": "payee",
+  "payment_reference": "PAY-AODRSKTWYHMC", "failure_reason": null, "passes": ["ET-3011-0512-ABO"], "expires_at": "2026-11-30T17:37:04+00:00"}}
 ```
 
-| `data.status` | Signification | Action de l'application |
+| `data.state` | Signification | Écran à afficher |
 |---|---|---|
-| `en_attente_paiement` | Paiement pas encore confirmé | Continuer d'attendre. Après 10 minutes, laisser le spectateur quitter l'écran (le Pass arrivera par SMS et dans « Mes Pass ») avec un bouton « Vérifier à nouveau ». **Ne pas proposer de payer de nouveau** tant que le statut est en attente : risque de double paiement. |
-| `payee` | Paiement confirmé, Pass émis | Ouvrir « Mes Pass » ; `data.passes` contient les codes. |
-| `echouee` | Paiement refusé ou annulé | Proposer de payer de nouveau (étape 2). |
-| `expiree` | 15 minutes dépassées, places libérées | Recommencer la réservation (étape 1). |
-| `a_rembourser` | Paiement arrivé après l'expiration, places revendues | Informer : le spectateur est remboursé par ACCES TRANS. |
+| `pending` | Paiement pas encore confirmé | Attente (sablier). Après 10 minutes, laisser quitter l'écran (le Pass arrivera par SMS et dans « Mes Pass ») avec « Vérifier à nouveau ». **Ne pas proposer de payer de nouveau** : risque de double paiement. |
+| `paid` | Paiement confirmé, Pass émis | **Succès** : ouvrir « Mes Pass » ; `data.passes` contient les codes. |
+| `failed` | Paiement refusé ou annulé | **Échec** : afficher `message` et proposer « Réessayer » (étape 2, nouveau lien). |
+| `expired` | Délai de 15 minutes dépassé | **Échec** : places libérées, recommencer la réservation (étape 1). |
+
+`GET /orders/{reference}` reste disponible pour le détail de la commande (`data.status` : `en_attente_paiement`, `payee`, `echouee`, `expiree`, `a_rembourser`).
 
 **Étape 6 · Récupérer les Pass** : `GET /me/passes`. Pour chaque Pass, enregistrer `qr_token` sur le téléphone : le QR s'affiche ensuite **sans réseau** au moment de monter dans le bus. Champs utiles : `code` (ex. `ET-3011-0512-ABO`), `status`, `event` (nom, date, lieu), `outbound` et `return` (point, heure de convocation et de départ de chaque trajet).
 
 **Règles à respecter**
 
-- Ne jamais afficher « Paiement réussi » sur la seule foi de la page FineoPay : seul `status: payee` fait foi.
+- Ne jamais afficher « Paiement réussi » d'après la page FineoPay ou le `status` de l'adresse de retour : seul `state: paid` de l'étape 5 fait foi.
 - Garder la commande en cours (`reference`) si l'application passe en arrière-plan ou redémarre, et reprendre l'étape 5 au retour.
-- Ne relancer l'étape 2 (nouveau paiement) qu'après `echouee` : tant que la commande est `en_attente_paiement`, un paiement peut être en cours de confirmation.
+- Ne relancer l'étape 2 (nouveau paiement) qu'après `failed` : tant que `state` vaut `pending`, un paiement peut être en cours de confirmation.
 - `GET /payment-methods` renvoie un seul moyen, `fineopay` (`type: checkout`, `requires_msisdn: false`) : inutile d'afficher un choix de moyen de paiement.
 - Les remboursements (annulation de Pass, événement annulé) sont traités par ACCES TRANS ; l'application n'a rien à appeler côté FineoPay.
