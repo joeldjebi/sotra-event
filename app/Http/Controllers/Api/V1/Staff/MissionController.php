@@ -84,6 +84,8 @@ class MissionController extends Controller
             'expected' => $outbound
                 ? $pass->outbound_mission_id === $mission->id
                 : $pass->boarding_point_id === $mission->boarding_point_id,
+            // Bus réservé à l'aller (null : pas encore de bus) ; un autre bus que celui-ci donne un scan orange.
+            'outbound_mission_id' => $pass->outbound_mission_id,
         ])->values();
 
         return response()->json(['data' => [

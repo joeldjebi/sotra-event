@@ -64,6 +64,7 @@ it('fournit le manifeste pour le contrôle hors ligne', function () {
         ->assertJsonPath('data.public_key', app(PassTokenService::class)->publicKeyBase64())
         ->assertJsonCount(3, 'data.passes')
         ->assertJsonPath('data.passes.0.expected', true)
+        ->assertJsonPath('data.passes.0.outbound_mission_id', $this->mission->id)
         ->assertJsonPath('data.passes.0.token_version', 1);
 });
 

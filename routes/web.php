@@ -49,6 +49,8 @@ Route::get('/pass/{pass}', PublicPassController::class)->middleware('signed')->n
 Route::get('/wallet/apple/{pass}.pkpass', AppleWalletPassController::class)->middleware(['signed', 'throttle:20,1'])->name('wallet.apple');
 Route::get('/mon-trajet', SiteTrip::class)->name('site.trip');
 Route::view('/hors-ligne', 'site.offline')->name('site.offline');
+// App convoyeur, version web (PWA) : connexion et données par l'API pro (jeton), fonctionne sans réseau.
+Route::view('/pro', 'pro.app')->name('pro');
 Route::get('/devenir-promoteur', BecomePromoter::class)->name('promoters.apply');
 
 // Textes légaux (NF-12, NF-14).

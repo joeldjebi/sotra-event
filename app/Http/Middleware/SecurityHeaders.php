@@ -24,7 +24,9 @@ class SecurityHeaders
         $headers->set('X-Content-Type-Options', 'nosniff');
         $headers->set('X-Frame-Options', 'DENY');
         $headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
-        $headers->set('Permissions-Policy', 'camera=(), microphone=(), payment=(), geolocation=(self)');
+        // Caméra autorisée seulement pour l'app convoyeur web (scan des QR).
+        $camera = $request->is('pro') ? 'camera=(self)' : 'camera=()';
+        $headers->set('Permissions-Policy', $camera.', microphone=(), payment=(), geolocation=(self)');
         $headers->remove('X-Powered-By');
 
         if ($request->isSecure()) {

@@ -6,10 +6,13 @@
  * - Fichiers statiques (/build, /pwa) : cache d'abord.
  * - Jamais de cache pour l'espace professionnel, l'API, Livewire, le paiement ni les requêtes autres que GET.
  * - Message « clear-pages » : efface les pages gardées (déconnexion).
+ * - App convoyeur web (/pro) : sa page est gardée à part (réseau d'abord), pour s'ouvrir sans réseau ; ses données
+ *   (missions, manifeste, scans en attente) sont dans le stockage du navigateur, jamais dans ce cache.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const PAGES = `acces-trans-pages-${VERSION}`;
 const ASSETS = `acces-trans-assets-${VERSION}`;
+const PRO = `acces-trans-pro-${VERSION}`;
 const OFFLINE_URL = '/hors-ligne';
 const SITE_PAGES = [/^\/$/, /^\/evenements\//, /^\/mes-pass/, /^\/mon-trajet/, /^\/mon-compte/, /^\/mes-reclamations/, /^\/pass\//, /^\/hors-ligne$/];
 
@@ -20,12 +23,28 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
     event.waitUntil(
         caches.keys()
-            .then((keys) => Promise.all(keys.filter((key) => key.startsWith('acces-trans-') && ![PAGES, ASSETS].includes(key)).map((key) => caches.delete(key))))
+            .then((keys) => Promise.all(keys.filter((key) => key.startsWith('acces-trans-') && ![PAGES, ASSETS, PRO].includes(key)).map((key) => caches.delete(key))))
             .then(() => self.clients.claim()),
     );
 });
 
 const isSitePage = (url) => SITE_PAGES.some((pattern) => pattern.test(url.pathname));
+
+async function proShell(request) {
+    const cache = await caches.open(PRO);
+
+    try {
+        const response = await fetch(request);
+
+        if (response.ok && response.type === 'basic') {
+            cache.put('/pro', response.clone());
+        }
+
+        return response;
+    } catch (error) {
+        return (await cache.match('/pro')) || Response.error();
+    }
+}
 
 async function networkFirst(request) {
     const cache = await caches.open(PAGES);
@@ -70,6 +89,12 @@ self.addEventListener('fetch', (event) => {
 
     if (url.pathname.startsWith('/build/') || url.pathname.startsWith('/pwa/')) {
         event.respondWith(cacheFirst(request));
+
+        return;
+    }
+
+    if (request.mode === 'navigate' && url.pathname === '/pro') {
+        event.respondWith(proShell(request));
 
         return;
     }

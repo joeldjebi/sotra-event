@@ -169,3 +169,4 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 01/12/2026 | **QR tournant** : `qr_secret_hex` dans chaque Pass du manifeste et bloc `qr` (période, tolérance, `rotation_required`) ; nouveaux motifs de scan `qr_expire` (rouge), `qr_fixe` et `code_saisi` (orange, vérifier la pièce). Voir « Contrôle hors ligne ». |
 
 | 01/12/2026 | **Notifications push réelles (Firebase)** : `POST /me/devices` (`token` FCM, `platform`) après chaque connexion, retiré par `POST /auth/logout` ; alertes de panne au technicien avec `type: breakdown_alert`, `alert_id`, `sound`. |
+| 02/12/2026 | **Manifeste** : nouveau champ `outbound_mission_id` dans chaque Pass (bus réservé à l'aller, `null` sans bus) : un Pass réservé dans un autre bus que celui-ci donne un scan **orange** `autre_bus`, comme en ligne. |

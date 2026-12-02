@@ -305,6 +305,7 @@ return [
         'expected' => ['Codes des Pass prévus dans ce bus.'],
         'revoked' => ['Pass annulés ou dont le QR a changé : à refuser hors ligne.'],
         'generated_at' => ['Date de génération du manifeste.'],
+        'outbound_mission_id' => ['Mission (bus) réservée à l’aller, `null` sans bus attribué : un autre bus donne un scan orange `autre_bus`.', 130],
         'recorded_at' => ['Heure du relevé GPS.', '2026-11-13T16:30:15+00:00'],
         'stored' => ['Positions enregistrées (celles reçues hors mission sont ignorées).', 1],
 

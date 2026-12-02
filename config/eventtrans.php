@@ -205,4 +205,13 @@ return [
         'rotation_required' => (bool) env('QR_ROTATION_REQUIRED', true),
     ],
 
+    /*
+    | Version web de l'app convoyeur (/pro) : PWA qui passe par l'API pro, utilisable sans réseau.
+    | breakdown_sms_number : numéro de la passerelle SMS « PANNE <bus> <TYPE> » proposé sans data (facultatif).
+    */
+    'pro_web' => [
+        'version' => '1.0.0',
+        'breakdown_sms_number' => env('BREAKDOWN_SMS_NUMBER'),
+    ],
+
 ];
