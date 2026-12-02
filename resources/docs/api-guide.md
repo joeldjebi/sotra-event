@@ -157,7 +157,7 @@ Le détenteur d'un Pass peut le **partager** avec une autre personne, par son nu
 - Dans `GET /me/passes` et `GET /passes/{pass}`, chaque Pass indique :
   - `ownership` : `owner` (mon Pass), `shared_with_me` (partagé avec moi) ou `gifted` (offert ou transféré par moi, sans QR) ;
   - `sharing` : `shareable`, `shared`, `shared_with` (pour le détenteur : `name`, `phone`), `shared_by` (pour la personne : `name`, `phone`), `shared_at`.
-- Pour un Pass `shared_with_me` : afficher « Partagé par {nom} », le QR, le trajet, le wallet, l'avis et la réclamation ; **masquer** Partager, Offrir et Annuler (`transferable: false`, `cancellation.allowed: false`). Ces actions répondent **404** ou **403** (`PASS_NOT_OWNED`).
+- Pour un Pass `shared_with_me` : afficher « Partagé par {nom} », le QR, le trajet, le wallet, l'avis et la réclamation ; **masquer** Partager, Offrir et Annuler (`transferable: false`, `cancellation.allowed: false`). Ces actions répondent **403** `PASS_NOT_OWNED`.
 - Offrir ou annuler le Pass met fin au partage.
 
 ## Afficher un Pass selon la situation
@@ -316,6 +316,7 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 02/12/2026 | **Erreurs 404 en français** avec un `code` : `EVENT_NOT_FOUND`, `ORDER_NOT_FOUND`, `PASS_NOT_FOUND`, `NOT_FOUND` (plus de message technique « No query results for model »). |
 | 02/12/2026 | **Compte suspendu** : un spectateur suspendu par la console reçoit **403** `ACCOUNT_DISABLED` à la connexion et sur chaque appel ; ses sessions sont fermées. |
 | 02/12/2026 | Nouvelle rubrique **« Afficher un Pass selon la situation »** (acheté, transféré, reçu, offert, partagé) ; `cancellation.message` corrigé pour un Pass offert ou transféré. |
+| 02/12/2026 | **Offrir, partager, annuler un Pass que je ne détiens pas** (offert, transféré ou partagé avec moi, toujours visible dans ma liste) : **403** `PASS_NOT_OWNED` partout (avant : 404 pour l'offre et l'annulation). |
 | 01/12/2026 | **Wallet** : champ `wallet` (`apple_url`, `google_url`) dans chaque Pass, pour ajouter le Pass à Apple Wallet ou Google Wallet (même QR que l'application). |
 | 01/12/2026 | **Partager un Pass** : `POST /passes/{pass}/share` et `DELETE /passes/{pass}/share` ; champs `ownership` et `sharing` dans chaque Pass ; `GET /me/passes` inclut les Pass partagés avec moi. Nouveaux codes `PASS_NOT_SHAREABLE` et `PASS_NOT_OWNED`. |
 | 01/12/2026 | Renvoi du code SMS : `OTP_RESEND_TOO_SOON` (429) renvoie désormais `retry_after` (secondes restantes) et l'en-tête `Retry-After` ; afficher un compte à rebours sur « Renvoyer le code ». |

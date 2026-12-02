@@ -93,12 +93,19 @@ class PassController extends Controller
 
     /**
      * Offrir ce Pass à un autre numéro (tant que l'aller n'est pas scanné). L'ancien QR devient invalide.
+     *
+     * Le nouveau détenteur reçoit le Pass avec un nouveau QR (SMS et WhatsApp, même sans compte). Celui qui l'offre
+     * le garde dans sa liste, dans l'historique, sans QR ni action : la réponse est le Pass vu par lui
+     * (`ownership: gifted`, `history.reason: transferred`). Un éventuel partage est arrêté. Erreurs : **403**
+     * `PASS_NOT_OWNED` (Pass de ma liste que je ne détiens pas : offert, transféré ou partagé avec moi), **422**
+     * `PASS_NOT_TRANSFERABLE` (aller déjà scanné, annulé, remboursé), **422** `PASS_SAME_HOLDER` (mon propre numéro).
      */
     public function transfer(Request $request, Pass $pass, TransferPass $transfer): PassResource
     {
         $request->validate(['phone' => ['required', 'string', new ValidPhoneNumber]]);
         $customer = $this->customer($request);
-        abort_unless($pass->holder_id === $customer->id, 404);
+        // Un Pass de ma liste que je ne détiens pas (offert, transféré, partagé avec moi) : 403 PASS_NOT_OWNED, pas 404.
+        abort_unless($pass->isVisibleTo($customer), 404);
 
         $pass = $transfer->handle($pass, $customer, $request->string('phone')->toString());
 
@@ -137,10 +144,18 @@ class PassController extends Controller
     /**
      * Annuler son Pass et être remboursé (SP-25) : jusqu'à 24 h avant le départ, Pass non scanné, 8 % retenus
      * (RG-19) ; sans retenue si l'événement a été reporté (RG-18). Le montant est confirmé dans `refund`.
+     * Erreurs : **403** `PASS_NOT_OWNED` (Pass offert, transféré ou partagé avec moi), **409** `PASS_NOT_CANCELLABLE`.
      */
     public function cancel(Request $request, Pass $pass, RefundPolicy $policy, RefundService $refunds): PassResource
     {
-        abort_unless($pass->holder_id === $this->customer($request)->id, 404);
+        $customer = $this->customer($request);
+        abort_unless($pass->isVisibleTo($customer), 404);
+
+        // Pass de ma liste que je ne détiens pas (offert, transféré, partagé avec moi) : seul le détenteur annule.
+        if ($pass->holder_id !== $customer->id) {
+            throw new ApiException('Seul le détenteur de ce Pass peut l\'annuler.', 'PASS_NOT_OWNED', 403);
+        }
+
         $quote = $policy->quote($pass);
 
         if (! $quote['allowed'] || $quote['reason'] === null) {

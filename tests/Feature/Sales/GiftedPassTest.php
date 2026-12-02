@@ -45,7 +45,7 @@ it('montre le Pass offert à l\'acheteur, sans QR ni action, et au bénéficiair
         ->assertJsonPath('data.0.sharing.shareable', false);
 
     $this->postJson("/api/v1/passes/{$this->pass->code}/share", ['phone' => '0505050505'])->assertForbidden();
-    $this->postJson("/api/v1/passes/{$this->pass->code}/transfer", ['phone' => '0505050505'])->assertNotFound();
+    $this->postJson("/api/v1/passes/{$this->pass->code}/transfer", ['phone' => '0505050505'])->assertForbidden()->assertJsonPath('code', 'PASS_NOT_OWNED');
     $this->postJson("/api/v1/passes/{$this->pass->code}/complaints", ['category' => 'retard', 'details' => 'Le bus était en retard.'])->assertNotFound();
 
     Sanctum::actingAs($this->beneficiary, ['customer']);

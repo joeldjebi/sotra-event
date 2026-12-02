@@ -55,8 +55,8 @@ it('fait apparaître le Pass partagé chez la personne quand elle se connecte av
     $this->getJson("/api/v1/passes/{$this->pass->code}")->assertOk();
     $this->getJson("/api/v1/passes/{$this->pass->code}/trip")->assertOk();
     $this->postJson("/api/v1/passes/{$this->pass->code}/share", ['phone' => '0707070707'])->assertForbidden();
-    $this->postJson("/api/v1/passes/{$this->pass->code}/cancel")->assertNotFound();
-    $this->postJson("/api/v1/passes/{$this->pass->code}/transfer", ['phone' => '0707070707'])->assertNotFound();
+    $this->postJson("/api/v1/passes/{$this->pass->code}/cancel")->assertForbidden()->assertJsonPath('code', 'PASS_NOT_OWNED');
+    $this->postJson("/api/v1/passes/{$this->pass->code}/transfer", ['phone' => '0707070707'])->assertForbidden()->assertJsonPath('code', 'PASS_NOT_OWNED');
 });
 
 it('arrête le partage et retire le Pass de la liste de la personne', function () {
