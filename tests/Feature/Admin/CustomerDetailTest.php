@@ -55,7 +55,8 @@ it('montre commandes, paiements réussis et échoués, Pass, transferts et messa
         ->assertSee([$this->order->reference, '2 × Standard aller-retour', 'Solde insuffisant'])
         ->set('tab', 'pass')
         ->assertSee($this->order->passes->last()->fresh()->code)
-        ->assertDontSee($transferred->code)
+        // Comme dans l'app : le Pass transféré reste visible, dans l'historique et sans QR.
+        ->assertSee([$transferred->code, 'Donné à Ibou Traoré'])
         ->set('tab', 'transferts')
         ->assertSee(['Donné', 'Ibou Traoré · +2250505050505', $transferred->code])
         ->set('tab', 'messages')
@@ -173,4 +174,42 @@ it('désactive un convoyeur depuis la liste du personnel et le déconnecte', fun
         ->call('toggleStaff', $conveyor->id);
 
     expect($conveyor->fresh()->is_active)->toBeFalse()->and($conveyor->tokens()->count())->toBe(0);
+});
+
+it('affiche la réponse de l\'API que l\'app du spectateur reçoit pour chaque Pass et commande, secrets masqués', function () {
+    $transferred = $this->order->passes->first()->fresh();
+    $kept = $this->order->passes->last()->fresh();
+
+    // Pass transféré, vu par celle qui l'a donné : comme dans l'app, sans QR, dans l'historique.
+    $component = Livewire::test(CustomerDetail::class, ['customerId' => $this->customer->id])
+        ->set('tab', 'pass')
+        ->assertSee(['Historique', 'Offert ou transféré (sans QR)'])
+        ->call('showApiResponse', 'pass', $transferred->id)
+        ->assertSet('showApi', true)
+        ->assertSet('apiTitle', 'GET /api/v1/passes/'.$transferred->code);
+
+    $data = json_decode($component->get('apiJson'), true)['data'];
+    expect($data['ownership'])->toBe('gifted')
+        ->and($data['qr'])->toBeNull()
+        ->and($data['history']['reason'])->toBe('transferred')
+        ->and($data['history']['transferred_to']['phone'])->toBe('+2250505050505');
+
+    // Pass gardé : QR présent mais secrets masqués.
+    $data = json_decode($component->call('showApiResponse', 'pass', $kept->id)->get('apiJson'), true)['data'];
+    expect($data['ownership'])->toBe('owner')
+        ->and($data['qr']['totp_secret_hex'])->toEndWith('… (masqué)')
+        ->and($data['qr_token'])->toEndWith('… (masqué)')
+        ->and($component->get('apiJson'))->not->toContain($kept->qr_secret);
+
+    // Même Pass vu par celui qui l'a reçu.
+    $data = json_decode(Livewire::test(CustomerDetail::class, ['customerId' => $this->friend->id])->call('showApiResponse', 'pass', $transferred->id)->get('apiJson'), true)['data'];
+    expect($data['ownership'])->toBe('owner')->and($data['gift']['offered_by']['phone'])->toBe('+2250707080839');
+
+    // Commande.
+    $data = json_decode($component->call('showApiResponse', 'order', $this->order->id)->get('apiJson'), true)['data'];
+    expect($data['reference'])->toBe($this->order->reference)->and($data['items'])->toHaveCount(1);
+
+    // Un Pass qu'il ne voit pas dans l'app n'est pas affiché.
+    $other = paidOrder($this->event, 1)->passes->first();
+    Livewire::test(CustomerDetail::class, ['customerId' => $this->friend->id])->call('showApiResponse', 'pass', $other->id)->assertNotFound();
 });

@@ -127,9 +127,12 @@
                         <p class="text-[13px] text-ink-secondary">Le {{ $order->created_at->format('d/m/Y à H\hi') }} · canal {{ $order->channel->label() }}@if ($order->paid_at) · payée le {{ $order->paid_at->format('d/m/Y à H\hi') }}@endif
                             @if ($order->beneficiary_phone) · <span class="text-brand-text">offerte au {{ $order->beneficiary_phone }}</span>@endif</p>
                     </div>
-                    <div class="text-right">
-                        <p class="text-[17px] font-semibold tabular-nums">{{ Amount::fcfa($order->total) }}</p>
-                        <x-ui.badge :tone="$orderTone($order->status)">{{ $order->status->label() }}</x-ui.badge>
+                    <div class="flex items-start gap-3">
+                        <div class="text-right">
+                            <p class="text-[17px] font-semibold tabular-nums">{{ Amount::fcfa($order->total) }}</p>
+                            <x-ui.badge :tone="$orderTone($order->status)">{{ $order->status->label() }}</x-ui.badge>
+                        </div>
+                        <button type="button" wire:click="showApiResponse('order', {{ $order->id }})" class="inline-grid size-8 place-items-center rounded-full text-ink-secondary ring-1 ring-hairline hover:bg-fill hover:text-brand-text" title="Réponse de l'API dans l'app" aria-label="Voir la réponse de l'API"><x-ui.icon name="code" class="size-4" /></button>
                     </div>
                 </div>
 
@@ -174,12 +177,17 @@
         @endforelse
     @elseif ($tab === 'pass')
         <x-ui.table>
-            <x-slot:head><th>Pass</th><th>Événement</th><th>Trajet</th><th>Statut</th><th>Montées</th><th>Origine</th></x-slot:head>
+            <x-slot:head><th>Pass</th><th>Dans l'app</th><th>Événement</th><th>Trajet</th><th>Statut</th><th>Montées</th><th>Origine</th><th></th></x-slot:head>
             @forelse ($passes as $pass)
                 <tr wire:key="pass-{{ $pass->id }}">
                     <td class="whitespace-nowrap"><span class="font-mono text-[13px]">{{ $pass->code ?? '—' }}</span>
                         @if ($pass->shared_with_id === $customer->id)<span class="block text-[12px] text-brand-text">Partagé avec lui par {{ $person($pass->holder) }}</span>@endif
                         @if ($pass->holder_id === $customer->id && $pass->sharedWith)<span class="block text-[12px] text-ink-secondary">Partagé avec {{ $person($pass->sharedWith) }}</span>@endif
+                    </td>
+                    <td class="whitespace-nowrap">
+                        @php($role = $roles[$pass->id] ?? 'owner')
+                        <x-ui.badge :tone="in_array($pass->id, $historyIds, true) ? 'neutral' : 'brand'">{{ in_array($pass->id, $historyIds, true) ? 'Historique' : 'À venir' }}</x-ui.badge>
+                        <span class="block text-[12px] text-ink-secondary">{{ ['owner' => 'Son Pass (QR)', 'shared_with_me' => 'Partagé avec lui (QR)', 'gifted' => 'Offert ou transféré (sans QR)'][$role] ?? $role }}</span>
                     </td>
                     <td>{{ $pass->event->name }}<span class="block text-[12px] text-ink-secondary">{{ $pass->event->starts_at->format('d/m/Y') }}</span></td>
                     <td>{{ $pass->offer->label() }} · {{ mb_strtolower($pass->pass_type->label()) }}<span class="block text-[12px] text-ink-secondary">{{ $pass->boardingPoint->commune }} · {{ $pass->boardingPoint->place }}</span></td>
@@ -192,20 +200,23 @@
                         @endforelse
                     </td>
                     <td class="text-[13px] text-ink-secondary">
-                        @if ($pass->order && $pass->order->customer_id !== $customer->id)
+                        @if ($pass->holder_id !== $customer->id && $pass->shared_with_id !== $customer->id)
+                            Donné à {{ $person($pass->holder) }}
+                        @elseif ($pass->order && $pass->order->customer_id !== $customer->id)
                             Offert ou transféré par {{ $person($pass->order->customer) }}
                         @else
                             Commande <span class="font-mono">{{ $pass->order?->reference }}</span>
                         @endif
                     </td>
+                    <td class="text-right"><button type="button" wire:click="showApiResponse('pass', {{ $pass->id }})" class="inline-grid size-8 place-items-center rounded-full text-ink-secondary ring-1 ring-hairline hover:bg-fill hover:text-brand-text" title="Réponse de l'API dans l'app" aria-label="Voir la réponse de l'API"><x-ui.icon name="code" class="size-4" /></button></td>
                 </tr>
             @empty
-                <tr><td colspan="6"><x-ui.empty-state icon="ticket" title="Aucun Pass" description="Ni acheté, ni reçu, ni partagé." /></td></tr>
+                <tr><td colspan="8"><x-ui.empty-state icon="ticket" title="Aucun Pass" description="Ni acheté, ni reçu, ni partagé." /></td></tr>
             @endforelse
         </x-ui.table>
     @elseif ($tab === 'transferts')
         <x-ui.table>
-            <x-slot:head><th>Date</th><th>Pass</th><th>Sens</th><th>Autre personne</th></x-slot:head>
+            <x-slot:head><th>Date</th><th>Pass</th><th>Sens</th><th>Autre personne</th><th></th></x-slot:head>
             @forelse ($transfers as $transfer)
                 @php($outgoing = $transfer->from_customer_id === $customer->id)
                 <tr wire:key="transfer-{{ $transfer->id }}">
@@ -213,9 +224,10 @@
                     <td><span class="font-mono text-[13px]">{{ $transfer->pass?->code }}</span><span class="block text-[12px] text-ink-secondary">{{ $transfer->pass?->event?->name }}</span></td>
                     <td><x-ui.badge :tone="$outgoing ? 'warning' : 'success'">{{ $outgoing ? 'Donné' : 'Reçu' }}</x-ui.badge></td>
                     <td>{{ $person($outgoing ? $transfer->to : $transfer->from) }}</td>
+                    <td class="text-right">@if ($transfer->pass)<button type="button" wire:click="showApiResponse('pass', {{ $transfer->pass->id }})" class="inline-grid size-8 place-items-center rounded-full text-ink-secondary ring-1 ring-hairline hover:bg-fill hover:text-brand-text" title="Réponse de l'API dans l'app" aria-label="Voir la réponse de l'API"><x-ui.icon name="code" class="size-4" /></button>@endif</td>
                 </tr>
             @empty
-                <tr><td colspan="4"><x-ui.empty-state icon="users" title="Aucun transfert" description="Pass donnés ou reçus après l'achat." /></td></tr>
+                <tr><td colspan="5"><x-ui.empty-state icon="users" title="Aucun transfert" description="Pass donnés ou reçus après l'achat." /></td></tr>
             @endforelse
         </x-ui.table>
 
@@ -226,7 +238,7 @@
                 @forelse ($givenPasses as $pass)
                     <li wire:key="given-{{ $pass->id }}" class="flex justify-between gap-3 py-2.5">
                         <span><span class="font-mono text-[13px]">{{ $pass->code ?? '—' }}</span> · {{ $pass->offer->label() }} {{ mb_strtolower($pass->pass_type->label()) }}</span>
-                        <span class="text-ink-secondary">{{ $person($pass->holder) }}</span>
+                        <span class="flex items-center gap-3 text-ink-secondary">{{ $person($pass->holder) }} <button type="button" wire:click="showApiResponse('pass', {{ $pass->id }})" class="inline-grid size-8 place-items-center rounded-full text-ink-secondary ring-1 ring-hairline hover:bg-fill hover:text-brand-text" title="Réponse de l'API dans l'app" aria-label="Voir la réponse de l'API"><x-ui.icon name="code" class="size-4" /></button></span>
                     </li>
                 @empty
                     <li class="py-3 text-ink-tertiary">Aucun.</li>
@@ -311,6 +323,18 @@
             </x-ui.card>
         </div>
     @endif
+
+
+    {{-- Réponse de l'API telle que l'app du spectateur la reçoit --}}
+    <x-ui.sheet model="showApi" title="Réponse de l'API dans l'app" :subtitle="$apiTitle.' · vue par '.($customer->fullName() ?: $customer->phone)">
+        <div x-data="{ copied: false }" class="space-y-3">
+            <p class="text-[13px] text-ink-secondary">Exactement ce que l'application de ce spectateur reçoit. Les secrets du QR (jeton signé, secret du code tournant, liens signés) sont masqués.</p>
+            <div class="flex justify-end">
+                <button type="button" class="text-[13px] font-medium text-brand-text hover:underline" x-on:click="navigator.clipboard.writeText($refs.json.innerText); copied = true; setTimeout(() => copied = false, 2000)" x-text="copied ? 'Copié' : 'Copier le JSON'">Copier le JSON</button>
+            </div>
+            <pre x-ref="json" class="max-h-[65vh] overflow-auto rounded-xl bg-fill-subtle p-4 font-mono text-[12px] leading-relaxed whitespace-pre text-ink ring-1 ring-hairline">{{ $apiJson }}</pre>
+        </div>
+    </x-ui.sheet>
 
     {{-- Modifier le profil --}}
     <x-ui.sheet model="showEdit" title="Modifier le spectateur">

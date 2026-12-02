@@ -4,9 +4,12 @@ namespace App\Livewire\Admin;
 
 use App\Actions\Customers\DeleteCustomerAccount;
 use App\Enums\OrderStatus;
+use App\Enums\PassStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\Permission;
 use App\Exceptions\ApiException;
+use App\Http\Resources\Api\V1\OrderResource;
+use App\Http\Resources\Api\V1\PassResource;
 use App\Livewire\Concerns\AuthorizesPermission;
 use App\Models\AuditLog;
 use App\Models\Complaint;
@@ -20,6 +23,7 @@ use App\Models\SmsMessage;
 use App\Rules\ValidPhoneNumber;
 use App\Support\PhoneNumber;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
@@ -44,6 +48,13 @@ class CustomerDetail extends Component
 
     #[Url(as: 'onglet', except: 'resume')]
     public string $tab = 'resume';
+
+    /** Réponse de l'API affichée (vue de l'app pour ce spectateur). */
+    public bool $showApi = false;
+
+    public string $apiTitle = '';
+
+    public string $apiJson = '';
 
     public bool $showEdit = false;
 
@@ -71,6 +82,58 @@ class CustomerDetail extends Component
     protected function managePermission(): Permission
     {
         return Permission::MobileUsersManage;
+    }
+
+    /**
+     * Réponse JSON que l'app de ce spectateur reçoit pour un Pass (`GET /passes/{code}`) ou une commande
+     * (`GET /orders/{reference}`), calculée comme s'il faisait l'appel. Les secrets du QR (jeton signé, secret du code
+     * tournant, lien public signé) sont masqués : la console ne doit pas permettre de recopier un QR valide.
+     */
+    public function showApiResponse(string $kind, int $id): void
+    {
+        $customer = Customer::query()->findOrFail($this->customerId);
+        $request = Request::create('/api/v1');
+        $request->setUserResolver(fn () => $customer);
+
+        if ($kind === 'order') {
+            $order = $customer->orders()->with(['event', 'boardingPoint', 'passes', 'items.boardingPoint'])->findOrFail($id);
+            $data = (new OrderResource($order))->resolve($request);
+            $this->apiTitle = "GET /api/v1/orders/{$order->reference}";
+        } else {
+            $pass = Pass::query()->withoutGlobalScopes()->visibleTo($customer)
+                ->with(['event.venue', 'event.dropZones', 'boardingPoint.stops', 'boardingStop.boardingPoint', 'outboundMission', 'holder', 'sharedWith', 'transfers.to', 'scans', 'refund'])
+                ->findOrFail($id);
+            $data = $this->maskSecrets((new PassResource($pass))->resolve($request));
+            $this->apiTitle = 'GET /api/v1/passes/'.($pass->code ?? $pass->id);
+        }
+
+        $this->apiJson = (string) json_encode(['data' => $data], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $this->showApi = true;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function maskSecrets(array $data): array
+    {
+        $mask = fn (mixed $value): mixed => is_string($value) && $value !== '' ? mb_substr($value, 0, 12).'… (masqué)' : $value;
+
+        $data['qr_token'] = $mask($data['qr_token'] ?? null);
+        $data['public_url'] = $mask($data['public_url'] ?? null);
+
+        if (is_array($data['qr'] ?? null)) {
+            $data['qr']['token'] = $mask($data['qr']['token'] ?? null);
+            $data['qr']['totp_secret_hex'] = $mask($data['qr']['totp_secret_hex'] ?? null);
+        }
+
+        foreach (['apple_url', 'google_url'] as $key) {
+            if (isset($data['wallet'][$key])) {
+                $data['wallet'][$key] = $mask($data['wallet'][$key]);
+            }
+        }
+
+        return $data;
     }
 
     public function edit(): void
@@ -229,12 +292,16 @@ class CustomerDetail extends Component
             ->latest('id')
             ->get();
 
+        // Exactement les Pass que l'app lui montre (GET /me/passes) : les siens, ceux partagés avec lui, ceux qu'il a
+        // offerts ou transférés (sans QR), rangés « À venir » ou « Historique » comme dans l'app.
         $passes = Pass::query()->withoutGlobalScopes()
-            ->where(fn (Builder $query) => $query->where('holder_id', $customer->id)->orWhere('shared_with_id', $customer->id))
+            ->visibleTo($customer)
+            ->whereIn('status', PassStatus::owned())
             ->with(['event:id,name,starts_at,ends_at', 'boardingPoint:id,commune,place', 'order:id,reference,customer_id', 'order.customer:id,first_name,last_name,phone',
                 'sharedWith:id,first_name,last_name,phone', 'holder:id,first_name,last_name,phone', 'refund', 'scans' => fn ($query) => $query->orderBy('scanned_at')])
             ->latest('id')
             ->get();
+        $historyIds = Pass::query()->withoutGlobalScopes()->visibleTo($customer)->whereIn('status', PassStatus::owned())->inHistoryOf($customer)->pluck('id')->all();
 
         $transfers = PassTransfer::query()
             ->where(fn (Builder $query) => $query->where('from_customer_id', $customer->id)->orWhere('to_customer_id', $customer->id))
@@ -248,6 +315,8 @@ class CustomerDetail extends Component
             'customer' => $customer,
             'orders' => $orders,
             'passes' => $passes,
+            'historyIds' => $historyIds,
+            'roles' => $passes->mapWithKeys(fn (Pass $pass) => [$pass->id => $pass->roleFor($customer)])->all(),
             // Pass achetés par ce spectateur et détenus par quelqu'un d'autre (offerts ou transférés).
             'givenPasses' => $orders->flatMap->passes->filter(fn (Pass $pass) => $pass->holder_id !== $customer->id)->values(),
             'transfers' => $transfers,
