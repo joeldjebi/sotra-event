@@ -27,18 +27,25 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 class PassController extends Controller
 {
     /**
-     * Mes Pass : à venir (par défaut) ou passés.
+     * Mes Pass : à venir (par défaut) ou historique.
+     *
+     * `status=upcoming` (par défaut) : Pass à venir, encore utilisables. `status=history` : historique, avec le motif
+     * dans `history.reason` : Pass utilisés (`used`), transférés à quelqu'un d'autre (`transferred`), annulés
+     * (`cancelled`), remboursés (`refunded`) ou d'un événement terminé (`event_ended`). `status=past` reste accepté
+     * (même chose que `history`). Les plus récents d'abord dans l'historique.
      */
     public function index(Request $request): AnonymousResourceCollection
     {
-        $past = $request->query('status') === 'past';
+        $request->validate(['status' => ['nullable', 'in:upcoming,history,past']]);
+        $history = in_array($request->query('status'), ['history', 'past'], true);
+        $customer = $this->customer($request);
 
         $passes = Pass::query()
-            ->with(['event.venue', 'event.dropZones', 'boardingPoint.stops', 'boardingStop.boardingPoint', 'outboundMission', 'holder', 'sharedWith'])
-            ->visibleTo($this->customer($request))
+            ->with(['event.venue', 'event.dropZones', 'boardingPoint.stops', 'boardingStop.boardingPoint', 'outboundMission', 'holder', 'sharedWith', 'transfers.to', 'scans'])
+            ->visibleTo($customer)
             ->whereIn('status', PassStatus::owned())
-            ->whereHas('event', fn ($query) => $query->withoutGlobalScopes()->where('ends_at', $past ? '<' : '>=', now()))
-            ->orderBy('id')
+            ->inHistoryOf($customer, $history)
+            ->when($history, fn ($query) => $query->orderByDesc('id'), fn ($query) => $query->orderBy('id'))
             ->get();
 
         return PassResource::collection($passes);

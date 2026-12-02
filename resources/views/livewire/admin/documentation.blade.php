@@ -105,7 +105,7 @@
                 <li><strong>Offres proposées</strong> : cocher Standard, Premium et/ou Gold (seules les offres actives sont proposées). Une offre déjà vendue ne se décoche pas.</li>
                 <li><strong>Prix</strong> en FCFA, hors frais, par type de Pass (aller-retour, aller simple, retour simple), par zone et par offre.</li>
                 <li><strong>Aller-retour obligatoire</strong> pour chaque zone utilisée par un point et chaque offre cochée.</li>
-                <li><strong>Aller simple et retour simple</strong> : plus de la moitié de l'aller-retour, sans le dépasser. Case vide = ce type de Pass n'est pas vendu pour cette zone et cette offre.</li>
+                <li><strong>Aller simple et retour simple</strong> : prix libres, sans lien avec l'aller-retour. Case vide = ce type de Pass n'est pas vendu pour cette zone et cette offre.</li>
                 <li>En cas d'erreur, un encadré rouge liste chaque montant à corriger avec la fourchette attendue.</li>
 
             </ul>

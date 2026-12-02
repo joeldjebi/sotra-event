@@ -19,7 +19,7 @@ use Livewire\Component;
  * Étape 3 · Grille tarifaire (AD-03, RG-07) : prix par zone × offre × type de Pass, en FCFA hors frais.
  *
  * - Chaque zone utilisée doit avoir un prix aller-retour pour chaque offre active (AD-06).
- * - Un aller simple ou un retour simple coûte plus de la moitié de l'aller-retour, sans le dépasser.
+ * - Aucune contrainte entre les prix (décision du 02/12/2026) : chaque prix est libre, à partir de 1 FCFA.
  * - Un prix simple laissé vide : ce type de Pass n'est pas vendu pour cette zone et cette offre.
  */
 class PricingStep extends Component
@@ -185,14 +185,9 @@ class PricingStep extends Component
         return "{$type->label()} · Zone {$zone} · {$offer->label()}";
     }
 
-    private function fcfa(int $amount): string
-    {
-        return number_format($amount, 0, ',', ' ').' FCFA';
-    }
-
     /**
-     * AD-06 et RG-07, avec un message par case en erreur qui donne le montant saisi et la fourchette attendue.
-     * Une case dont la saisie n'est pas un montant est laissée au contrôle de format.
+     * AD-06 : aller-retour obligatoire dans les zones utilisées. Les montants eux-mêmes sont libres (contrôle de
+     * format seulement).
      *
      * @return array<string, string>
      */
@@ -210,31 +205,6 @@ class PricingStep extends Component
                 if ($roundTrip === '' && in_array($zone, $usedZones, true)) {
                     $errors["prices.aller_retour.{$zone}.{$offerValue}"] = $this->cellName(PassType::RoundTrip, $zone, $offer)
                         .' : obligatoire, car un point d\'embarquement est en zone '.$zone.'.';
-                }
-
-                foreach ([PassType::Outbound, PassType::Return] as $simpleType) {
-                    $simple = $this->prices[$simpleType->value][$zone][$offerValue] ?? '';
-
-                    if ($simple === '' || ! ctype_digit($simple) || ($roundTrip !== '' && ! ctype_digit($roundTrip))) {
-                        continue;
-                    }
-
-                    $cell = $this->cellName($simpleType, $zone, $offer);
-
-                    if ($roundTrip === '') {
-                        $errors["prices.{$simpleType->value}.{$zone}.{$offerValue}"] = "{$cell} : renseignez d'abord l'aller-retour de la zone {$zone} en {$offer->label()}, ou laissez cette case vide.";
-
-                        continue;
-                    }
-
-                    $simpleAmount = (int) $simple;
-                    $roundTripAmount = (int) $roundTrip;
-
-                    if ($simpleAmount * 2 <= $roundTripAmount) {
-                        $errors["prices.{$simpleType->value}.{$zone}.{$offerValue}"] = "{$cell} : {$this->fcfa($simpleAmount)} est trop bas. Il doit dépasser la moitié de l'aller-retour ({$this->fcfa($roundTripAmount)} ÷ 2 = {$this->fcfa(intdiv($roundTripAmount, 2))}) (RG-07).";
-                    } elseif ($simpleAmount > $roundTripAmount) {
-                        $errors["prices.{$simpleType->value}.{$zone}.{$offerValue}"] = "{$cell} : {$this->fcfa($simpleAmount)} dépasse l'aller-retour ({$this->fcfa($roundTripAmount)}). Un trajet simple ne peut pas coûter plus cher (RG-07).";
-                    }
                 }
             }
         }

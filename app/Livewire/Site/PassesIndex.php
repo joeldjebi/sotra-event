@@ -30,11 +30,11 @@ class PassesIndex extends Component
         return view('livewire.site.passes-index', [
             'customer' => $customer,
             'passes' => Pass::query()
-                ->with(['event.venue', 'boardingPoint', 'holder', 'sharedWith'])
+                ->with(['event.venue', 'boardingPoint', 'holder', 'sharedWith', 'transfers'])
                 ->visibleTo($customer)
                 ->whereIn('status', PassStatus::owned())
-                ->whereHas('event', fn ($query) => $query->withoutGlobalScopes()->where('ends_at', $past ? '<' : '>=', now()))
-                ->orderBy('id')
+                ->inHistoryOf($customer, $past)
+                ->when($past, fn ($query) => $query->orderByDesc('id'), fn ($query) => $query->orderBy('id'))
                 ->get(),
         ]);
     }

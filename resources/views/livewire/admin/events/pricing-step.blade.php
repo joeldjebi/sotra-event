@@ -14,7 +14,7 @@
                             <li wire:key="pricing-error-{{ $loop->index }}">{{ $message }}</li>
                         @endforeach
                     </ul>
-                    <p class="mt-1.5 text-[13px]">Règle : un aller simple ou un retour simple coûte plus de la moitié de l'aller-retour, sans le dépasser. Laissez la case vide pour ne pas vendre ce type de Pass.</p>
+                    <p class="mt-1.5 text-[13px]">Prix libres, à partir de 1 FCFA. Laissez la case vide pour ne pas vendre ce type de Pass.</p>
                 </x-ui.alert>
             @endif
 

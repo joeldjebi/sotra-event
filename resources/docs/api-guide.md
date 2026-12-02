@@ -115,7 +115,16 @@ Numéros acceptés : numéro ivoirien à 10 chiffres (`0707070707`, `07 07 07 07
 4. `POST /orders` avec `accept_terms: true` (case « J'accepte les CGV et la politique de confidentialité ») : les places sont **bloquées 15 minutes** (`expires_at`) ; afficher le compte à rebours.
 5. `POST /orders/{order}/pay` : avec l'agrégateur **FineoPay** (un seul moyen, `fineopay`, de type `checkout`), `method` peut être omis et aucun numéro n'est demandé. Ouvrir `instructions.redirect_url` dans une vue web : c'est la page de paiement sécurisée FineoPay, où le spectateur choisit Orange Money, MTN MoMo, Moov Money, Wave ou la carte. Ne rien conclure de la fermeture de cette page.
 6. `GET /orders/{order}` toutes les 5 secondes pendant 2 minutes, puis toutes les 30 secondes jusqu'à 10 minutes (confirmation FineoPay : jusqu'à environ 7 minutes), jusqu'à `payee` (ouvrir « Mes Pass »), `echouee` (autre moyen de paiement) ou `expiree` (recommencer). `a_rembourser` : paiement arrivé trop tard, places revendues, le spectateur est remboursé.
-7. `GET /me/passes` : enregistrer chaque `qr_token` sur le téléphone pour afficher le QR **sans réseau**.
+7. `GET /me/passes` : enregistrer chaque Pass (avec `qr`) sur le téléphone pour afficher le QR **sans réseau**.
+
+**Mes Pass : à venir et historique.** Deux onglets :
+
+| Onglet | Appel | Contenu |
+|---|---|---|
+| À venir | `GET /me/passes` (ou `?status=upcoming`) | Pass encore utilisables : les miens, ceux partagés avec moi, ceux que j'ai achetés pour quelqu'un (sans QR) |
+| Historique | `GET /me/passes?status=history` | Pass **utilisés**, **transférés** à quelqu'un d'autre, **annulés**, **remboursés** ou d'un **événement terminé**, les plus récents d'abord |
+
+Chaque Pass contient `history` : `reason` (`used`, `transferred`, `cancelled`, `refunded`, `event_ended`, ou `null` s'il est à venir), `reason_label` (prêt à afficher), `outbound_scanned_at` et `return_scanned_at` (heures de montée), et pour un Pass que j'ai transféré `transferred_to` (`name`, `phone`) et `transferred_at`. Un Pass transféré n'a plus de QR chez moi.
 
 Ne jamais considérer un paiement comme réussi à partir du retour de l'écran de paiement : seul le statut de la commande fait foi (webhook signé de l'agrégateur). En local et en recette sans agrégateur (pilote simulé), `instructions.simulator_url` ouvre une page pour accepter ou refuser le paiement ; avec FineoPay, ce champ vaut `null`.
 
@@ -286,5 +295,6 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 01/12/2026 | **QR tournant** : afficher le QR calculé à partir du champ `qr` de chaque Pass (`{token}.{timestamp}.{totp}`, TOTP RFC 6238 recalculé toutes les 30 s, même sans réseau) au lieu de `qr_token` seul. Un QR fixe (capture d'écran) est refusé au scan. Voir « QR tournant ». |
 | 01/12/2026 | **Pic de commandes** : lectures du catalogue servies depuis un cache de quelques secondes ; limite sans connexion portée à 3 000 appels par minute et par adresse IP. |
 | 01/12/2026 | **Notifications push réelles (Firebase)** : enregistrer le téléphone avec `POST /me/devices` (`token` FCM, `platform`) après chaque connexion ; `DELETE /me/devices` pour couper ; champ `type` dans les données de chaque notification. Voir « Notifications push ». |
+| 02/12/2026 | **Historique des Pass** : `GET /me/passes?status=history` (Pass utilisés, transférés, annulés, remboursés ou d'un événement terminé) et champ `history` dans chaque Pass (`reason`, `reason_label`, heures de scan, `transferred_to`, `transferred_at`). `GET /me/passes` ne renvoie plus que les Pass encore utilisables. `status=past` reste accepté (= `history`). |
 | 13/11/2026 | **Obligatoire** : `POST /orders` exige `accept_terms: true` (CGV et politique de confidentialité) ; liens dans `terms` du détail d'un événement. |
 | 13/11/2026 | Annulation et remboursement (`POST /passes/{pass}/cancel`, champs `cancellation` et `refund`), avis et réclamations, API du service technique, réponse 503 `SMS_NOT_SENT`. |

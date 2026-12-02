@@ -58,12 +58,14 @@ it('montre le Pass offert à l\'acheteur, sans QR ni action, et au bénéficiair
     expect(SmsMessage::query()->where('to', '+2250758754662')->value('body'))->toContain('Awa Koné (+2250700000099) vous offre un Pass');
 });
 
-it('garde le Pass chez la personne qui l\'a transféré, sans QR', function () {
+it('garde le Pass dans l\'historique de la personne qui l\'a transféré, sans QR', function () {
     Sanctum::actingAs($this->beneficiary, ['customer']);
     $this->postJson("/api/v1/passes/{$this->pass->code}/transfer", ['phone' => '0505050505'])->assertOk();
 
-    $this->getJson('/api/v1/me/passes')
+    $this->getJson('/api/v1/me/passes')->assertJsonCount(0, 'data');
+    $this->getJson('/api/v1/me/passes?status=history')
         ->assertJsonPath('data.0.ownership', 'gifted')
+        ->assertJsonPath('data.0.history.reason', 'transferred')
         ->assertJsonPath('data.0.qr_token', null)
         ->assertJsonPath('data.0.gift.offered_to.phone', '+2250505050505');
 

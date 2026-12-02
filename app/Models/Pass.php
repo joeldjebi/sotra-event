@@ -170,6 +170,38 @@ class Pass extends Model
             ->orWhereHas('transfers', fn (Builder $transfer) => $transfer->where('from_customer_id', $customer->id)));
     }
 
+    /**
+     * « Historique » (true) ou « À venir » (false) d'un spectateur : sont dans l'historique les Pass d'un événement
+     * terminé, entièrement utilisés, annulés ou remboursés, et ceux qu'il a transférés à quelqu'un d'autre.
+     *
+     * @param  Builder<Pass>  $query
+     */
+    public function scopeInHistoryOf(Builder $query, Customer $customer, bool $history = true): void
+    {
+        $condition = fn (Builder $query) => $query
+            ->whereHas('event', fn (Builder $event) => $event->withoutGlobalScopes()->where('ends_at', '<', now()))
+            ->orWhereIn('status', [PassStatus::Completed, PassStatus::Cancelled, PassStatus::Refunded])
+            ->orWhere(fn (Builder $query) => $query->where('holder_id', '!=', $customer->id)
+                ->whereHas('transfers', fn (Builder $transfer) => $transfer->where('from_customer_id', $customer->id)));
+
+        $history ? $query->where($condition) : $query->whereNot($condition);
+    }
+
+    /**
+     * Pourquoi ce Pass est dans l'historique du spectateur (null : il est à venir).
+     */
+    public function historyReasonFor(Customer $customer): ?string
+    {
+        return match (true) {
+            $this->holder_id !== $customer->id && $this->transfers->contains('from_customer_id', $customer->id) => 'transferred',
+            $this->status === PassStatus::Refunded => 'refunded',
+            $this->status === PassStatus::Cancelled => 'cancelled',
+            $this->status === PassStatus::Completed => 'used',
+            $this->event->ends_at->isPast() => 'event_ended',
+            default => null,
+        };
+    }
+
     public function isVisibleTo(Customer $customer): bool
     {
         return $this->roleFor($customer) !== null;

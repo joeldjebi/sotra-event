@@ -230,6 +230,13 @@ return [
 
         // ------------------------------------------------------------ Pass
         'qr_token' => ['Partie fixe et signée du QR (`ET1.<données>.<signature>`), à **enregistrer sur le téléphone** (utilisable sans réseau). Ne pas l’afficher seule : afficher le QR tournant calculé avec `qr`. `null` pour un Pass annulé, remboursé, terminé ou offert à quelqu’un d’autre.'],
+        'history' => ['Historique du Pass pour le spectateur connecté : motif, heures de scan, transfert.'],
+        'history.reason' => ['Pourquoi le Pass est dans l’historique : `used`, `transferred`, `cancelled`, `refunded`, `event_ended` ; `null` : Pass à venir.', 'used'],
+        'history.reason_label' => ['Motif prêt à afficher.', 'Utilisé'],
+        'history.outbound_scanned_at' => ['Montée à l’aller (ISO 8601), `null` si pas encore scanné.'],
+        'history.return_scanned_at' => ['Montée au retour (ISO 8601), `null` si pas encore scanné.'],
+        'history.transferred_to' => ['Pass que j’ai transféré : la personne qui l’a reçu (`name` peut être `null`).'],
+        'history.transferred_at' => ['Date du transfert (ISO 8601).'],
         'registered' => ['`true` : le téléphone reçoit les notifications push.', true],
         'qr' => ['QR tournant (anti-capture) : afficher `{token}.{timestamp}.{totp}`, recalculé toutes les `period` secondes, même sans réseau. `null` si le Pass n’a pas de QR valide.'],
         'qr.format' => ['Contenu du QR à afficher.', '{token}.{timestamp}.{totp}'],

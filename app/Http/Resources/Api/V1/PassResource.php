@@ -4,6 +4,8 @@ namespace App\Http\Resources\Api\V1;
 
 use App\Enums\DropZoneUsage;
 use App\Enums\PassStatus;
+use App\Enums\ScanResult;
+use App\Enums\Segment;
 use App\Models\BoardingStop;
 use App\Models\Customer;
 use App\Models\Pass;
@@ -63,6 +65,8 @@ class PassResource extends JsonResource
             'ownership' => $role,
             'gift' => $this->gift($gifted),
             'sharing' => $this->sharing($role),
+            /** Historique : motif (`null` si le Pass est à venir), heures de scan, transfert que j'ai fait. */
+            'history' => $this->history($viewer instanceof Customer ? $viewer : null),
             'transferable' => $isOwner && $this->isTransferable(),
             'cancellation' => $this->cancellation($isOwner),
             'refund' => $this->refund ? [
@@ -100,6 +104,35 @@ class PassResource extends JsonResource
                 'pickup_zone' => $pickup?->name,
                 'scanned' => in_array($this->status, [PassStatus::ReturnUsed, PassStatus::Completed], true),
             ] : null,
+        ];
+    }
+
+    /**
+     * @return array{reason: string|null, reason_label: string|null, outbound_scanned_at: string|null, return_scanned_at: string|null, transferred_to: array{name: string|null, phone: string}|null, transferred_at: string|null}
+     */
+    private function history(?Customer $viewer): array
+    {
+        $reason = $viewer !== null ? $this->historyReasonFor($viewer) : null;
+        $scanAt = fn (Segment $segment): ?string => $this->scans
+            ->where('segment', $segment)->whereIn('result', [ScanResult::Green, ScanResult::Orange])->where('conflict', false)
+            ->sortBy('scanned_at')->first()?->scanned_at?->toIso8601String();
+        $transfer = $viewer !== null ? $this->transfers->where('from_customer_id', $viewer->id)->sortByDesc('id')->first() : null;
+        $to = $reason === 'transferred' ? $transfer?->to : null;
+
+        return [
+            'reason' => $reason,
+            'reason_label' => match ($reason) {
+                'used' => 'Utilisé',
+                'transferred' => 'Transféré',
+                'cancelled' => 'Annulé',
+                'refunded' => 'Remboursé',
+                'event_ended' => 'Événement terminé',
+                default => null,
+            },
+            'outbound_scanned_at' => $scanAt(Segment::Outbound),
+            'return_scanned_at' => $scanAt(Segment::Return),
+            'transferred_to' => $to === null ? null : ['name' => $to->fullName() !== '' ? $to->fullName() : null, 'phone' => $to->phone],
+            'transferred_at' => $reason === 'transferred' ? $transfer?->created_at?->toIso8601String() : null,
         ];
     }
 
