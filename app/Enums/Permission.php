@@ -25,6 +25,8 @@ enum Permission: string
     case OperationsSupervise = 'operations.supervise';
     case CallCenterAccess = 'call-center.access';
     case MobileUsersView = 'mobile-users.view';
+    /** Modifier, suspendre, réactiver ou supprimer un utilisateur des apps mobiles. */
+    case MobileUsersManage = 'mobile-users.manage';
 
     // Espace compagnie : Direction commerciale
     case SalesView = 'sales.view';

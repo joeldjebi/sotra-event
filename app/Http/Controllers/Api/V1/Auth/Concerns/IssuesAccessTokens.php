@@ -23,6 +23,7 @@ trait IssuesAccessTokens
 
     protected function customerToken(Customer $customer, string $deviceName, bool $isNewAccount = false): JsonResponse
     {
+        $customer->ensureCanSignIn();
         $customer->forceFill(['last_login_at' => now()])->save();
         $abilities = [TokenAbility::Customer->value];
 

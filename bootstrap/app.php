@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CachePublicResponse;
+use App\Http\Middleware\EnsureCustomerIsActive;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsurePromoterApproved;
 use App\Http\Middleware\EnsureSpace;
@@ -41,6 +42,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'password.changed' => EnsurePasswordChanged::class,
             'promoter.approved' => EnsurePromoterApproved::class,
             'active' => EnsureUserIsActive::class,
+            'customer.active' => EnsureCustomerIsActive::class,
             'staff.device' => ResolveStaffDevice::class,
             'staff.password' => EnsureStaffPasswordChanged::class,
             'cache.public' => CachePublicResponse::class,

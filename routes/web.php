@@ -63,7 +63,7 @@ Route::view('/confidentialite', 'site.legal.privacy')->name('legal.privacy');
 Route::view('/mentions-legales', 'site.legal.notice')->name('legal.notice');
 Route::get('/suppression-compte', DeleteAccount::class)->name('legal.account-deletion');
 
-Route::middleware('auth:customer')->group(function () {
+Route::middleware(['auth:customer', 'customer.active'])->group(function () {
     Route::get('/commande/{order}/paiement', PayOrder::class)->name('site.orders.pay');
     Route::get('/mes-pass', PassesIndex::class)->name('site.passes.index');
     Route::get('/mes-pass/{pass}', PassShow::class)->name('site.passes.show');

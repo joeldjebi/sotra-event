@@ -30,11 +30,32 @@
                     <x-ui.badge tone="danger">Compte supprimé le {{ $customer->anonymized_at->format('d/m/Y') }}</x-ui.badge>
                 @endif
                 <x-ui.badge :tone="$customer->password ? 'success' : 'neutral'">{{ $customer->password ? 'Mot de passe' : 'Code SMS seul' }}</x-ui.badge>
+                @if ($customer->isDisabled())
+                    <x-ui.badge tone="danger">Suspendu</x-ui.badge>
+                @endif
                 @can('call-center.access')
                     <x-ui.button size="sm" variant="secondary" :href="route('admin.call-center', ['q' => $customer->phone])">Ouvrir au centre d'appel</x-ui.button>
                 @endcan
             </div>
         </div>
+
+        @if ($customer->isDisabled())
+            <x-ui.alert tone="danger" class="mt-4">Compte suspendu le {{ $customer->disabled_at->format('d/m/Y à H\hi') }} : {{ $customer->disabled_reason }}. Le spectateur ne peut plus se connecter (app et site) ; ses Pass restent valides au bus.</x-ui.alert>
+        @endif
+
+        {{-- Actions de la console (droit « gérer les utilisateurs mobiles ») --}}
+        @if ($this->canManage() && ! $customer->anonymized_at)
+            <div class="mt-4 flex flex-wrap gap-2 border-t border-hairline pt-4">
+                <x-ui.button size="sm" variant="secondary" type="button" wire:click="edit">Modifier</x-ui.button>
+                @if ($customer->isDisabled())
+                    <x-ui.button size="sm" variant="secondary" type="button" wire:click="enable" wire:confirm="Réactiver ce compte ? Le spectateur pourra de nouveau se connecter.">Réactiver</x-ui.button>
+                @else
+                    <x-ui.button size="sm" variant="secondary" type="button" wire:click="confirmDisable">Suspendre</x-ui.button>
+                @endif
+                <x-ui.button size="sm" variant="secondary" type="button" wire:click="logoutDevices" wire:confirm="Déconnecter tous les appareils ? Le spectateur devra se reconnecter par code SMS.">Déconnecter les appareils ({{ $customer->tokens_count }})</x-ui.button>
+                <x-ui.button size="sm" variant="ghost" type="button" wire:click="confirmDelete" class="text-danger">Supprimer le compte</x-ui.button>
+            </div>
+        @endif
         <dl class="mt-5 grid gap-x-6 gap-y-3 text-[14px] sm:grid-cols-2 lg:grid-cols-4">
             <div><dt class="text-ink-secondary">Inscrit le</dt><dd class="font-medium">{{ $customer->created_at?->format('d/m/Y à H\hi') }}</dd></div>
             <div><dt class="text-ink-secondary">Dernière connexion</dt><dd class="font-medium">{{ $customer->last_login_at?->format('d/m/Y à H\hi') ?? 'Jamais' }}</dd></div>
@@ -290,4 +311,44 @@
             </x-ui.card>
         </div>
     @endif
+
+    {{-- Modifier le profil --}}
+    <x-ui.sheet model="showEdit" title="Modifier le spectateur">
+        <form id="customer-edit" wire:submit="saveProfile" class="space-y-4">
+            <div class="grid gap-4 sm:grid-cols-2">
+                <x-ui.input label="Prénom" name="firstName" wire:model="firstName" />
+                <x-ui.input label="Nom" name="lastName" wire:model="lastName" />
+            </div>
+            <x-ui.input label="Téléphone" name="phone" type="tel" wire:model="phone" hint="C'est son identifiant de connexion : il se connectera avec ce numéro." />
+            <x-ui.input label="E-mail (facultatif)" name="email" type="email" wire:model="email" />
+        </form>
+        <x-slot:footer>
+            <x-ui.button variant="secondary" type="button" x-on:click="open = false">Annuler</x-ui.button>
+            <x-ui.button form="customer-edit">Enregistrer</x-ui.button>
+        </x-slot:footer>
+    </x-ui.sheet>
+
+    {{-- Suspendre --}}
+    <x-ui.sheet model="showDisable" title="Suspendre le compte">
+        <form id="customer-disable" wire:submit="disable" class="space-y-4">
+            <p class="text-[14px] text-ink-secondary">Le spectateur ne pourra plus se connecter (app et site) et ses appareils sont déconnectés. Ses Pass déjà achetés restent valides au bus. Réactivable à tout moment.</p>
+            <x-ui.textarea label="Motif (visible dans la fiche et le journal)" name="disableReason" wire:model="disableReason" placeholder="Fraude au paiement, abus signalé, demande du titulaire…" />
+        </form>
+        <x-slot:footer>
+            <x-ui.button variant="secondary" type="button" x-on:click="open = false">Annuler</x-ui.button>
+            <x-ui.button form="customer-disable">Suspendre</x-ui.button>
+        </x-slot:footer>
+    </x-ui.sheet>
+
+    {{-- Supprimer --}}
+    <x-ui.sheet model="showDelete" title="Supprimer le compte">
+        <form id="customer-delete" wire:submit="deleteAccount" class="space-y-4">
+            <x-ui.alert tone="danger">Définitif : numéro, nom, e-mail, connexions, codes et messages sont effacés. Les ventes restent pour la comptabilité, sans lien avec la personne. Impossible tant qu'il détient un Pass pour un événement à venir (l'annuler d'abord au centre d'appel).</x-ui.alert>
+            <x-ui.input label="Saisissez SUPPRIMER pour confirmer" name="deleteConfirmation" wire:model="deleteConfirmation" autocomplete="off" />
+        </form>
+        <x-slot:footer>
+            <x-ui.button variant="secondary" type="button" x-on:click="open = false">Annuler</x-ui.button>
+            <x-ui.button form="customer-delete" class="bg-danger hover:bg-danger">Supprimer définitivement</x-ui.button>
+        </x-slot:footer>
+    </x-ui.sheet>
 </div>

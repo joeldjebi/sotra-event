@@ -8,12 +8,16 @@ use App\Enums\Offer;
 use App\Enums\PassType;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
+use App\Enums\Permission;
 use App\Enums\Role;
 use App\Enums\SalesChannel;
+use App\Enums\StaffRole;
 use App\Livewire\Admin\CallCenter;
 use App\Livewire\Admin\CustomerDetail;
+use App\Livewire\Admin\MobileUsersTable;
 use App\Models\AuditLog;
 use App\Models\Customer;
+use App\Models\Staff;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -76,4 +80,97 @@ it('ouvre le centre d\'appel directement sur le spectateur de la fiche', functio
         ->test(CallCenter::class)
         ->assertSet('customerId', $this->customer->id)
         ->assertSee('Awa');
+});
+
+it('modifie le profil d\'un spectateur, en refusant un numéro déjà pris', function () {
+    Livewire::test(CustomerDetail::class, ['customerId' => $this->customer->id])
+        ->call('edit')
+        ->set('firstName', 'Awa Marie')
+        ->set('phone', '05 05 05 05 05')
+        ->call('saveProfile')
+        ->assertHasErrors('phone')
+        ->set('phone', '07 07 07 07 07')
+        ->set('email', 'awa@example.ci')
+        ->call('saveProfile')
+        ->assertHasNoErrors();
+
+    expect($this->customer->fresh()->only(['first_name', 'phone', 'email']))->toBe(['first_name' => 'Awa Marie', 'phone' => '+2250707070707', 'email' => 'awa@example.ci'])
+        ->and(AuditLog::query()->where('action', 'customer_updated')->exists())->toBeTrue();
+});
+
+it('suspend un spectateur : sessions coupées, connexion refusée dans l\'app, puis réactivation', function () {
+    $this->customer->forceFill(['password' => 'Abidjan2026'])->save();
+    $token = $this->customer->createToken('iPhone', ['customer'])->plainTextToken;
+
+    Livewire::test(CustomerDetail::class, ['customerId' => $this->customer->id])
+        ->call('confirmDisable')
+        ->call('disable')
+        ->assertHasErrors('disableReason')
+        ->set('disableReason', 'Fraude au paiement')
+        ->call('disable')
+        ->assertSee('Compte suspendu le');
+
+    expect($this->customer->fresh()->isDisabled())->toBeTrue()->and($this->customer->tokens()->count())->toBe(0);
+
+    app('auth')->forgetGuards();
+    $this->withHeader('Authorization', 'Bearer '.$token)->getJson('/api/v1/me/passes')->assertUnauthorized();
+    $this->postJson('/api/v1/auth/login', ['phone' => '0707080839', 'audience' => 'customer', 'password' => 'Abidjan2026', 'device_name' => 'iPhone'])
+        ->assertForbidden()->assertJsonPath('code', 'ACCOUNT_DISABLED');
+
+    $this->actingAs(userWithRole(Role::SuperAdmin));
+    Livewire::test(CustomerDetail::class, ['customerId' => $this->customer->id])->call('enable');
+
+    $this->postJson('/api/v1/auth/login', ['phone' => '0707080839', 'audience' => 'customer', 'password' => 'Abidjan2026', 'device_name' => 'iPhone'])->assertOk();
+});
+
+it('coupe aussi la session du site d\'un spectateur suspendu', function () {
+    $this->customer->forceFill(['disabled_at' => now(), 'disabled_reason' => 'Abus'])->save();
+
+    $this->actingAs($this->customer, 'customer')->get('/mes-pass')->assertRedirect(route('site.login'));
+    expect(auth('customer')->check())->toBeFalse();
+});
+
+it('supprime un compte seulement sans Pass à venir et avec la confirmation', function () {
+    Livewire::test(CustomerDetail::class, ['customerId' => $this->customer->id])
+        ->call('confirmDelete')
+        ->set('deleteConfirmation', 'SUPPRIMER')
+        ->call('deleteAccount')
+        ->assertHasErrors('deleteConfirmation');
+
+    expect($this->customer->fresh()->anonymized_at)->toBeNull();
+
+    $this->travelTo($this->event->ends_at->copy()->addDay());
+
+    Livewire::test(CustomerDetail::class, ['customerId' => $this->customer->id])
+        ->set('deleteConfirmation', 'oui')
+        ->call('deleteAccount')
+        ->assertHasErrors('deleteConfirmation')
+        ->set('deleteConfirmation', 'SUPPRIMER')
+        ->call('deleteAccount')
+        ->assertRedirect(route('admin.mobile-users'));
+
+    expect($this->customer->fresh()->anonymized_at)->not->toBeNull()
+        ->and($this->customer->fresh()->phone)->toBe('supprime-'.$this->customer->id);
+});
+
+it('réserve les actions au droit de gestion : la direction commerciale de la plateforme ne peut que consulter', function () {
+    $viewer = userWithRole(Role::PlatformCommercial);
+    $viewer->givePermissionTo(Permission::MobileUsersView->value);
+    $this->actingAs($viewer);
+
+    Livewire::test(CustomerDetail::class, ['customerId' => $this->customer->id])
+        ->assertDontSee('wire:click="confirmDisable"', false)
+        ->call('confirmDisable')
+        ->assertForbidden();
+});
+
+it('désactive un convoyeur depuis la liste du personnel et le déconnecte', function () {
+    $conveyor = Staff::factory()->role(StaffRole::Conveyor)->create();
+    $conveyor->createToken('PDA', ['conveyor']);
+
+    Livewire::test(MobileUsersTable::class)
+        ->set('tab', 'personnel')
+        ->call('toggleStaff', $conveyor->id);
+
+    expect($conveyor->fresh()->is_active)->toBeFalse()->and($conveyor->tokens()->count())->toBe(0);
 });

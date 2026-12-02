@@ -85,6 +85,13 @@ class Login extends Component
         }
 
         $customer = Customer::query()->firstOrCreate(['phone' => $phone->e164]);
+
+        if ($customer->isDisabled()) {
+            $this->addError('code', 'Votre compte est suspendu. Contactez le service client ACCES TRANS.');
+
+            return null;
+        }
+
         $customer->forceFill(['last_login_at' => now()])->save();
 
         Auth::guard('customer')->login($customer, remember: true);

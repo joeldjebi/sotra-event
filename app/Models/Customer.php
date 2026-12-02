@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Exceptions\ApiException;
 use Database\Factories\CustomerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -23,6 +24,8 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string|null $email
  * @property string $locale
  * @property Carbon|null $anonymized_at
+ * @property Carbon|null $disabled_at compte suspendu par la console (plus de connexion)
+ * @property string|null $disabled_reason
  */
 #[Fillable(['phone', 'first_name', 'last_name', 'email', 'locale', 'last_login_at'])]
 #[Hidden(['password', 'remember_token'])]
@@ -37,7 +40,23 @@ class Customer extends Authenticatable
             'password' => 'hashed',
             'last_login_at' => 'datetime',
             'anonymized_at' => 'datetime',
+            'disabled_at' => 'datetime',
         ];
+    }
+
+    public function isDisabled(): bool
+    {
+        return $this->disabled_at !== null;
+    }
+
+    /**
+     * Refuse la connexion d'un compte suspendu par la console (app et site).
+     */
+    public function ensureCanSignIn(): void
+    {
+        if ($this->isDisabled()) {
+            throw new ApiException('Votre compte est suspendu. Contactez le service client ACCES TRANS.', 'ACCOUNT_DISABLED', 403);
+        }
     }
 
     /**

@@ -238,6 +238,7 @@ Une erreur a toujours un `message` lisible, à afficher tel quel.
 
 | Code | HTTP | Signification et conduite à tenir |
 |---|---|---|
+| `ACCOUNT_DISABLED` | 403 | Compte suspendu par ACCES TRANS (connexion et appels refusés) : effacer le jeton, afficher le message et proposer de contacter le service client. Les Pass déjà enregistrés sur le téléphone restent valides au bus. |
 | `INVALID_JSON` | 400 | Corps de la requête mal formé (virgule, guillemet ou accolade) : corriger le JSON envoyé. |
 | `OTP_RESEND_TOO_SOON` | 429 | Un code vient d'être envoyé il y a moins de 60 s : attendre `retry_after` secondes (aussi dans l'en-tête `Retry-After`) avant d'en redemander un. |
 | `OTP_NOT_FOUND` | 422 | Aucun code en cours pour ce numéro. |
@@ -295,6 +296,7 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 02/12/2026 | **Retour de paiement et statut immédiat** : FineoPay renvoie la vue web sur `https://<domaine>/paiement/retour/PAY-…` à la fin du paiement (la fermer, ne pas croire son `status`). Nouvel appel `GET /orders/{order}/payment-status` : statut vérifié aussitôt chez FineoPay, `state` = `pending`, `paid`, `failed` ou `expired`, à appeler toutes les 3 s. Voir « Processus de paiement », étapes 3 et 4 ; le menu suit désormais l’ordre d’implémentation (étapes 1 à 4, puis annexes). |
 | 02/12/2026 | **Plusieurs Pass différents dans une commande** : `POST /orders` et `POST /orders/quote` acceptent `items` (une ligne par point de montée, offre et type de Pass, 10 Pass au total), payés en une fois. Tout ou rien sur la capacité. Les réponses de commande et de devis contiennent `items` ; `offer`, `pass_type`, `unit_price` à la racine désignent la première ligne, `quantity` le total. L'ancien format à une ligne reste accepté. Voir « Processus de paiement », étape 1. |
 | 02/12/2026 | **Erreurs 404 en français** avec un `code` : `EVENT_NOT_FOUND`, `ORDER_NOT_FOUND`, `PASS_NOT_FOUND`, `NOT_FOUND` (plus de message technique « No query results for model »). |
+| 02/12/2026 | **Compte suspendu** : un spectateur suspendu par la console reçoit **403** `ACCOUNT_DISABLED` à la connexion et sur chaque appel ; ses sessions sont fermées. |
 | 01/12/2026 | **Wallet** : champ `wallet` (`apple_url`, `google_url`) dans chaque Pass, pour ajouter le Pass à Apple Wallet ou Google Wallet (même QR que l'application). |
 | 01/12/2026 | **Partager un Pass** : `POST /passes/{pass}/share` et `DELETE /passes/{pass}/share` ; champs `ownership` et `sharing` dans chaque Pass ; `GET /me/passes` inclut les Pass partagés avec moi. Nouveaux codes `PASS_NOT_SHAREABLE` et `PASS_NOT_OWNED`. |
 | 01/12/2026 | Renvoi du code SMS : `OTP_RESEND_TOO_SOON` (429) renvoie désormais `retry_after` (secondes restantes) et l'en-tête `Retry-After` ; afficher un compte à rebours sur « Renvoyer le code ». |

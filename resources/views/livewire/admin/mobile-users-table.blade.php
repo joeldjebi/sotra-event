@@ -18,7 +18,9 @@
                     <td class="font-medium"><a href="{{ route('admin.mobile-users.customer', $customer->id) }}" class="hover:underline">{{ $customer->fullName() ?: '—' }}</a></td>
                     <td class="font-mono text-[13px]">{{ $customer->phone }}</td>
                     <td>
-                        @if ($customer->password !== null)
+                        @if ($customer->isDisabled())
+                            <x-ui.badge tone="danger">Suspendu</x-ui.badge>
+                        @elseif ($customer->password !== null)
                             <x-ui.badge tone="success">Mot de passe</x-ui.badge>
                         @else
                             <x-ui.badge>Code SMS seul</x-ui.badge>
@@ -40,7 +42,7 @@
         <p class="mt-3 text-[13px] text-ink-secondary">« Code SMS seul » : spectateur inscrit avant les mots de passe ou sur le site web. Il choisit son mot de passe dans l'application avec « Mot de passe oublié ».</p>
     @else
         <x-ui.table>
-            <x-slot:head><th>Nom</th><th>Fonction</th><th>Compagnie</th><th>Téléphone</th><th>Accès mobile</th><th>Dernière connexion</th></x-slot:head>
+            <x-slot:head><th>Nom</th><th>Fonction</th><th>Compagnie</th><th>Téléphone</th><th>Accès mobile</th><th>Dernière connexion</th><th></th></x-slot:head>
             @forelse ($staff as $member)
                 <tr wire:key="staff-{{ $member->id }}" @class(['opacity-55' => ! $member->is_active])>
                     <td class="font-medium">{{ $member->fullName() }}</td>
@@ -59,9 +61,15 @@
                         @endif
                     </td>
                     <td class="text-ink-secondary">{{ $member->last_login_at?->diffForHumans() ?? 'Jamais' }}</td>
+                    <td class="text-right whitespace-nowrap">
+                        @if ($this->canManage())
+                            <x-ui.button size="sm" variant="ghost" type="button" wire:click="toggleStaff({{ $member->id }})"
+                                         wire:confirm="{{ $member->is_active ? 'Désactiver '.$member->fullName().' ? Il est déconnecté de l\'app pro et ne peut plus s\'y connecter.' : 'Réactiver '.$member->fullName().' ?' }}">{{ $member->is_active ? 'Désactiver' : 'Réactiver' }}</x-ui.button>
+                        @endif
+                    </td>
                 </tr>
             @empty
-                <tr><td colspan="6"><x-ui.empty-state icon="id-card" title="Aucun convoyeur ni technicien" description="Chaque compagnie enregistre son personnel dans son espace (Chauffeurs & convoyeurs)." /></td></tr>
+                <tr><td colspan="7"><x-ui.empty-state icon="id-card" title="Aucun convoyeur ni technicien" description="Chaque compagnie enregistre son personnel dans son espace (Chauffeurs & convoyeurs)." /></td></tr>
             @endforelse
             @if ($staff->hasPages())
                 <x-slot:footer>{{ $staff->links() }}</x-slot:footer>

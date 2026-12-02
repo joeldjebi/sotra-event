@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Enums\Permission;
 use App\Enums\StaffRole;
 use App\Livewire\Concerns\ManagesRecords;
+use App\Models\AuditLog;
 use App\Models\Company;
 use App\Models\Customer;
 use App\Models\Staff;
@@ -15,8 +16,8 @@ use Livewire\Component;
 
 /**
  * Console · Utilisateurs des applications mobiles : spectateurs (app et site) et personnel qui se connecte
- * (convoyeurs, techniciens) de toutes les compagnies. Consultation seule : chaque compagnie gère son personnel,
- * le centre d'appel traite les demandes des spectateurs.
+ * (convoyeurs, techniciens) de toutes les compagnies. Fiche complète de chaque spectateur (modifier, suspendre,
+ * supprimer) ; désactivation du personnel, avec le droit « gérer les utilisateurs mobiles ».
  */
 class MobileUsersTable extends Component
 {
@@ -31,6 +32,29 @@ class MobileUsersTable extends Component
     protected function permission(): Permission
     {
         return Permission::MobileUsersView;
+    }
+
+    protected function managePermission(): Permission
+    {
+        return Permission::MobileUsersManage;
+    }
+
+    /**
+     * Désactive ou réactive un convoyeur ou un technicien (toutes compagnies) : désactivé, il est déconnecté de
+     * l'app pro et ne peut plus s'y connecter. Sa compagnie peut aussi le faire depuis son espace.
+     */
+    public function toggleStaff(int $staffId): void
+    {
+        $this->authorizeManage();
+        $member = Staff::query()->withoutGlobalScopes()->whereIn('role', $this->signInRoles())->findOrFail($staffId);
+        $member->forceFill(['is_active' => ! $member->is_active])->save();
+
+        if (! $member->is_active) {
+            $member->tokens()->delete();
+        }
+
+        AuditLog::record($member->is_active ? 'staff_enabled' : 'staff_disabled', $member);
+        $this->notify($member->is_active ? "{$member->fullName()} est réactivé." : "{$member->fullName()} est désactivé et déconnecté de l'app pro.");
     }
 
     public function updatedTab(): void

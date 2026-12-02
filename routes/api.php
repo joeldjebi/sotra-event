@@ -40,7 +40,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::post('logout', [OtpController::class, 'logout'])->middleware('auth:sanctum')->name('logout');
     });
 
-    Route::middleware('auth:sanctum')->group(function () {
+    Route::middleware(['auth:sanctum', 'customer.active'])->group(function () {
         Route::get('me', MeController::class)->name('me');
         // Notifications push (FCM) : app spectateur et app pro.
         Route::post('me/devices', [DeviceController::class, 'store'])->middleware('throttle:30,1,me.devices.store')->name('me.devices.store');
@@ -55,7 +55,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('events/{event}/offers', [EventController::class, 'offers'])->whereNumber('event')->middleware('cache.public')->name('events.offers');
 
     // Spectateur connecté
-    Route::middleware(['auth:sanctum', 'abilities:'.TokenAbility::Customer->value])->group(function () {
+    Route::middleware(['auth:sanctum', 'abilities:'.TokenAbility::Customer->value, 'customer.active'])->group(function () {
         Route::post('orders', [OrderController::class, 'store'])->middleware('throttle:30,1,orders.store')->name('orders.store');
         // Ordre du menu « Processus de paiement » de la documentation : étapes 1, 2, 4, puis annexes.
         Route::post('orders/{order}/pay', [OrderController::class, 'pay'])->middleware('throttle:10,1,orders.pay')->name('orders.pay');
