@@ -212,6 +212,8 @@ return [
         'boarding_point_id' => ['Identifiant du point d’embarquement choisi.', 1],
         'quantity' => ['Nombre de Pass (d\'une ligne, ou total de la commande), 10 au plus par commande.', 2],
         'items' => ['Lignes de la commande : chaque ligne a son point de montée, son offre, son type de Pass et sa quantité (plusieurs Pass différents en une seule commande).'],
+        'via' => ['Comment le Pass a été reçu : `transfer` (offert après l\'achat), `purchase` (acheté pour moi), `null` (pas un cadeau).', 'transfer'],
+        'received_at' => ['Date à laquelle le Pass a été reçu (transfert ou paiement de la commande).'],
         'offer_label' => ['Nom de l\'offre, prêt à afficher.', 'Standard'],
         'pass_type_label' => ['Type de Pass, prêt à afficher.', 'Aller-retour'],
         'beneficiary_phone' => ['Facultatif : numéro à qui offrir directement les Pass.', '0505050505'],

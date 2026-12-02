@@ -162,10 +162,10 @@ class PassResource extends JsonResource
     }
 
     /**
-     * Cadeau : pour le détenteur (ou la personne qui le partage), qui le lui a offert ; pour la personne qui l'a
-     * offert, à qui.
+     * Cadeau : pour le détenteur (ou la personne qui le partage), qui le lui a offert, comment et quand ; pour la
+     * personne qui l'a offert, à qui.
      *
-     * @return array{received: bool, offered_by: array{name: string|null, phone: string}|null, offered_to: array{name: string|null, phone: string}|null}
+     * @return array{received: bool, via: string|null, received_at: string|null, offered_by: array{name: string|null, phone: string}|null, offered_to: array{name: string|null, phone: string}|null}
      */
     private function gift(bool $gifted): array
     {
@@ -174,11 +174,26 @@ class PassResource extends JsonResource
             'phone' => $customer->phone,
         ];
 
+        // Comment le détenteur l'a reçu : transfert après l'achat, ou acheté directement pour lui.
+        $transfer = $gifted ? null : $this->transfers()->where('to_customer_id', $this->holder_id)->latest('id')->first();
         $offeredBy = $gifted ? null : $this->offeredBy();
+        $via = match (true) {
+            $offeredBy === null => null,
+            $transfer !== null => 'transfer',
+            default => 'purchase',
+        };
 
         return [
             /** Pass reçu en cadeau : afficher un badge « Cadeau de … » dans la liste. */
             'received' => $offeredBy !== null,
+            /** `transfer` : offert après l'achat (« Transféré par … ») ; `purchase` : acheté pour moi (« Offert par … ») ; `null` : pas un cadeau. */
+            'via' => $via,
+            /** Date à laquelle je l'ai reçu (transfert, ou paiement de la commande). */
+            'received_at' => match ($via) {
+                'transfer' => $transfer?->created_at?->toIso8601String(),
+                'purchase' => $this->order?->paid_at?->toIso8601String(),
+                default => null,
+            },
             'offered_by' => $person($offeredBy),
             'offered_to' => $gifted ? $person($this->holder) : null,
         ];

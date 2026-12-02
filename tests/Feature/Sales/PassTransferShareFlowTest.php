@@ -69,8 +69,10 @@ it('acheté pour quelqu\'un : l\'acheteur le voit toujours dans ses Pass, sans Q
 
     // Le bénéficiaire en est le détenteur, avec le QR.
     Sanctum::actingAs($this->ibou, ['customer']);
-    $this->getJson("/api/v1/passes/{$pass->code}")->assertJsonPath('data.ownership', 'owner')->assertJsonPath('data.gift.offered_by.phone', '+2250707080839');
-    expect($this->getJson("/api/v1/passes/{$pass->code}")->json('data.qr.token'))->not->toBeNull();
+    $this->getJson("/api/v1/passes/{$pass->code}")->assertJsonPath('data.ownership', 'owner')->assertJsonPath('data.gift.offered_by.phone', '+2250707080839')
+        ->assertJsonPath('data.gift.via', 'purchase');
+    expect($this->getJson("/api/v1/passes/{$pass->code}")->json('data.qr.token'))->not->toBeNull()
+        ->and($this->getJson("/api/v1/passes/{$pass->code}")->json('data.gift.received_at'))->not->toBeNull();
 });
 
 it('transféré : celui qui donne le garde dans son historique sans QR ; l\'ancien QR et l\'ancien lien ne marchent plus', function () {
@@ -94,6 +96,16 @@ it('transféré : celui qui donne le garde dans son historique sans QR ; l\'anci
     Sanctum::actingAs($this->awa, ['customer']);
     $this->postJson("/api/v1/passes/{$pass->code}/transfer", ['phone' => '0101010101'])->assertForbidden()->assertJsonPath('code', 'PASS_NOT_OWNED');
     $this->postJson("/api/v1/passes/{$pass->code}/share", ['phone' => '0101010101'])->assertForbidden()->assertJsonPath('code', 'PASS_NOT_OWNED');
+
+    // Celui qui l'a reçu : « transféré par Awa », avec la date.
+    Sanctum::actingAs($this->ibou, ['customer']);
+    $this->getJson("/api/v1/passes/{$pass->code}")->assertJsonPath('data.gift.via', 'transfer')->assertJsonPath('data.gift.offered_by.phone', '+2250707080839');
+    expect($this->getJson("/api/v1/passes/{$pass->code}")->json('data.gift.received_at'))->not->toBeNull();
+
+    // Un Pass acheté pour soi n'est pas un cadeau.
+    Sanctum::actingAs($this->awa, ['customer']);
+    $own = buyFor($this->awa, $this->event);
+    $this->getJson("/api/v1/passes/{$own->code}")->assertJsonPath('data.gift.via', null)->assertJsonPath('data.gift.received', false);
 
     // L'ancien lien public est mort ; l'ancien QR est refusé au bus, le nouveau accepté.
     $this->get($oldLink)->assertStatus(410);
@@ -123,7 +135,8 @@ it('transféré deux fois : chacun de ceux qui l\'ont donné le voit encore, seu
     }
 
     Sanctum::actingAs($this->yao, ['customer']);
-    $this->getJson("/api/v1/passes/{$pass->code}")->assertJsonPath('data.ownership', 'owner')->assertJsonPath('data.gift.offered_by.phone', '+2250505050505');
+    $this->getJson("/api/v1/passes/{$pass->code}")->assertJsonPath('data.ownership', 'owner')->assertJsonPath('data.gift.offered_by.phone', '+2250505050505')
+        ->assertJsonPath('data.gift.via', 'transfer');
 });
 
 it('partagé : même QR pour les deux, seul le détenteur peut offrir, partager, annuler ou arrêter le partage', function () {
