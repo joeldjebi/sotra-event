@@ -128,6 +128,27 @@ Chaque Pass contient `history` : `reason` (`used`, `transferred`, `gifted` achet
 
 Exemple : un spectateur achète 2 Pass et en transfère 1. Son historique contient **les 2** : le premier `ownership: owner`, `history.reason: null`, « Valide », avec QR ; le second `ownership: gifted`, `history.reason: transferred`, « Transféré à {nom} », sans QR. Dans « À venir », seul le premier apparaît.
 
+**Affichage en accordéon : `group=event`.** Ajouter `group=event` à n'importe quelle vue (`GET /me/passes?group=event`, `?status=history&group=event`…) pour recevoir les mêmes Pass **regroupés par événement**, quelles que soient la commande et la date d'achat, puis **par offre et type de trajet**. Sans `group`, la réponse reste une liste plate (inchangée).
+
+```json
+{"data": [
+  {"event": {"id": 7, "name": "Concert de Fally Ipupa", "starts_at": "2026-12-20T20:00:00+00:00", "venue": "Stade FHB"},
+   "passes_count": 3,
+   "groups": [
+     {"offer": "standard", "offer_label": "Standard", "pass_type": "aller_retour", "pass_type_label": "Aller-retour",
+      "label": "Standard · Aller-retour", "passes_count": 2, "passes": [{"code": "ET-2612-0008-ABO", "…": "…"}, {"code": "ET-2612-0009-ABO", "…": "…"}]},
+     {"offer": "premium", "offer_label": "Premium", "pass_type": "aller_retour", "pass_type_label": "Aller-retour",
+      "label": "Premium · Aller-retour", "passes_count": 1, "passes": [{"code": "ET-2612-0010-ABO", "…": "…"}]}
+   ]},
+  {"event": {"id": 12, "name": "Assini Beach Party", "…": "…"}, "passes_count": 1, "groups": ["…"]}
+]}
+```
+
+- Niveau 1 (accordéon) : `event.name`, date, `passes_count` (« 3 Pass »). Ouvrir le premier par défaut.
+- Niveau 2 : `label` et `passes_count` (« Standard · Aller-retour · 2 »).
+- Niveau 3 : chaque Pass **complet** (mêmes champs que sans `group` : QR, `ownership`, `history`, `gift`…), avec son point de montée (`outbound.commune`) et son statut, selon les mêmes règles.
+- Ordre : événements le plus proche d'abord pour « À venir », le plus récent d'abord pour l'historique ; groupes Standard, Premium, Gold puis aller-retour, aller simple, retour simple.
+
 Ne jamais considérer un paiement comme réussi à partir du retour de l'écran de paiement : seul `GET /orders/{order}/payment-status` fait foi (statut relu chez l'agrégateur par le serveur). En local et en recette sans agrégateur (pilote simulé), `instructions.simulator_url` ouvre une page pour accepter ou refuser le paiement ; avec FineoPay, ce champ vaut `null`.
 
 **Après l'achat** : partager le Pass (voir « Partager un Pass »), offrir le Pass (`POST /passes/{pass}/transfer` ; l'ancien QR devient invalide, le retirer du téléphone), suivre son bus (`GET /passes/{pass}/trip`, toutes les 15 à 30 s), annuler (`POST /passes/{pass}/cancel`, selon `cancellation`), donner son avis (`review.available`), faire une réclamation (`POST /passes/{pass}/complaints`, suivi dans `GET /me/complaints`).
@@ -323,6 +344,7 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 02/12/2026 | `GET /me/passes?status=purchased` : **tous les Pass que j'ai achetés**, même offerts ou transférés depuis (ceux que je ne détiens plus : `ownership: gifted`, sans QR) ; `status=all` : toute ma liste (à venir et historique). |
 | 02/12/2026 | **Historique** : les Pass **achetés pour quelqu'un d'autre** y sont aussi (comme les Pass transférés), avec `history.reason: gifted` (« Offert ») ; ils ne sont plus dans « À venir » de l'acheteur. |
 | 02/12/2026 | **Historique = tous mes achats** : `GET /me/passes?status=history` contient **tous les Pass que j'ai achetés** (gardés, offerts, transférés), chacun avec son statut, plus les Pass terminés. Exemple : 2 Pass achetés dont 1 transféré → 2 Pass dans l'historique, l'un `ownership: owner` (`history.reason: null`, « Valide », avec QR), l'autre `ownership: gifted` (`history.reason: transferred`, sans QR). « À venir » ne change pas. |
+| 03/12/2026 | `GET /me/passes?group=event` : Pass regroupés **par événement** (quelle que soit la commande), puis par offre et type de trajet, pour un affichage en accordéon ; sans `group`, réponse inchangée. |
 | 01/12/2026 | **Wallet** : champ `wallet` (`apple_url`, `google_url`) dans chaque Pass, pour ajouter le Pass à Apple Wallet ou Google Wallet (même QR que l'application). |
 | 01/12/2026 | **Partager un Pass** : `POST /passes/{pass}/share` et `DELETE /passes/{pass}/share` ; champs `ownership` et `sharing` dans chaque Pass ; `GET /me/passes` inclut les Pass partagés avec moi. Nouveaux codes `PASS_NOT_SHAREABLE` et `PASS_NOT_OWNED`. |
 | 01/12/2026 | Renvoi du code SMS : `OTP_RESEND_TOO_SOON` (429) renvoie désormais `retry_after` (secondes restantes) et l'en-tête `Retry-After` ; afficher un compte à rebours sur « Renvoyer le code ». |

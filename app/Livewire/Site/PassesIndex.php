@@ -4,6 +4,7 @@ namespace App\Livewire\Site;
 
 use App\Models\Customer;
 use App\Models\Pass;
+use App\Support\PassGroups;
 use Illuminate\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -33,7 +34,8 @@ class PassesIndex extends Component
 
         return view('livewire.site.passes-index', [
             'customer' => $customer,
-            'passes' => Pass::appList($customer, $status)->get(),
+            // Regroupés par événement (quelle que soit la commande), puis par offre et type de trajet.
+            'events' => PassGroups::byEvent(Pass::appList($customer, $status)->get(), soonestFirst: $status === 'upcoming'),
         ]);
     }
 }

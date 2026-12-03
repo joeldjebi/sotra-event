@@ -14,6 +14,7 @@ use App\Rules\ValidPhoneNumber;
 use App\Services\Finance\RefundPolicy;
 use App\Services\Finance\RefundService;
 use App\Services\Operations\PassTrip;
+use App\Support\PassGroups;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,14 +35,46 @@ class PassController extends Controller
      * `transferred`, `gifted` acheté pour quelqu'un, `cancelled`, `refunded`, `event_ended`) et vaut `null` pour un
      * Pass encore valide. `status=past` reste accepté (même chose que `history`). `status=purchased` : tous les Pass
      * que j'ai achetés. `status=all` : toute ma liste. Les plus récents d'abord, sauf « à venir » (ordre d'achat).
+     *
+     * `group=event` (pour un affichage en accordéon) : mêmes Pass, regroupés **par événement** quels que soient la
+     * commande et le moment de l'achat, puis **par offre et type de trajet** (`Standard · Aller-retour`). Réponse :
+     * `data[]` = `{event, passes_count, groups[]}`, chaque groupe = `{offer, offer_label, pass_type, pass_type_label,
+     * label, passes_count, passes[]}` avec des Pass complets (mêmes champs que sans `group`). Événements : le plus
+     * proche d'abord pour « à venir », le plus récent d'abord sinon.
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): AnonymousResourceCollection|JsonResponse
     {
-        $request->validate(['status' => ['nullable', 'in:upcoming,history,past,purchased,all']]);
+        $request->validate([
+            'status' => ['nullable', 'in:upcoming,history,past,purchased,all'],
+            'group' => ['nullable', 'in:event'],
+        ]);
+        $status = (string) $request->query('status', 'upcoming');
+        $passes = Pass::appList($this->customer($request), $status)->get();
 
-        $passes = Pass::appList($this->customer($request), (string) $request->query('status', 'upcoming'))->get();
+        if ($request->query('group') !== 'event') {
+            return PassResource::collection($passes);
+        }
 
-        return PassResource::collection($passes);
+        $data = array_map(fn (array $event): array => [
+            'event' => [
+                'id' => $event['event']->id,
+                'name' => $event['event']->name,
+                'starts_at' => $event['event']->starts_at->toIso8601String(),
+                'venue' => $event['event']->venue->name,
+            ],
+            'passes_count' => $event['count'],
+            'groups' => array_map(fn (array $group): array => [
+                'offer' => $group['offer']->value,
+                'offer_label' => $group['offer']->label(),
+                'pass_type' => $group['type']->value,
+                'pass_type_label' => $group['type']->label(),
+                'label' => $group['label'],
+                'passes_count' => $group['passes']->count(),
+                'passes' => PassResource::collection($group['passes'])->resolve($request),
+            ], $event['groups']),
+        ], PassGroups::byEvent($passes, soonestFirst: $status === 'upcoming'));
+
+        return response()->json(['data' => $data]);
     }
 
     /**

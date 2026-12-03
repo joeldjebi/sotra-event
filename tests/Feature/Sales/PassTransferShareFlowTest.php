@@ -251,3 +251,41 @@ it('historique : 2 Pass achetés dont 1 transféré, les 2 y sont, chacun avec s
     expect(myPassCodes($this->ibou))->toContain($transferred->code, $received->code)
         ->and(myPassCodes($this->ibou, 'history'))->toBe([$received->code]);
 });
+
+it('regroupe les Pass par événement puis par offre et type, quelle que soit la commande', function () {
+    $this->event->update(['name' => 'Concert A']);
+    $this->event->offers()->create(['offer' => Offer::Premium, 'bus_count' => 1, 'seats_per_bus' => 10]);
+    $this->event->prices()->create(['zone' => 1, 'offer' => Offer::Premium, 'pass_type' => PassType::RoundTrip, 'price' => 5000]);
+    $other = eventOnSale(10, ['name' => 'Concert B', 'starts_at' => '2026-11-20 18:00', 'ends_at' => '2026-11-20 23:00']);
+
+    // Trois commandes séparées pour le Concert A, une pour le Concert B.
+    $a1 = buyFor($this->awa, $this->event);
+    $a2 = buyFor($this->awa, $this->event);
+    $order = app(CreateOrder::class)->handle($this->awa, $this->event, $this->event->boardingPoints->first()->id, Offer::Premium, PassType::RoundTrip, 1, SalesChannel::App);
+    $payment = app(InitiatePayment::class)->handle($order, PaymentMethod::Wave, $this->awa->phone)['payment'];
+    app(ApplyPaymentResult::class)->handle($payment, PaymentStatus::Succeeded);
+    $premium = $order->passes()->sole();
+    $b1 = buyFor($this->awa, $other);
+
+    Sanctum::actingAs($this->awa, ['customer']);
+    $data = $this->getJson('/api/v1/me/passes?group=event')->assertOk()->json('data');
+
+    expect(array_column(array_column($data, 'event'), 'name'))->toBe(['Concert A', 'Concert B'])
+        ->and($data[0]['passes_count'])->toBe(3)
+        ->and(array_column($data[0]['groups'], 'label'))->toBe(['Standard · Aller-retour', 'Premium · Aller-retour'])
+        ->and(array_column($data[0]['groups'][0]['passes'], 'code'))->toBe([$a1->code, $a2->code])
+        ->and($data[0]['groups'][1]['passes'][0]['code'])->toBe($premium->code)
+        ->and($data[0]['groups'][1]['passes'][0]['qr'])->not->toBeNull()
+        ->and($data[1]['groups'][0]['passes'][0]['code'])->toBe($b1->code);
+
+    // Historique regroupé : le plus récent d'abord ; sans « group », la réponse reste une liste plate.
+    $history = $this->getJson('/api/v1/me/passes?status=history&group=event')->assertOk()->json('data');
+    expect(array_column(array_column($history, 'event'), 'name'))->toBe(['Concert B', 'Concert A']);
+    $this->getJson('/api/v1/me/passes')->assertJsonPath('data.0.code', $a1->code);
+    $this->getJson('/api/v1/me/passes?group=autre')->assertUnprocessable();
+
+    // Site : un bloc par événement, un sous-bloc par offre et type.
+    $this->actingAs($this->awa, 'customer');
+    Livewire\Livewire::test(PassesIndex::class)
+        ->assertSeeInOrder(['Concert A', '3 Pass', 'Standard · Aller-retour', $a1->code, $a2->code, 'Premium · Aller-retour', $premium->code, 'Concert B', $b1->code]);
+});
