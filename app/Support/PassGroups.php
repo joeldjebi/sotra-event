@@ -4,8 +4,10 @@ namespace App\Support;
 
 use App\Enums\Offer;
 use App\Enums\PassType;
+use App\Http\Resources\Api\V1\PassResource;
 use App\Models\Event;
 use App\Models\Pass;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
 /**
@@ -49,5 +51,34 @@ class PassGroups
             ->sortBy(fn (array $group): int => $group['event']->starts_at->getTimestamp(), SORT_REGULAR, ! $soonestFirst)
             ->values()
             ->all();
+    }
+
+    /**
+     * Réponse `data` de GET /me/passes?group=event : événements, groupes « offre · type » et Pass complets (tels que
+     * le spectateur de la requête les voit). Utilisée par l'API et par la console (onglet « Réponse de l'app »).
+     *
+     * @param  Collection<int, Pass>  $passes
+     * @return list<array<string, mixed>>
+     */
+    public static function toApiArray(Collection $passes, Request $request, bool $soonestFirst = true): array
+    {
+        return array_map(fn (array $event): array => [
+            'event' => [
+                'id' => $event['event']->id,
+                'name' => $event['event']->name,
+                'starts_at' => $event['event']->starts_at->toIso8601String(),
+                'venue' => $event['event']->venue->name,
+            ],
+            'passes_count' => $event['count'],
+            'groups' => array_map(fn (array $group): array => [
+                'offer' => $group['offer']->value,
+                'offer_label' => $group['offer']->label(),
+                'pass_type' => $group['type']->value,
+                'pass_type_label' => $group['type']->label(),
+                'label' => $group['label'],
+                'passes_count' => $group['passes']->count(),
+                'passes' => PassResource::collection($group['passes'])->resolve($request),
+            ], $event['groups']),
+        ], self::byEvent($passes, $soonestFirst));
     }
 }

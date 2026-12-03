@@ -55,24 +55,7 @@ class PassController extends Controller
             return PassResource::collection($passes);
         }
 
-        $data = array_map(fn (array $event): array => [
-            'event' => [
-                'id' => $event['event']->id,
-                'name' => $event['event']->name,
-                'starts_at' => $event['event']->starts_at->toIso8601String(),
-                'venue' => $event['event']->venue->name,
-            ],
-            'passes_count' => $event['count'],
-            'groups' => array_map(fn (array $group): array => [
-                'offer' => $group['offer']->value,
-                'offer_label' => $group['offer']->label(),
-                'pass_type' => $group['type']->value,
-                'pass_type_label' => $group['type']->label(),
-                'label' => $group['label'],
-                'passes_count' => $group['passes']->count(),
-                'passes' => PassResource::collection($group['passes'])->resolve($request),
-            ], $event['groups']),
-        ], PassGroups::byEvent($passes, soonestFirst: $status === 'upcoming'));
+        $data = PassGroups::toApiArray($passes, $request, soonestFirst: $status === 'upcoming');
 
         return response()->json(['data' => $data]);
     }

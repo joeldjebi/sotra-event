@@ -237,3 +237,23 @@ it('montre dans l\'onglet « Réponse de l\'app » la même réponse que GET /me
     $json = $upcoming->viewData('appListJson');
     expect($json)->toContain('… (masqué)')->not->toContain((string) $this->order->passes->last()->fresh()->qr_secret);
 });
+
+it('montre aussi la réponse regroupée par événement, identique à l\'API', function () {
+    $component = Livewire::test(CustomerDetail::class, ['customerId' => $this->customer->id])
+        ->set('tab', 'api')
+        ->set('appListStatus', 'history')
+        ->set('appListGrouped', true)
+        ->assertSee('group=event');
+
+    $strip = fn (array $events) => array_map(fn (array $event) => [...$event, 'groups' => array_map(fn (array $group) => [...$group, 'passes' => array_map(
+        fn (array $pass) => collect($pass)->except(['qr_token', 'qr', 'public_url', 'wallet'])->all(), $group['passes'])], $event['groups'])], $events);
+    $console = $strip(json_decode($component->viewData('appListJson'), true)['data']);
+
+    Sanctum::actingAs($this->customer, ['customer']);
+    $api = $strip($this->getJson('/api/v1/me/passes?status=history&group=event')->json('data'));
+
+    expect($console)->toBe($api)
+        ->and($console[0]['event']['name'])->toBe('Concert Ebimpé')
+        ->and($console[0]['passes_count'])->toBe(2)
+        ->and($console[0]['groups'][0]['label'])->toBe('Standard · Aller-retour');
+});

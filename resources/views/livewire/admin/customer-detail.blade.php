@@ -297,7 +297,7 @@
             <div x-data="{ copied: false }" class="space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h2 class="font-mono text-[15px] font-semibold">GET /api/v1/me/passes?status={{ $appListStatus }}</h2>
+                        <h2 class="font-mono text-[15px] font-semibold">GET /api/v1/me/passes?status={{ $appListStatus }}{{ $appListGrouped ? '&group=event' : '' }}</h2>
                         <p class="text-[13px] text-ink-secondary">Exactement la réponse que l'app de ce spectateur reçoit (même requête que l'API). Secrets du QR masqués.</p>
                     </div>
                     <x-ui.segmented label="Vue">
@@ -306,8 +306,14 @@
                         @endforeach
                     </x-ui.segmented>
                 </div>
-                <div class="flex items-center justify-between">
-                    <p class="text-[13px] text-ink-secondary">{{ count(json_decode($appListJson, true)['data'] ?? []) }} Pass dans la réponse</p>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-4">
+                        <label class="inline-flex items-center gap-2 text-[13px] font-medium">
+                            <input type="checkbox" wire:model.live="appListGrouped" class="size-4 rounded accent-[var(--color-brand)]">
+                            Regroupé par événement (<span class="font-mono">group=event</span>, accordéon de l'app)
+                        </label>
+                        <p class="text-[13px] text-ink-secondary">{{ count(json_decode($appListJson, true)['data'] ?? []) }} {{ $appListGrouped ? 'événement(s)' : 'Pass' }} dans la réponse</p>
+                    </div>
                     <button type="button" class="text-[13px] font-medium text-brand-text hover:underline" x-on:click="navigator.clipboard.writeText($refs.list.innerText); copied = true; setTimeout(() => copied = false, 2000)" x-text="copied ? 'Copié' : 'Copier le JSON'">Copier le JSON</button>
                 </div>
                 <pre x-ref="list" class="max-h-[70vh] overflow-auto rounded-xl bg-fill-subtle p-4 font-mono text-[12px] leading-relaxed whitespace-pre text-ink ring-1 ring-hairline">{{ $appListJson }}</pre>

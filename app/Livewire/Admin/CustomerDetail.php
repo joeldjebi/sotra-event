@@ -21,6 +21,7 @@ use App\Models\Refund;
 use App\Models\Review;
 use App\Models\SmsMessage;
 use App\Rules\ValidPhoneNumber;
+use App\Support\PassGroups;
 use App\Support\PhoneNumber;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -59,6 +60,10 @@ class CustomerDetail extends Component
     /** Vue de « Mes Pass » montrée dans l'onglet « Réponse de l'app » (paramètre status de GET /me/passes). */
     #[Url(as: 'vue', except: 'history')]
     public string $appListStatus = 'history';
+
+    /** Réponse regroupée par événement (`group=event`), comme l'accordéon de l'app. */
+    #[Url(as: 'regroupe', except: false)]
+    public bool $appListGrouped = false;
 
     public bool $showEdit = false;
 
@@ -120,11 +125,22 @@ class CustomerDetail extends Component
      */
     private function appListJson(Customer $customer): string
     {
-        $request = Request::create('/api/v1/me/passes', 'GET', ['status' => $this->appListStatus]);
+        $query = ['status' => $this->appListStatus] + ($this->appListGrouped ? ['group' => 'event'] : []);
+        $request = Request::create('/api/v1/me/passes', 'GET', $query);
         $request->setUserResolver(fn () => $customer);
-        $passes = PassResource::collection(Pass::appList($customer, $this->appListStatus)->get())->resolve($request);
+        $passes = Pass::appList($customer, $this->appListStatus)->get();
 
-        return (string) json_encode(['data' => array_map(fn (array $pass): array => $this->maskSecrets($pass), $passes)], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $data = $this->appListGrouped
+            ? array_map(fn (array $event): array => [
+                ...$event,
+                'groups' => array_map(fn (array $group): array => [
+                    ...$group,
+                    'passes' => array_map(fn (array $pass): array => $this->maskSecrets($pass), $group['passes']),
+                ], $event['groups']),
+            ], PassGroups::toApiArray($passes, $request, soonestFirst: $this->appListStatus === 'upcoming'))
+            : array_map(fn (array $pass): array => $this->maskSecrets($pass), PassResource::collection($passes)->resolve($request));
+
+        return (string) json_encode(['data' => $data], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     /**
