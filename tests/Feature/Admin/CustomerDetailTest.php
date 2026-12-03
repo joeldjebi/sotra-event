@@ -218,8 +218,16 @@ it('affiche la réponse de l\'API que l\'app du spectateur reçoit pour chaque P
 it('montre dans l\'onglet « Réponse de l\'app » la même réponse que GET /me/passes pour ce spectateur', function () {
     $transferred = $this->order->passes->first()->fresh();
 
+    // Par défaut : regroupé par événement (format de l'accordéon de l'app).
+    Livewire::test(CustomerDetail::class, ['customerId' => $this->customer->id])
+        ->set('tab', 'api')
+        ->assertSet('appListGrouped', true)
+        ->assertSee('GET /api/v1/me/passes?status=history&amp;group=event', false);
+
+    // Case décochée : liste plate.
     $component = Livewire::test(CustomerDetail::class, ['customerId' => $this->customer->id])
         ->set('tab', 'api')
+        ->set('appListGrouped', false)
         ->assertSee('GET /api/v1/me/passes?status=history');
 
     // Comparaison avec l'API réelle appelée par le spectateur (hors secrets masqués).
@@ -233,7 +241,7 @@ it('montre dans l\'onglet « Réponse de l\'app » la même réponse que GET /me
 
     // Autres vues, et secrets masqués.
     $this->actingAs(userWithRole(Role::SuperAdmin));
-    $upcoming = Livewire::test(CustomerDetail::class, ['customerId' => $this->customer->id])->set('tab', 'api')->set('appListStatus', 'upcoming');
+    $upcoming = Livewire::test(CustomerDetail::class, ['customerId' => $this->customer->id])->set('tab', 'api')->set('appListGrouped', false)->set('appListStatus', 'upcoming');
     $json = $upcoming->viewData('appListJson');
     expect($json)->toContain('… (masqué)')->not->toContain((string) $this->order->passes->last()->fresh()->qr_secret);
 });

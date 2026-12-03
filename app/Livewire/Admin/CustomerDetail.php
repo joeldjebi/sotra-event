@@ -61,9 +61,9 @@ class CustomerDetail extends Component
     #[Url(as: 'vue', except: 'history')]
     public string $appListStatus = 'history';
 
-    /** Réponse regroupée par événement (`group=event`), comme l'accordéon de l'app. */
-    #[Url(as: 'regroupe', except: false)]
-    public bool $appListGrouped = false;
+    /** Réponse regroupée par événement (`group=event`, accordéon de l'app) : affichée par défaut ; décocher pour la liste plate. */
+    #[Url(as: 'regroupe', except: true)]
+    public bool $appListGrouped = true;
 
     public bool $showEdit = false;
 

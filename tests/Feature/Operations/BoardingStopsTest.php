@@ -36,7 +36,7 @@ beforeEach(function () {
 
 function stopPushesTo(Customer $customer): Collection
 {
-    return OutboundMessage::query()->where('channel', 'push')->where('recipient', 'customer:'.$customer->id)->get()
+    return OutboundMessage::query()->where('channel', 'push')->where('recipient', 'customer:'.$customer->id)->orderBy('id')->get()
         ->filter(fn (OutboundMessage $message) => ($message->meta['type'] ?? null) === 'trip_step')->values();
 }
 
