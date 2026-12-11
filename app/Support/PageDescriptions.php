@@ -56,6 +56,7 @@ final class PageDescriptions
         'company.reports' => 'Documents à télécharger pour chaque événement : ventes (Excel), rapport qualité et relevé de reversement (PDF).',
         'company.payouts' => 'Votre prochain reversement (montant et échéance), l\'estimation des événements en vente, l\'historique et les justificatifs.',
         'company.assignments' => 'Tout au même endroit pour un événement : 1. capacité (bus et places par offre), 2. départs générés d\'après les ventes, 3. bus et convoyeur de chaque départ.',
+        'company.conveyors' => 'Une ligne par convoyeur : choisissez son départ aller et son départ retour pour l\'événement. Il voit aussitôt sa mission dans l\'app pro.',
         'company.assignments.fleet' => 'Votre flotte de bus : places, gamme (offre assurée), type de véhicule et équipements. Elle sert aux affectations et à vérifier que les bus demandés pour un événement sont disponibles.',
         'company.depots' => 'Dépôts où stationnent vos bus. Leur position sert à proposer le bus de réserve le plus proche en cas de panne.',
         'company.staff' => 'Chauffeurs, convoyeurs et techniciens. Convoyeurs et techniciens se connectent aux applications avec un mot de passe initial donné ici.',

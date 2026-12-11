@@ -10,6 +10,7 @@
                     </span>
                 @endforeach
             @endif
+            <x-ui.button variant="secondary" :href="route('company.conveyors', ['evenement' => $eventId])" icon="users">Affecter les convoyeurs</x-ui.button>
             <x-ui.button variant="secondary" :href="route('company.assignments.fleet')" icon="bus">Flotte et équipages</x-ui.button>
         </div>
     </div>

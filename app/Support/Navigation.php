@@ -72,6 +72,7 @@ final class Navigation
                 ['Direction de l\'exploitation', [
                     ['Exploitation en direct', 'map', 'company.live', Permission::OperationsView],
                     ['Plan de transport et affectations', 'route', 'company.assignments', Permission::FleetView],
+                    ['Affecter les convoyeurs', 'users', 'company.conveyors', Permission::FleetView],
                     ['Lignes par défaut', 'map-pin', 'company.lines', Permission::OperationsView],
                     ['Flotte et équipages', 'bus', 'company.assignments.fleet', Permission::FleetView],
                     ['Dépôts', 'building', 'company.depots', Permission::FleetView],

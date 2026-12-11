@@ -186,6 +186,7 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::get('reversements/{payout}/justificatif', [PayoutDocumentController::class, 'proof'])->name('payouts.proof');
             });
             LivewirePage::route('affectations', 'assignments', 'company.assignments', 'Plan de transport et affectations', Permission::FleetView);
+            LivewirePage::route('convoyeurs', 'conveyors', 'company.conveyor-assignments', 'Affecter les convoyeurs', Permission::FleetView);
             LivewirePage::route('bus', 'assignments.fleet', 'company.buses-table', 'Flotte', Permission::FleetView);
             LivewirePage::route('depots', 'depots', 'company.depots-table', 'Dépôts', Permission::FleetView);
             LivewirePage::route('personnel', 'staff', 'company.staff-table', 'Chauffeurs & convoyeurs', Permission::StaffView);
