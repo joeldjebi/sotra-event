@@ -286,3 +286,12 @@ it('rattache à chaque bus son convoyeur et son chauffeur habituels, un seul bus
         ->and($bus12->fresh()->driver_id)->toBe($driver->id)
         ->and($bus40->fresh()->driver_id)->toBeNull();
 });
+
+it('prévient que le convoyeur habituel n\'a pas de mission tant que le bus n\'est sur aucun départ', function () {
+    $bus = Bus::factory()->create(['company_id' => $this->company->id, 'number' => '15']);
+    $konan = Staff::factory()->role(StaffRole::Conveyor)->create(['company_id' => $this->company->id, 'first_name' => 'Konan', 'last_name' => 'Yao']);
+
+    Livewire::test(BusesTable::class)
+        ->call('setCrew', $bus->id, 'conveyor_id', (string) $konan->id)
+        ->assertDispatched('notify', fn (string $event, array $params): bool => str_contains($params['message'], 'Aucun départ à venir n\'utilise encore ce bus'));
+});
