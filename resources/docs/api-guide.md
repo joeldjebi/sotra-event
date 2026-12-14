@@ -32,7 +32,7 @@ POST /auth/otp
 {"phone": "0707070707", "audience": "customer"}
 
 → 202
-{"message": "Si ce numéro est autorisé, un code vient d'être envoyé par SMS.", "data": {"expires_in": 300, "resend_in": 60}}
+{"message": "Code envoyé par SMS au 07 07 07 07 07. Il est valable 5 minutes.", "code": "OTP_SENT", "data": {"phone": "07 07 07 07 07", "expires_in": 300, "resend_in": 60}}
 ```
 
 ```http
@@ -282,9 +282,9 @@ Une erreur a toujours un `message` lisible, à afficher tel quel.
 | `ACCOUNT_DISABLED` | 403 | Compte suspendu par ACCES TRANS (connexion et appels refusés) : effacer le jeton, afficher le message et proposer de contacter le service client. Les Pass déjà enregistrés sur le téléphone restent valides au bus. |
 | `INVALID_JSON` | 400 | Corps de la requête mal formé (virgule, guillemet ou accolade) : corriger le JSON envoyé. |
 | `OTP_RESEND_TOO_SOON` | 429 | Un code vient d'être envoyé il y a moins de 60 s : attendre `retry_after` secondes (aussi dans l'en-tête `Retry-After`) avant d'en redemander un. |
-| `OTP_NOT_FOUND` | 422 | Aucun code en cours pour ce numéro. |
-| `OTP_INVALID` | 422 | Code incorrect. |
-| `OTP_EXPIRED` | 422 | Code expiré : en redemander un. |
+| `OTP_NOT_FOUND` | 422 | Aucun code en cours pour ce numéro (jamais demandé ou déjà utilisé) : en redemander un. |
+| `OTP_INVALID` | 422 | Code incorrect : `remaining_attempts` donne les essais restants (0 : en redemander un). |
+| `OTP_EXPIRED` | 422 | Code expiré (valable 5 minutes) : en redemander un. |
 | `OTP_TOO_MANY_ATTEMPTS` | 429 | 5 essais ratés : en redemander un. |
 | `SMS_NOT_SENT` | 503 | L'opérateur SMS a refusé le message : réessayer. |
 | `INVALID_CREDENTIALS` | 401 | Login : numéro ou mot de passe incorrect. Proposer « Mot de passe oublié ». |
@@ -356,3 +356,4 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 02/12/2026 | **Historique des Pass** : `GET /me/passes?status=history` (Pass utilisés, transférés, annulés, remboursés ou d'un événement terminé) et champ `history` dans chaque Pass (`reason`, `reason_label`, heures de scan, `transferred_to`, `transferred_at`). `GET /me/passes` ne renvoie plus que les Pass encore utilisables. `status=past` reste accepté (= `history`). |
 | 13/11/2026 | **Obligatoire** : `POST /orders` exige `accept_terms: true` (CGV et politique de confidentialité) ; liens dans `terms` du détail d'un événement. |
 | 13/11/2026 | Annulation et remboursement (`POST /passes/{pass}/cancel`, champs `cancellation` et `refund`), avis et réclamations, API du service technique, réponse 503 `SMS_NOT_SENT`. |
+| 14/12/2026 | **Messages de connexion explicites** : `POST /auth/otp` répond `code: OTP_SENT` avec un `message` à afficher ; `POST /auth/verify` répond `code: LOGGED_IN` avec un `message` de bienvenue ; `OTP_INVALID` donne `remaining_attempts` (« Code incorrect. Il vous reste 4 essai(s). »). Toujours afficher `message` tel quel. |

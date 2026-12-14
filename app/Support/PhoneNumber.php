@@ -59,6 +59,21 @@ final class PhoneNumber implements Stringable
         return substr($this->e164, 0, 6).str_repeat('*', max(0, strlen($this->e164) - 8)).substr($this->e164, -2);
     }
 
+    /**
+     * Numéro lisible à afficher : 07 58 75 46 62 pour un numéro du pays par défaut, sinon le format international.
+     */
+    public function national(): string
+    {
+        $prefix = '+'.config('eventtrans.default_country_code', '225');
+        $local = substr($this->e164, strlen($prefix));
+
+        if (! str_starts_with($this->e164, $prefix) || strlen($local) !== 10) {
+            return $this->e164;
+        }
+
+        return implode(' ', str_split($local, 2));
+    }
+
     public function equals(self $other): bool
     {
         return $this->e164 === $other->e164;

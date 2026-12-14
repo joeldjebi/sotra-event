@@ -35,6 +35,7 @@ trait IssuesAccessTokens
             isNewAccount: $isNewAccount,
             profileCompleted: $customer->hasCompletedProfile(),
             nextStep: $customer->hasCompletedProfile() ? 'home' : 'complete_profile',
+            firstName: $customer->first_name,
         );
     }
 
@@ -56,6 +57,7 @@ trait IssuesAccessTokens
             isNewAccount: false,
             profileCompleted: true,
             nextStep: 'home',
+            firstName: $staff->first_name,
         );
     }
 
@@ -71,8 +73,13 @@ trait IssuesAccessTokens
         bool $profileCompleted,
         string $nextStep,
         bool $passwordChangeSuggested = false,
+        ?string $firstName = null,
     ): JsonResponse {
         return response()->json([
+            /** Message à afficher après la connexion. */
+            'message' => filled($firstName) ? "Connexion réussie. Bienvenue {$firstName} !" : 'Connexion réussie.',
+            /** `LOGGED_IN` : connexion réussie. */
+            'code' => 'LOGGED_IN',
             'data' => [
                 /** `logged_in` : l'utilisateur est connecté, garder `token`. */
                 'status' => 'logged_in',

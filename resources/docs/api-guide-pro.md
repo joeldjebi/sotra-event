@@ -17,20 +17,26 @@ La compagnie enregistre chaque convoyeur et technicien (nom, prénoms, télépho
 
 | Étape | Appel | À faire |
 |---|---|---|
-| 1. Recevoir le code | `POST /auth/otp` avec `phone`, `audience: "staff"` | Clavier téléphone. Réponse **202** identique que le numéro soit connu ou non (aucun code envoyé à un numéro inconnu ou désactivé). Bouton « Renvoyer » après `resend_in` secondes. |
-| 2. Se connecter | `POST /auth/verify` avec `phone`, `audience: "staff"`, `code`, `device_name` | Clavier numérique, remplissage automatique du code SMS si possible. **422** `OTP_INVALID` / `OTP_EXPIRED` : code faux ou expiré. **403** `ACCOUNT_NOT_ALLOWED` : compte inconnu ou désactivé. |
+| 1. Recevoir le code | `POST /auth/otp` avec `phone`, `audience: "staff"` | Clavier téléphone. **202** `OTP_SENT` : afficher `message` et passer à la saisie du code ; bouton « Renvoyer » après `resend_in` secondes. Refus (aucun SMS) : **404** `STAFF_NOT_FOUND`, **403** `STAFF_DISABLED`, **403** `STAFF_NO_APP_ACCESS` : afficher `message` tel quel. |
+| 2. Se connecter | `POST /auth/verify` avec `phone`, `audience: "staff"`, `code`, `device_name` | Clavier numérique, remplissage automatique du code SMS si possible. **200** `LOGGED_IN` : afficher `message` (« Connexion réussie. Bienvenue Moussa ! »). **422** `OTP_INVALID` (avec `remaining_attempts`), `OTP_EXPIRED`, `OTP_NOT_FOUND` ; **429** `OTP_TOO_MANY_ATTEMPTS` ; mêmes refus de compte qu'à l'étape 1. |
 | Déconnexion | `POST /auth/logout` | Révoque le jeton de l'appareil. |
 
 ```http
 POST /auth/otp
-{"phone": "0700000001", "audience": "staff"}
-→ 202 {"message": "Si ce numéro est autorisé, un code vient d'être envoyé par SMS.", "data": {"expires_in": 300, "resend_in": 60}}
+{"phone": "0758754662", "audience": "staff"}
+→ 202 {"message": "Code envoyé par SMS au 07 58 75 46 62. Il est valable 5 minutes.", "code": "OTP_SENT",
+       "data": {"phone": "07 58 75 46 62", "expires_in": 300, "resend_in": 60}}
+→ 404 {"message": "Ce numéro n'est enregistré par aucune compagnie. Demandez à votre compagnie de vous ajouter (espace compagnie, « Chauffeurs & convoyeurs »).", "code": "STAFF_NOT_FOUND"}
+→ 403 {"message": "Votre compte a été désactivé par votre compagnie. Contactez votre exploitation.", "code": "STAFF_DISABLED"}
+→ 403 {"message": "L'app pro est réservée aux convoyeurs et aux techniciens : votre fonction (chauffeur) n'y a pas accès.", "code": "STAFF_NO_APP_ACCESS"}
 
 POST /auth/verify
-{"phone": "0700000001", "audience": "staff", "code": "482913", "device_name": "PDA TC21-0042"}
+{"phone": "0758754662", "audience": "staff", "code": "482913", "device_name": "PDA TC21-0042"}
+
+→ 422 {"message": "Code incorrect. Il vous reste 4 essai(s).", "code": "OTP_INVALID", "remaining_attempts": 4}
 
 → 200
-{"data": {"status": "logged_in", "token": "312|Kp9…", "token_type": "Bearer", "abilities": ["conveyor"], "next_step": "home",
+{"message": "Connexion réussie. Bienvenue Moussa !", "code": "LOGGED_IN", "data": {"status": "logged_in", "token": "312|Kp9…", "token_type": "Bearer", "abilities": ["conveyor"], "next_step": "home",
   "must_change_password": false, "password_change_suggested": false,
   "is_new_account": false, "profile_completed": true,
   "user": {"type": "staff", "id": 18, "role": "convoyeur", "first_name": "Moussa", "last_name": "Bamba", "short_name": "Moussa B.", "phone": "+2250700000001", "company": {"id": 1, "name": "SOTRA"}}}}
@@ -136,12 +142,14 @@ Une erreur a toujours un `message` lisible, à afficher tel quel.
 |---|---|---|
 | `INVALID_JSON` | 400 | Corps de la requête mal formé (virgule, guillemet ou accolade) : corriger le JSON envoyé. |
 | `OTP_RESEND_TOO_SOON` | 429 | Un code vient d'être envoyé il y a moins de 60 s : attendre `retry_after` secondes (aussi dans l'en-tête `Retry-After`) avant d'en redemander un. |
-| `OTP_NOT_FOUND` | 422 | Aucun code en cours pour ce numéro. |
-| `OTP_INVALID` | 422 | Code incorrect. |
-| `OTP_EXPIRED` | 422 | Code expiré : en redemander un. |
+| `OTP_NOT_FOUND` | 422 | Aucun code en cours pour ce numéro (jamais demandé ou déjà utilisé) : en redemander un. |
+| `OTP_INVALID` | 422 | Code incorrect : `remaining_attempts` donne les essais restants (0 : en redemander un). |
+| `OTP_EXPIRED` | 422 | Code expiré (valable 5 minutes) : en redemander un. |
 | `OTP_TOO_MANY_ATTEMPTS` | 429 | 5 essais ratés : en redemander un. |
 | `SMS_NOT_SENT` | 503 | L'opérateur SMS a refusé le message : réessayer. |
-| `ACCOUNT_NOT_ALLOWED` | 403 | Compte de personnel inactif ou sans accès mobile. |
+| `STAFF_NOT_FOUND` | 404 | Numéro enregistré par aucune compagnie : la compagnie doit d'abord ajouter la personne (aucun SMS envoyé). |
+| `STAFF_DISABLED` | 403 | Compte désactivé par la compagnie (aucun SMS envoyé). |
+| `STAFF_NO_APP_ACCESS` | 403 | Fonction sans accès à l'app pro (chauffeur) (aucun SMS envoyé). |
 | `OTP_LOGIN_REQUIRED` | 403 | Le personnel n'a pas de mot de passe : se connecter par code SMS (`POST /auth/otp` puis `POST /auth/verify`, `audience: staff`). |
 | `DEVICE_BLOCKED` | 403 | Terminal bloqué par l'exploitation : déconnecter l'utilisateur. |
 | `MISSION_NOT_ASSIGNED` | 403 | Mission non affectée à ce convoyeur. |
@@ -172,3 +180,4 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 02/12/2026 | **Manifeste** : nouveau champ `outbound_mission_id` dans chaque Pass (bus réservé à l'aller, `null` sans bus) : un Pass réservé dans un autre bus que celui-ci donne un scan **orange** `autre_bus`, comme en ligne. |
 | 02/12/2026 | **Missions à venir** : sans `date`, `GET /me/missions` renvoie les missions d'aujourd'hui **et des 30 prochains jours** (avant : seulement le jour même). Afficher « Aujourd'hui » puis les jours suivants ; ne télécharger le manifeste qu'à l'approche du départ. La compagnie règle un convoyeur habituel par bus : il est placé automatiquement sur les départs de ce bus. |
 | 14/12/2026 | **Connexion par code SMS uniquement** (convoyeurs et techniciens) : `POST /auth/otp` puis `POST /auth/verify` avec `audience: staff`. **Plus de mot de passe** : `POST /auth/login`, `POST /auth/password` et `POST /auth/password/reset` répondent 403 `OTP_LOGIN_REQUIRED` pour le personnel ; `PASSWORD_LOGIN_REQUIRED` et `PASSWORD_CHANGE_REQUIRED` n'existent plus. La compagnie invite chaque membre par SMS. |
+| 14/12/2026 | **Messages de connexion explicites** : `POST /auth/otp` répond `code: OTP_SENT` avec un `message` à afficher (« Code envoyé par SMS au 07 58 75 46 62… ») ; un numéro refusé ne reçoit plus une réponse 202 neutre mais **404** `STAFF_NOT_FOUND`, **403** `STAFF_DISABLED` ou **403** `STAFF_NO_APP_ACCESS` (remplacent `ACCOUNT_NOT_ALLOWED`). `POST /auth/verify` : `code: LOGGED_IN` et `message` de bienvenue ; `OTP_INVALID` donne `remaining_attempts`. Toujours afficher `message` tel quel. |

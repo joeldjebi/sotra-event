@@ -273,7 +273,7 @@ function loginView(error = null, values = {}, step = 'phone') {
            </form>`
         : `<form data-form="verify" class="space-y-4">
                <input type="hidden" name="phone" value="${escape(values.phone ?? '')}">
-               <p class="text-subheadline text-ink-secondary">Code envoyé par SMS au ${escape(values.phone ?? '')}.</p>
+               <p class="text-subheadline text-ink-secondary">${escape(values.sentMessage ?? `Code envoyé par SMS au ${values.phone ?? ''}.`)}</p>
                ${field('code', 'Code reçu par SMS', 'inputmode="numeric" autocomplete="one-time-code" required autofocus', fieldError(error, 'code'))}
                ${error && !error.errors ? `<p class="text-subheadline text-danger">${escape(error.message)}</p>` : ''}
                <button class="${button} bg-brand text-white">Se connecter</button>
@@ -765,9 +765,9 @@ root.addEventListener('submit', async (event) => {
         switch (form.dataset.form) {
             case 'otp': {
                 try {
-                    await api('/auth/otp', { method: 'POST', body: { phone: data.phone, audience: 'staff' } });
+                    const sent = await api('/auth/otp', { method: 'POST', body: { phone: data.phone, audience: 'staff' } });
                     state.notice = null;
-                    render(loginView(null, data, 'code'));
+                    render(loginView(null, { ...data, sentMessage: sent?.message }, 'code'));
                 } catch (error) {
                     render(loginView(error.network ? new ApiError('Pas de réseau : la connexion demande du réseau.') : error, data));
                 }

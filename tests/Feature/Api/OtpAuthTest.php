@@ -133,24 +133,46 @@ it('connecte le personnel par code SMS, sans mot de passe', function () {
     expect($token)->toBeIn(['OTP_INVALID', 'OTP_NOT_FOUND']);
 });
 
-it('ne connecte ni le personnel désactivé, ni un chauffeur, ni un numéro inconnu', function (Closure $makeStaff) {
+it('dit clairement au personnel pourquoi il ne reçoit pas de code et ne le connecte pas', function (Closure $makeStaff, int $status, string $code, string $message) {
     $makeStaff();
 
-    requestOtp('0700000009', 'staff')->assertStatus(202);
+    requestOtp('0700000009', 'staff')->assertStatus($status)->assertJsonPath('code', $code);
+    expect(requestOtp('0700000009', 'staff')->json('message'))->toContain($message);
     expect(SmsMessage::query()->where('to', '+2250700000009')->exists())->toBeFalse();
-    verifyOtp('0700000009', '123456', 'staff')->assertStatus(422);
+    verifyOtp('0700000009', '123456', 'staff')->assertStatus($status)->assertJsonPath('code', $code);
 })->with([
-    'inactif' => [fn () => Staff::factory()->inactive()->create(['phone' => '+2250700000009'])],
-    'chauffeur' => [fn () => Staff::factory()->role(StaffRole::Driver)->create(['phone' => '+2250700000009'])],
-    'inconnu' => [fn () => null],
+    'inactif' => [fn () => Staff::factory()->inactive()->create(['phone' => '+2250700000009']), 403, 'STAFF_DISABLED', 'désactivé par votre compagnie'],
+    'chauffeur' => [fn () => Staff::factory()->role(StaffRole::Driver)->create(['phone' => '+2250700000009']), 403, 'STAFF_NO_APP_ACCESS', 'réservée aux convoyeurs et aux techniciens'],
+    'inconnu' => [fn () => null, 404, 'STAFF_NOT_FOUND', 'enregistré par aucune compagnie'],
 ]);
+
+it('confirme l\'envoi du code avec un message à afficher', function () {
+    requestOtp('0758754662')
+        ->assertStatus(202)
+        ->assertJsonPath('code', 'OTP_SENT')
+        ->assertJsonPath('message', 'Code envoyé par SMS au 07 58 75 46 62. Il est valable 5 minutes.')
+        ->assertJsonPath('data.phone', '07 58 75 46 62')
+        ->assertJsonPath('data.expires_in', 300)
+        ->assertJsonPath('data.resend_in', 60);
+});
+
+it('indique le nombre d\'essais restants après un code incorrect', function () {
+    requestOtp('0707080839');
+    $bad = lastOtpSentTo('+2250707080839') === '000000' ? '111111' : '000000';
+
+    verifyOtp('0707080839', $bad)
+        ->assertStatus(422)
+        ->assertJsonPath('code', 'OTP_INVALID')
+        ->assertJsonPath('message', 'Code incorrect. Il vous reste 4 essai(s).')
+        ->assertJsonPath('remaining_attempts', 4);
+});
 
 it('refuse un membre désactivé après l\'envoi du code', function () {
     $staff = Staff::factory()->role(StaffRole::Conveyor)->create(['phone' => '+2250700000001']);
     requestOtp('0700000001', 'staff')->assertStatus(202);
     $staff->update(['is_active' => false]);
 
-    verifyOtp('0700000001', lastOtpSentTo('+2250700000001'), 'staff')->assertForbidden()->assertJsonPath('code', 'ACCOUNT_NOT_ALLOWED');
+    verifyOtp('0700000001', lastOtpSentTo('+2250700000001'), 'staff')->assertForbidden()->assertJsonPath('code', 'STAFF_DISABLED');
 });
 
 it('inscrit un nouveau spectateur : code vérifié sans compte, puis informations et connexion automatique', function () {
@@ -251,12 +273,11 @@ it('réserve les informations personnelles au spectateur', function () {
         ->assertForbidden();
 });
 
-it('n\'envoie pas de code au personnel inconnu, inactif ou chauffeur, sans le révéler', function (?Closure $makeStaff) {
+it('n\'envoie pas de code au personnel inconnu, inactif ou chauffeur', function (?Closure $makeStaff) {
     $makeStaff?->__invoke();
 
-    requestOtp('0700000009', 'staff')->assertStatus(202);
-
-    expect(SmsMessage::query()->count())->toBe(0);
+    expect(requestOtp('0700000009', 'staff')->status())->toBeIn([403, 404])
+        ->and(SmsMessage::query()->count())->toBe(0);
 })->with([
     'inconnu' => [null],
     'inactif' => [fn () => Staff::factory()->inactive()->create(['phone' => '+2250700000009'])],

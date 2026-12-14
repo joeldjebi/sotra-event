@@ -14,11 +14,13 @@ beforeEach(function () {
 });
 
 it('ne crée jamais de convoyeur par l\'API : un numéro inconnu est refusé, même avec le code maître', function () {
-    $this->postJson('/api/v1/auth/otp', ['phone' => '0700000077', 'audience' => 'staff'])->assertStatus(202);
+    $this->postJson('/api/v1/auth/otp', ['phone' => '0700000077', 'audience' => 'staff'])
+        ->assertNotFound()
+        ->assertJsonPath('code', 'STAFF_NOT_FOUND');
 
     $this->postJson('/api/v1/auth/verify', ['phone' => '0700000077', 'audience' => 'staff', 'code' => '424242', 'device_name' => 'PDA'])
-        ->assertForbidden()
-        ->assertJsonPath('code', 'ACCOUNT_NOT_ALLOWED');
+        ->assertNotFound()
+        ->assertJsonPath('code', 'STAFF_NOT_FOUND');
 
     expect(Staff::query()->withoutGlobalScopes()->count())->toBe(0);
 });
@@ -28,8 +30,8 @@ it('ne transforme jamais un spectateur en convoyeur', function () {
 
     // Avec « staff », un spectateur sans fiche de personnel est refusé (code maître compris).
     $this->postJson('/api/v1/auth/verify', ['phone' => '0707080839', 'audience' => 'staff', 'code' => '424242', 'device_name' => 'iPhone'])
-        ->assertForbidden()
-        ->assertJsonPath('code', 'ACCOUNT_NOT_ALLOWED');
+        ->assertNotFound()
+        ->assertJsonPath('code', 'STAFF_NOT_FOUND');
 
     // Connecté comme spectateur, son jeton ne donne accès à aucun appel de l'app pro.
     $token = $this->postJson('/api/v1/auth/verify', ['phone' => '0707080839', 'audience' => 'customer', 'code' => '424242', 'device_name' => 'iPhone'])

@@ -94,7 +94,8 @@ class OtpService
         }
 
         // L'échec est levé hors de la transaction pour que l'incrément du compteur d'essais soit conservé.
-        $isValid = DB::transaction(function () use ($phone, $audience, $code): bool {
+        // Renvoie null si le code est bon, sinon le nombre d'essais restants.
+        $remainingAttempts = DB::transaction(function () use ($phone, $audience, $code): ?int {
             $otp = OtpCode::query()
                 ->where('phone', $phone->e164)
                 ->where('audience', $audience)
@@ -104,30 +105,37 @@ class OtpService
                 ->first();
 
             if ($otp === null) {
-                throw new ApiException('Aucun code en cours pour ce numéro. Demandez un nouveau code.', 'OTP_NOT_FOUND');
+                throw new ApiException('Aucun code en cours pour ce numéro (jamais demandé ou déjà utilisé). Demandez un nouveau code.', 'OTP_NOT_FOUND');
             }
 
             if ($otp->isExpired()) {
-                throw new ApiException('Ce code a expiré. Demandez un nouveau code.', 'OTP_EXPIRED');
+                throw new ApiException('Ce code a expiré (il est valable '.(int) config('eventtrans.otp.ttl_minutes').' minutes). Demandez un nouveau code.', 'OTP_EXPIRED');
             }
 
             if ($otp->attempts >= (int) config('eventtrans.otp.max_attempts')) {
-                throw new ApiException('Trop d\'essais. Demandez un nouveau code.', 'OTP_TOO_MANY_ATTEMPTS', 429);
+                throw new ApiException('Trop d\'essais incorrects pour ce code. Demandez un nouveau code.', 'OTP_TOO_MANY_ATTEMPTS', 429);
             }
 
             if (! hash_equals($otp->code_hash, $this->hash($code))) {
                 $otp->increment('attempts');
 
-                return false;
+                return max(0, (int) config('eventtrans.otp.max_attempts') - $otp->attempts);
             }
 
             $otp->update(['consumed_at' => now()]);
 
-            return true;
+            return null;
         });
 
-        if (! $isValid) {
-            throw new ApiException('Code incorrect.', 'OTP_INVALID');
+        if ($remainingAttempts !== null) {
+            throw new ApiException(
+                $remainingAttempts > 0
+                    ? "Code incorrect. Il vous reste {$remainingAttempts} essai(s)."
+                    : 'Code incorrect. Plus aucun essai pour ce code : demandez un nouveau code.',
+                'OTP_INVALID',
+                422,
+                ['remaining_attempts' => $remainingAttempts],
+            );
         }
     }
 

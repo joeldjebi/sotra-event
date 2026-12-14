@@ -141,6 +141,35 @@ it('crée un convoyeur sans mot de passe et lui envoie une invitation par SMS', 
     expect(SmsMessage::query()->where('to', '+2250500000001')->exists())->toBeTrue();
 });
 
+it('permet au convoyeur créé par sa compagnie de recevoir son code SMS et de se connecter', function () {
+    Livewire::test(StaffTable::class)
+        ->call('create')
+        ->set('role', 'convoyeur')
+        ->set('first_name', 'Moussa')
+        ->set('last_name', 'Bamba')
+        ->set('phone', '07 58 75 46 62')
+        ->call('save')
+        ->assertHasNoErrors();
+    $staff = Staff::query()->sole();
+
+    $this->postJson('/api/v1/auth/otp', ['phone' => '0758754662', 'audience' => 'staff'])
+        ->assertStatus(202)
+        ->assertJsonPath('code', 'OTP_SENT')
+        ->assertJsonPath('message', 'Code envoyé par SMS au 07 58 75 46 62. Il est valable 5 minutes.');
+
+    $sms = SmsMessage::query()->where('to', '+2250758754662')->latest('id')->firstOrFail();
+    expect(preg_match('/\b(\d{6})\b/', $sms->body, $matches))->toBe(1);
+
+    $this->postJson('/api/v1/auth/verify', ['phone' => '0758754662', 'audience' => 'staff', 'code' => $matches[1], 'device_name' => 'PDA'])
+        ->assertOk()
+        ->assertJsonPath('code', 'LOGGED_IN')
+        ->assertJsonPath('message', 'Connexion réussie. Bienvenue Moussa !')
+        ->assertJsonPath('data.abilities', ['conveyor'])
+        ->assertJsonPath('data.user.id', $staff->id);
+
+    expect($staff->fresh()->last_login_at)->not->toBeNull();
+});
+
 it('n\'invite pas un chauffeur (pas d\'accès à l\'app pro)', function () {
     Livewire::test(StaffTable::class)
         ->call('create')
