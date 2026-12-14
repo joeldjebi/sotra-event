@@ -80,7 +80,12 @@ class MissionResource extends JsonResource
                 ->pluck('total', 'boarding_stop_id')
             : collect();
 
-        return $stops->map(fn (BoardingStop $stop): array => $stop->toApiArray() + ['waiting' => (int) ($waiting[$stop->id] ?? 0)])->values()->all();
+        // Passage calculé depuis l'heure de ce départ (la compagnie peut la choisir différente de celle du point).
+        $passage = fn (BoardingStop $stop): array => $this->direction === Direction::Outbound
+            ? ['passage_at' => $this->planned_departure_at->copy()->addMinutes($stop->minutes_after_departure)->toIso8601String()]
+            : ['return_passage_at' => $this->planned_departure_at->copy()->addMinutes(max(0, (int) $this->boardingPoint->travel_minutes - $stop->minutes_after_departure))->toIso8601String()];
+
+        return $stops->map(fn (BoardingStop $stop): array => array_merge($stop->toApiArray(), $passage($stop), ['waiting' => (int) ($waiting[$stop->id] ?? 0)]))->values()->all();
     }
 
     /**

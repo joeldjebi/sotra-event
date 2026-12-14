@@ -229,3 +229,24 @@ it('place le convoyeur habituel réglé dans la flotte sur les départs à venir
 
     expect($mission->fresh()->conveyor_id)->toBe($awa->id);
 });
+
+it('décale les départs pas encore commencés quand les horaires du point changent (date de l\'événement modifiée)', function () {
+    departureForm($this)->call('save')->assertHasNoErrors();
+    [$outbound, $return] = Mission::query()->orderBy('direction')->get();
+    $outbound->update(['planned_departure_at' => $outbound->planned_departure_at->copy()->addMinutes(30)]);
+
+    $this->point->update([
+        'departure_at' => $this->point->departure_at->copy()->subDays(1),
+        'return_departure_at' => $this->point->return_departure_at->copy()->subDays(1),
+    ]);
+
+    expect($outbound->fresh()->planned_departure_at->format('Y-m-d H:i'))->toBe('2026-11-14 16:15')
+        ->and($return->fresh()->planned_departure_at->format('Y-m-d H:i'))->toBe('2026-11-14 23:30');
+
+    // Les arrêts du départ suivent l'heure de ce départ.
+    $this->point->stops()->create(['name' => 'Carrefour', 'location' => $this->point->location, 'minutes_after_departure' => 10, 'position' => 1]);
+    app('auth')->forgetGuards();
+    Sanctum::actingAs($this->conveyor, ['conveyor']);
+    $stop = collect($this->getJson('/api/v1/me/missions')->json('data'))->firstWhere('id', $outbound->id)['stops'][0];
+    expect($stop['passage_at'])->toStartWith('2026-11-14T16:25');
+});

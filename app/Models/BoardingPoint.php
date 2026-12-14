@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\Direction;
+use App\Enums\MissionStatus;
 use App\Models\Concerns\Auditable;
 use Clickbar\Magellan\Data\Geometries\Point;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -40,6 +42,30 @@ use Illuminate\Support\Carbon;
 class BoardingPoint extends Model
 {
     use Auditable;
+
+    /**
+     * Les départs pas encore commencés suivent les horaires du point (par exemple quand l'événement change de date) :
+     * ils sont décalés du même écart, en gardant l'heure choisie par la compagnie relativement au point.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (BoardingPoint $point): void {
+            foreach (['departure_at' => Direction::Outbound, 'return_departure_at' => Direction::Return] as $attribute => $direction) {
+                $previous = $point->getOriginal($attribute);
+
+                if (! $point->wasChanged($attribute) || $previous === null) {
+                    continue;
+                }
+
+                $shift = (int) Carbon::parse($previous)->diffInSeconds($point->{$attribute}, false);
+
+                Mission::query()->withoutGlobalScopes()
+                    ->where('boarding_point_id', $point->id)->where('direction', $direction)->where('status', MissionStatus::Planned)
+                    ->get()
+                    ->each(fn (Mission $mission) => $mission->update(['planned_departure_at' => $mission->planned_departure_at->copy()->addSeconds($shift)]));
+            }
+        });
+    }
 
     protected function casts(): array
     {

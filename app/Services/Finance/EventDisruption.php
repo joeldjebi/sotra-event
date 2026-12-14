@@ -9,7 +9,6 @@ use App\Jobs\NotifyPassHolders;
 use App\Models\AuditLog;
 use App\Models\BoardingPoint;
 use App\Models\Event;
-use App\Models\Mission;
 use App\Models\Pass;
 use App\Models\User;
 use Illuminate\Support\Carbon;
@@ -81,6 +80,7 @@ class EventDisruption
                 'doors_open_at' => $event->doors_open_at?->copy()->addMinutes($shift),
             ]);
 
+            // Les départs pas encore commencés suivent les horaires de leur point (BoardingPoint::booted).
             foreach ($event->boardingPoints as $point) {
                 $point->update([
                     'departure_at' => $point->departure_at->copy()->addMinutes($shift),
@@ -91,9 +91,6 @@ class EventDisruption
             foreach ($event->dropZones()->whereNotNull('scheduled_at')->get() as $zone) {
                 $zone->update(['scheduled_at' => $zone->scheduled_at?->copy()->addMinutes($shift)]);
             }
-
-            Mission::query()->withoutGlobalScopes()->where('event_id', $event->id)
-                ->update(['planned_departure_at' => DB::raw("planned_departure_at + interval '{$shift} minutes'")]);
         });
 
         AuditLog::record('event_postponed', $event, [], ['starts_at' => $event->starts_at->toIso8601String(), 'shift_minutes' => $shift]);
