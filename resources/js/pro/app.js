@@ -158,7 +158,7 @@ const ACTIVE = ['planifiee', 'vers_point', 'embarquement', 'en_route'];
 
 async function loadMissions() {
     try {
-        const response = await call('/me/missions');
+        const response = await call('/me/missions?period=upcoming');
         state.missions = response.data;
         await store.set('missions', state.missions);
         await store.set('missions-at', new Date().toISOString());

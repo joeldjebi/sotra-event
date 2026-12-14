@@ -33,27 +33,36 @@ use Illuminate\Support\Carbon;
 class MissionController extends Controller
 {
     /**
-     * Missions du convoyeur : du jour et à venir (30 jours), ou d'une journée avec `date`.
+     * Missions du convoyeur : toutes par défaut, à venir, passées ou d'une journée.
      *
-     * Sans `date` : missions d'aujourd'hui (même terminées) et des 30 prochains jours, par heure de départ. Avec
-     * `date` (`AAAA-MM-JJ`) : missions de ce jour (jusqu'à 6 h le lendemain).
+     * Sans paramètre : **toutes** les missions affectées au convoyeur, celles d'aujourd'hui et à venir d'abord (de la
+     * plus proche à la plus lointaine), puis les passées (de la plus récente à la plus ancienne). `period=upcoming` :
+     * seulement aujourd'hui et à venir ; `period=past` : seulement les jours passés. `date` (`AAAA-MM-JJ`) : missions
+     * de ce jour (jusqu'à 6 h le lendemain).
      */
     public function index(Request $request): AnonymousResourceCollection
     {
-        $request->validate(['date' => ['nullable', 'date']]);
+        $request->validate([
+            'date' => ['nullable', 'date'],
+            /** `all` (défaut), `upcoming` (aujourd'hui et à venir) ou `past` (jours passés). */
+            'period' => ['nullable', 'in:all,upcoming,past'],
+        ]);
+        $today = now()->startOfDay();
         $day = $request->filled('date') ? Carbon::parse($request->string('date')->toString()) : null;
-        [$from, $until] = $day !== null
-            ? [$day->copy()->startOfDay(), $day->copy()->endOfDay()->addHours(6)]
-            : [now()->startOfDay(), now()->addDays(30)->endOfDay()];
+        $period = $request->string('period', 'all')->toString();
 
         $missions = Mission::query()
             ->with(['event.venue', 'boardingPoint.stops', 'bus.depot', 'driver'])
             ->where('conveyor_id', $this->staff($request)->id)
-            ->whereBetween('planned_departure_at', [$from, $until])
+            ->when($day !== null, fn ($query) => $query->whereBetween('planned_departure_at', [$day->copy()->startOfDay(), $day->copy()->endOfDay()->addHours(6)]))
+            ->when($day === null && $period === 'upcoming', fn ($query) => $query->where('planned_departure_at', '>=', $today))
+            ->when($day === null && $period === 'past', fn ($query) => $query->where('planned_departure_at', '<', $today))
             ->orderBy('planned_departure_at')
             ->get();
 
-        return MissionResource::collection($missions);
+        [$upcoming, $past] = $missions->partition(fn (Mission $mission): bool => $mission->planned_departure_at->gte($today));
+
+        return MissionResource::collection($upcoming->concat($past->reverse())->values());
     }
 
     /**

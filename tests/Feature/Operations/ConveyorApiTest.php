@@ -66,6 +66,18 @@ it('liste aussi les missions des jours à venir, et une seule journée avec date
     $this->getJson('/api/v1/me/missions?date='.$this->mission->planned_departure_at->toDateString())->assertJsonPath('data.0.id', $this->mission->id);
 });
 
+it('liste par défaut toutes les missions : à venir d\'abord, puis les passées, et filtre par période', function () {
+    $past = tap($this->mission->replicate(), fn (Mission $copy) => $copy->fill(['sequence' => 90, 'planned_departure_at' => now()->subDays(3)])->save());
+    $later = tap($this->mission->replicate(), fn (Mission $copy) => $copy->fill(['sequence' => 91, 'planned_departure_at' => now()->addDays(60)])->save());
+
+    $upcomingFirst = Mission::query()->whereKey([$this->mission->id, $later->id])->orderBy('planned_departure_at')->pluck('id')->all();
+
+    expect($this->getJson('/api/v1/me/missions')->assertOk()->json('data.*.id'))->toBe([...$upcomingFirst, $past->id])
+        ->and($this->getJson('/api/v1/me/missions?period=upcoming')->json('data.*.id'))->toBe($upcomingFirst)
+        ->and($this->getJson('/api/v1/me/missions?period=past')->json('data.*.id'))->toBe([$past->id]);
+    $this->getJson('/api/v1/me/missions?period=hier')->assertStatus(422);
+});
+
 it('fournit le manifeste pour le contrôle hors ligne', function () {
     $this->getJson("/api/v1/missions/{$this->mission->id}/manifest")
         ->assertOk()
