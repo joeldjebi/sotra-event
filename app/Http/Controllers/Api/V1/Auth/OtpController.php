@@ -30,8 +30,9 @@ class OtpController extends Controller
     /**
      * Register / login OTP — 1. Envoyer le code.
      *
-     * Première étape de l'inscription ou connexion par code (`POST /auth/verify`), de l'inscription avec mot de passe
-     * (`POST /auth/register`) et du mot de passe oublié (`POST /auth/password/reset`).
+     * Première étape de la connexion par code (`POST /auth/verify`) : spectateurs (`audience: customer`) et personnel
+     * de l'app pro (`audience: staff`, convoyeurs et techniciens enregistrés par leur compagnie). Sert aussi à
+     * l'inscription avec mot de passe (`POST /auth/register`) et au mot de passe oublié du spectateur.
      * Réponse identique que le numéro soit connu ou non, pour ne pas révéler les comptes du personnel.
      *
      * @unauthenticated
@@ -65,8 +66,8 @@ class OtpController extends Controller
      *   Garder `registration_token` (valable `registration_expires_in` secondes, une seule fois) → ouvrir l'écran
      *   « Mes informations », puis `POST /auth/register/complete`.
      *
-     * Réservé aux spectateurs : le personnel se connecte avec son mot de passe (`POST /auth/login`),
-     * 403 `PASSWORD_LOGIN_REQUIRED` sinon.
+     * Personnel (convoyeur, technicien) : `audience: staff`, même code SMS, **sans mot de passe** → `status: logged_in`
+     * avec le jeton de l'app pro (capacité `conveyor` ou `tech`). Compte inconnu ou désactivé : 403 `ACCOUNT_NOT_ALLOWED`.
      *
      * @unauthenticated
      */
@@ -75,9 +76,11 @@ class OtpController extends Controller
     {
         $phone = $request->phone();
 
-        // Vérifié avant le code, pour ne pas le consommer.
-        if ($request->audience() !== OtpAudience::Customer) {
-            throw new ApiException('Le personnel se connecte avec son numéro et son mot de passe.', 'PASSWORD_LOGIN_REQUIRED', 403);
+        // Personnel : connexion par code SMS uniquement (aucun mot de passe).
+        if ($request->audience() === OtpAudience::Staff) {
+            $this->otp->verify($phone, OtpAudience::Staff, $request->string('code')->toString());
+
+            return $this->staffToken($this->findStaff($phone), $request->string('device_name')->toString());
         }
 
         $this->otp->verify($phone, OtpAudience::Customer, $request->string('code')->toString());

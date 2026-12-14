@@ -83,7 +83,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::get('payment-methods', [OrderController::class, 'paymentMethods'])->middleware('cache.public')->name('payment-methods');
 
     // App convoyeur (CV-01 à CV-19) : missions, manifeste hors ligne, scans, positions.
-    Route::middleware(['auth:sanctum', 'abilities:'.TokenAbility::Conveyor->value, 'staff.password', 'staff.device'])->group(function () {
+    Route::middleware(['auth:sanctum', 'abilities:'.TokenAbility::Conveyor->value, 'staff.device'])->group(function () {
         Route::get('me/missions', [MissionController::class, 'index'])->name('missions.index');
         Route::get('missions/{mission}/manifest', [MissionController::class, 'manifest'])->name('missions.manifest');
         Route::get('missions/{mission}/boarding', [MissionController::class, 'boarding'])->name('missions.boarding');
@@ -99,7 +99,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     });
 
     // App service technique (ST-01 à ST-16)
-    Route::prefix('tech')->name('tech.')->middleware(['auth:sanctum', 'abilities:'.TokenAbility::Tech->value, 'staff.password', 'staff.device'])->group(function () {
+    Route::prefix('tech')->name('tech.')->middleware(['auth:sanctum', 'abilities:'.TokenAbility::Tech->value, 'staff.device'])->group(function () {
         Route::get('team', [TechController::class, 'team'])->name('team');
         Route::patch('team', [TechController::class, 'updateTeam'])->name('team.update');
         Route::post('position', [TechController::class, 'position'])->middleware('throttle:120,1,position')->name('position');

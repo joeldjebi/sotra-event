@@ -26,7 +26,7 @@ it('liste les spectateurs avec leur mode de connexion, sans les comptes supprim�
 it('liste les convoyeurs et techniciens de toutes les compagnies, sans les chauffeurs', function () {
     $sotra = Company::factory()->create(['name' => 'SOTRA']);
     $other = Company::factory()->create(['name' => 'Autre transporteur']);
-    Staff::factory()->for($sotra)->role(StaffRole::Conveyor)->create(['first_name' => 'Moussa', 'last_name' => 'Bamba', 'password' => 'Initial2026', 'must_change_password' => true]);
+    Staff::factory()->for($sotra)->role(StaffRole::Conveyor)->create(['first_name' => 'Moussa', 'last_name' => 'Bamba', 'last_login_at' => now()->subDay()]);
     Staff::factory()->for($other)->role(StaffRole::Technician)->create(['first_name' => 'Ali', 'last_name' => 'Traoré']);
     Staff::factory()->for($sotra)->role(StaffRole::Driver)->create(['first_name' => 'Koffi', 'last_name' => 'Chauffeur']);
 
@@ -34,7 +34,7 @@ it('liste les convoyeurs et techniciens de toutes les compagnies, sans les chauf
 
     Livewire::test(MobileUsersTable::class)
         ->set('tab', 'personnel')
-        ->assertSee(['Moussa Bamba', 'Mot de passe initial', 'Ali Traoré', 'Sans mot de passe'])
+        ->assertSee(['Moussa Bamba', 'Actif', 'Ali Traoré', 'Jamais connecté'])
         ->assertDontSee('Koffi Chauffeur')
         ->set('company', (string) $sotra->id)
         ->assertSee('Moussa Bamba')

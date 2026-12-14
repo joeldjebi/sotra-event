@@ -31,18 +31,18 @@ class PasswordController extends Controller
     /**
      * Login avec mot de passe.
      *
-     * Même réponse que le numéro soit inconnu ou le mot de passe faux (401 `INVALID_CREDENTIALS`).
-     * Un compte créé avant les mots de passe n'en a pas encore : passer par « Mot de passe oublié ».
+     * Spectateurs seulement. Même réponse que le numéro soit inconnu ou le mot de passe faux (401
+     * `INVALID_CREDENTIALS`). Un compte créé avant les mots de passe n'en a pas encore : passer par « Mot de passe
+     * oublié ». Personnel de l'app pro : 403 `OTP_LOGIN_REQUIRED` (connexion par code SMS).
      *
      * @unauthenticated
      */
     public function login(LoginRequest $request): JsonResponse
     {
+        $this->rejectStaff($request->audience());
         $phone = $request->phone();
         $password = $request->string('password')->toString();
-        $account = $request->audience() === OtpAudience::Customer
-            ? Customer::query()->where('phone', $phone->e164)->whereNull('anonymized_at')->first()
-            : $this->findStaff($phone);
+        $account = Customer::query()->where('phone', $phone->e164)->whereNull('anonymized_at')->first();
 
         // Hachage fait même sans compte, pour un temps de réponse identique.
         $hash = $account->password ?? Hash::make('compte-inexistant');
@@ -51,9 +51,7 @@ class PasswordController extends Controller
             throw new ApiException('Numéro ou mot de passe incorrect.', 'INVALID_CREDENTIALS', 401);
         }
 
-        return $account instanceof Customer
-            ? $this->customerToken($account, $request->string('device_name')->toString())
-            : $this->staffToken($account, $request->string('device_name')->toString());
+        return $this->customerToken($account, $request->string('device_name')->toString());
     }
 
     /**
@@ -87,51 +85,40 @@ class PasswordController extends Controller
     /**
      * Mot de passe oublié.
      *
-     * Après `POST /auth/otp` avec la même `audience`. Les autres appareils sont déconnectés et l'utilisateur
-     * est connecté sur celui-ci. Sert aussi au premier mot de passe d'un compte créé avant les mots de passe.
+     * Spectateurs : après `POST /auth/otp` (audience `customer`). Les autres appareils sont déconnectés et le
+     * spectateur est connecté sur celui-ci. Sert aussi au premier mot de passe d'un compte créé avant les mots de passe.
      *
      * @unauthenticated
      */
     public function reset(SetPasswordRequest $request): JsonResponse
     {
+        $this->rejectStaff($request->audience());
         $phone = $request->phone();
         $this->otp->verify($phone, $request->audience(), $request->string('code')->toString());
         $password = $request->string('password')->toString();
         $deviceName = $request->string('device_name')->toString();
 
-        if ($request->audience() === OtpAudience::Customer) {
-            $customer = Customer::query()->firstOrCreate(['phone' => $phone->e164]);
+        $customer = Customer::query()->firstOrCreate(['phone' => $phone->e164]);
 
-            DB::transaction(function () use ($customer, $password): void {
-                $customer->tokens()->delete();
-                $customer->forceFill(['password' => $password])->save();
-            });
+        DB::transaction(function () use ($customer, $password): void {
+            $customer->tokens()->delete();
+            $customer->forceFill(['password' => $password])->save();
+        });
 
-            return $this->customerToken($customer, $deviceName);
-        }
-
-        $staff = $this->findStaff($phone);
-
-        if ($staff !== null && $staff->canSignIn()) {
-            DB::transaction(function () use ($staff, $password): void {
-                $staff->tokens()->delete();
-                $staff->forceFill(['password' => $password, 'must_change_password' => false, 'password_change_suggested' => false])->save();
-            });
-        }
-
-        return $this->staffToken($staff, $deviceName);
+        return $this->customerToken($customer, $deviceName);
     }
 
     /**
      * Changer son mot de passe.
      *
-     * Personnel : nouveau mot de passe de exactement 8 chiffres ; à proposer à la première connexion
-     * (`password_change_suggested`), sans l'imposer. Les autres appareils sont déconnectés ; celui-ci garde son jeton.
+     * Spectateurs seulement (le personnel n'a pas de mot de passe : 403 `OTP_LOGIN_REQUIRED`). Les autres appareils
+     * sont déconnectés ; celui-ci garde son jeton.
      */
     public function change(ChangePasswordRequest $request): JsonResponse
     {
         $account = $request->user('sanctum');
         abort_unless($account instanceof Customer || $account instanceof Staff, 403);
+        $this->rejectStaff($account instanceof Staff ? OtpAudience::Staff : OtpAudience::Customer);
 
         if ($account->password === null || ! Hash::check($request->string('current_password')->toString(), $account->password)) {
             throw new ApiException('Le mot de passe actuel est incorrect.', 'INVALID_CURRENT_PASSWORD', 422);
@@ -141,12 +128,19 @@ class PasswordController extends Controller
 
         DB::transaction(function () use ($account, $request, $currentTokenId): void {
             $account->tokens()->whereKeyNot($currentTokenId)->delete();
-            $account->forceFill(array_merge(
-                ['password' => $request->string('password')->toString()],
-                $account instanceof Staff ? ['must_change_password' => false, 'password_change_suggested' => false] : [],
-            ))->save();
+            $account->forceFill(['password' => $request->string('password')->toString()])->save();
         });
 
         return response()->json(['message' => 'Mot de passe modifié.']);
+    }
+
+    /**
+     * Le personnel de l'app pro se connecte uniquement par code SMS : pas de mot de passe.
+     */
+    private function rejectStaff(OtpAudience $audience): void
+    {
+        if ($audience === OtpAudience::Staff) {
+            throw new ApiException('Le personnel se connecte avec le code reçu par SMS : POST /auth/otp puis POST /auth/verify (audience staff).', 'OTP_LOGIN_REQUIRED', 403);
+        }
     }
 }

@@ -5,7 +5,6 @@ use App\Http\Middleware\EnsureCustomerIsActive;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsurePromoterApproved;
 use App\Http\Middleware\EnsureSpace;
-use App\Http\Middleware\EnsureStaffPasswordChanged;
 use App\Http\Middleware\EnsureTwoFactorEnrolled;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\RejectInvalidJson;
@@ -44,7 +43,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureUserIsActive::class,
             'customer.active' => EnsureCustomerIsActive::class,
             'staff.device' => ResolveStaffDevice::class,
-            'staff.password' => EnsureStaffPasswordChanged::class,
             'cache.public' => CachePublicResponse::class,
         ]);
 

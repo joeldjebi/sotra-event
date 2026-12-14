@@ -52,10 +52,8 @@
                     <td>
                         @if (! $member->is_active)
                             <x-ui.badge>Désactivé</x-ui.badge>
-                        @elseif ($member->password === null)
-                            <x-ui.badge tone="warning">Sans mot de passe</x-ui.badge>
-                        @elseif ($member->must_change_password || $member->password_change_suggested)
-                            <x-ui.badge>Mot de passe initial</x-ui.badge>
+                        @elseif ($member->last_login_at === null)
+                            <x-ui.badge tone="warning">Jamais connecté</x-ui.badge>
                         @else
                             <x-ui.badge tone="success">Actif</x-ui.badge>
                         @endif
@@ -75,6 +73,6 @@
                 <x-slot:footer>{{ $staff->links() }}</x-slot:footer>
             @endif
         </x-ui.table>
-        <p class="mt-3 text-[13px] text-ink-secondary">Les mots de passe du personnel sont donnés par l'exploitation de chaque compagnie (Chauffeurs & convoyeurs).</p>
+        <p class="mt-3 text-[13px] text-ink-secondary">Le personnel se connecte à l'app pro par code SMS, sans mot de passe ; chaque compagnie l'enregistre et l'invite (Chauffeurs & convoyeurs).</p>
     @endif
 </div>

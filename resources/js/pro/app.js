@@ -111,7 +111,6 @@ async function saveSession(data) {
     state.session = {
         token: data.token,
         user: data.user,
-        mustChange: !!data.must_change_password,
     };
     setToken(data.token);
     await store.set('session', state.session);
@@ -148,19 +147,9 @@ configure({
     },
 });
 
-/** Appel API de l'app : le changement de mot de passe obligatoire renvoie vers son écran. */
+/** Appel API de l'app. */
 async function call(path, options) {
-    try {
-        return await api(path, options);
-    } catch (error) {
-        if (error.code === 'PASSWORD_CHANGE_REQUIRED' && state.session) {
-            state.session.mustChange = true;
-            await store.set('session', state.session);
-            location.hash = '#/mot-de-passe';
-        }
-
-        throw error;
-    }
+    return api(path, options);
 }
 
 // ------------------------------------------------------------------ Missions et manifestes
@@ -275,7 +264,22 @@ sync.onChange(async (event) => {
 
 // ------------------------------------------------------------------ Écrans
 
-function loginView(error = null, values = {}) {
+function loginView(error = null, values = {}, step = 'phone') {
+    const form = step === 'phone'
+        ? `<form data-form="otp" class="space-y-4">
+               ${field('phone', 'Numéro de téléphone', `type="tel" inputmode="tel" autocomplete="tel" required value="${escape(values.phone ?? '')}"`, fieldError(error, 'phone'))}
+               ${error && !error.errors ? `<p class="text-subheadline text-danger">${escape(error.message)}</p>` : ''}
+               <button class="${button} bg-brand text-white">Recevoir le code par SMS</button>
+           </form>`
+        : `<form data-form="verify" class="space-y-4">
+               <input type="hidden" name="phone" value="${escape(values.phone ?? '')}">
+               <p class="text-subheadline text-ink-secondary">Code envoyé par SMS au ${escape(values.phone ?? '')}.</p>
+               ${field('code', 'Code reçu par SMS', 'inputmode="numeric" autocomplete="one-time-code" required autofocus', fieldError(error, 'code'))}
+               ${error && !error.errors ? `<p class="text-subheadline text-danger">${escape(error.message)}</p>` : ''}
+               <button class="${button} bg-brand text-white">Se connecter</button>
+               <button type="button" data-action="login-restart" class="${button} bg-fill text-ink">Changer de numéro ou renvoyer le code</button>
+           </form>`;
+
     return `
         <main class="flex min-h-dvh flex-col justify-center px-6 py-10">
             <div class="mb-8 text-center">
@@ -284,57 +288,9 @@ function loginView(error = null, values = {}) {
                 <p class="mt-1 text-subheadline text-ink-secondary">App convoyeur</p>
             </div>
             ${state.notice ? `<p class="mb-4 rounded-xl bg-danger-soft px-4 py-3 text-subheadline text-danger">${escape(state.notice.text)}</p>` : ''}
-            <form data-form="login" class="space-y-4">
-                ${field('phone', 'Numéro de téléphone', `type="tel" inputmode="tel" autocomplete="username" required value="${escape(values.phone ?? '')}"`, error?.errors?.phone?.[0])}
-                ${field('password', 'Mot de passe (8 chiffres)', 'type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" autocomplete="current-password" required')}
-                ${error && !error.errors ? `<p class="text-subheadline text-danger">${escape(error.message)}</p>` : ''}
-                <button class="${button} bg-brand text-white">Se connecter</button>
-            </form>
-            <a href="#/oubli" class="mt-6 block text-center text-subheadline font-medium text-brand-text">Mot de passe oublié</a>
-            <p class="mt-10 text-center text-footnote text-ink-tertiary">Identifiant et mot de passe envoyés par SMS par votre compagnie.</p>
+            ${form}
+            <p class="mt-10 text-center text-footnote text-ink-tertiary">Connectez-vous avec le numéro enregistré par votre compagnie : un code vous est envoyé par SMS. Pas de mot de passe.</p>
         </main>`;
-}
-
-function forgotView(step = 'phone', error = null, phone = '') {
-    const body = step === 'phone'
-        ? `<form data-form="otp" class="space-y-4">
-               <p class="text-subheadline text-ink-secondary">Un code vous est envoyé par SMS.</p>
-               ${field('phone', 'Numéro de téléphone', `type="tel" inputmode="tel" required value="${escape(phone)}"`, fieldError(error, 'phone'))}
-               ${error && !error.errors ? `<p class="text-subheadline text-danger">${escape(error.message)}</p>` : ''}
-               <button class="${button} bg-brand text-white">Recevoir le code</button>
-           </form>`
-        : `<form data-form="reset" class="space-y-4">
-               <input type="hidden" name="phone" value="${escape(phone)}">
-               <p class="text-subheadline text-ink-secondary">Code envoyé au ${escape(phone)}.</p>
-               ${field('code', 'Code reçu par SMS', 'inputmode="numeric" autocomplete="one-time-code" required', fieldError(error, 'code'))}
-               ${field('password', 'Nouveau mot de passe (8 chiffres)', 'type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required', fieldError(error, 'password'))}
-               ${field('password_confirmation', 'Confirmer le mot de passe', 'type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required')}
-               ${error && !error.errors ? `<p class="text-subheadline text-danger">${escape(error.message)}</p>` : ''}
-               <button class="${button} bg-brand text-white">Valider et me connecter</button>
-           </form>`;
-
-    return layout('Mot de passe oublié', body, { back: '#/connexion' });
-}
-
-function passwordView(error = null) {
-    const forced = state.session?.mustChange;
-    const suggested = location.hash.includes('premiere');
-
-    return layout('Mon mot de passe', `
-        <div class="${card} space-y-1">
-            <p class="text-headline">${forced ? 'Choisissez votre mot de passe' : suggested ? 'Personnalisez votre mot de passe' : 'Changer de mot de passe'}</p>
-            <p class="text-subheadline text-ink-secondary">${forced
-                ? 'Obligatoire avant d\'utiliser l\'app.'
-                : 'Facultatif. 8 chiffres, pas une suite évidente (12345678, 11111111). Vos autres appareils seront déconnectés.'}</p>
-        </div>
-        <form data-form="password" class="space-y-4">
-            ${field('current_password', 'Mot de passe actuel', 'type="password" inputmode="numeric" maxlength="8" required', fieldError(error, 'current_password'))}
-            ${field('password', 'Nouveau mot de passe (8 chiffres)', 'type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required', fieldError(error, 'password'))}
-            ${field('password_confirmation', 'Confirmer', 'type="password" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" required')}
-            ${error && !error.errors ? `<p class="text-subheadline text-danger">${escape(error.message)}</p>` : ''}
-            <button class="${button} bg-brand text-white">Enregistrer</button>
-            ${forced ? '' : `<a href="#/" class="${button} bg-fill text-ink">Plus tard</a>`}
-        </form>`, { back: forced ? null : '#/compte' });
 }
 
 function statusPill(mission) {
@@ -678,7 +634,6 @@ function accountView() {
             <p class="text-headline">${escape(`${user.first_name ?? ''} ${user.last_name ?? ''}`)}</p>
             <p class="text-subheadline text-ink-secondary">${escape(user.phone)} · ${escape(user.company?.name ?? '')}</p>
         </div>
-        <a href="#/mot-de-passe" class="${button} bg-fill text-ink">Changer mon mot de passe</a>
         <button data-action="sync" class="${button} bg-fill text-ink" ${state.online ? '' : 'disabled'}>Envoyer maintenant (${state.pending} scan(s) en attente)</button>
         <button data-action="logout" class="${button} border border-danger/40 text-danger">Se déconnecter</button>
         <p class="text-center text-caption text-ink-tertiary">Version web ${escape(config.version)} · terminal ${escape(deviceSerial())}</p>`, { back: '#/' });
@@ -706,24 +661,12 @@ async function route() {
     stopScanner();
 
     if (!state.session) {
-        if (hash.startsWith('#/oubli')) {
-            render(forgotView());
-        } else {
-            render(loginView());
-        }
+        render(loginView());
 
         return;
     }
 
-    if (state.session.mustChange && !hash.startsWith('#/mot-de-passe')) {
-        location.hash = '#/mot-de-passe';
-
-        return;
-    }
-
-    if (hash.startsWith('#/mot-de-passe')) {
-        render(passwordView());
-    } else if (hash.startsWith('#/compte')) {
+    if (hash.startsWith('#/compte')) {
         render(accountView());
     } else if (hash.startsWith('#/mission/') || hash.startsWith('#/scan/') || hash.startsWith('#/panne/')) {
         const mission = missionFrom(hash);
@@ -769,7 +712,7 @@ async function route() {
 async function refreshView() {
     const hash = location.hash || '#/';
 
-    if (!state.session || hash.startsWith('#/scan/') || hash.startsWith('#/panne/') || hash.startsWith('#/mot-de-passe') || hash.startsWith('#/oubli')) {
+    if (!state.session || hash.startsWith('#/scan/') || hash.startsWith('#/panne/')) {
         updateLiveBits();
 
         return;
@@ -820,11 +763,22 @@ root.addEventListener('submit', async (event) => {
 
     try {
         switch (form.dataset.form) {
-            case 'login': {
+            case 'otp': {
                 try {
-                    const response = await api('/auth/login', {
+                    await api('/auth/otp', { method: 'POST', body: { phone: data.phone, audience: 'staff' } });
+                    state.notice = null;
+                    render(loginView(null, data, 'code'));
+                } catch (error) {
+                    render(loginView(error.network ? new ApiError('Pas de réseau : la connexion demande du réseau.') : error, data));
+                }
+
+                break;
+            }
+            case 'verify': {
+                try {
+                    const response = await api('/auth/verify', {
                         method: 'POST',
-                        body: { phone: data.phone, password: data.password, audience: 'staff', device_name: `Navigateur web · ${deviceSerial()}` },
+                        body: { phone: data.phone, code: data.code, audience: 'staff', device_name: `Navigateur web · ${deviceSerial()}` },
                     });
 
                     if (!response.data.abilities.includes('conveyor')) {
@@ -838,57 +792,9 @@ root.addEventListener('submit', async (event) => {
 
                     await saveSession(response.data);
                     state.notice = null;
-                    await afterLogin(response.data.password_change_suggested ? '#/mot-de-passe/premiere' : '#/');
-                } catch (error) {
-                    render(loginView(error.network ? new ApiError('Pas de réseau : la connexion demande du réseau.') : error, data));
-                }
-
-                break;
-            }
-            case 'otp': {
-                try {
-                    await api('/auth/otp', { method: 'POST', body: { phone: data.phone, audience: 'staff' } });
-                    render(forgotView('code', null, data.phone));
-                } catch (error) {
-                    render(forgotView('phone', error, data.phone));
-                }
-
-                break;
-            }
-            case 'reset': {
-                try {
-                    const response = await api('/auth/password/reset', {
-                        method: 'POST',
-                        body: { ...data, audience: 'staff', device_name: `Navigateur web · ${deviceSerial()}` },
-                    });
-
-                    if (!response.data.abilities.includes('conveyor')) {
-                        render(forgotView('code', new ApiError('La version web est réservée aux convoyeurs.'), data.phone));
-
-                        return;
-                    }
-
-                    await saveSession(response.data);
-                    notify('Mot de passe enregistré.');
                     await afterLogin('#/');
                 } catch (error) {
-                    render(forgotView('code', error, data.phone));
-                }
-
-                break;
-            }
-            case 'password': {
-                try {
-                    await call('/auth/password', { method: 'POST', body: data });
-                    state.session.mustChange = false;
-                    await store.set('session', state.session);
-                    notify('Mot de passe modifié.');
-                    location.hash = '#/';
-                    await loadMissions().catch(() => null);
-                    prepareOffline();
-                    route();
-                } catch (error) {
-                    render(passwordView(error.network ? new ApiError('Pas de réseau : réessayez avec du réseau.') : error));
+                    render(loginView(error.network ? new ApiError('Pas de réseau : la connexion demande du réseau.') : error, data, 'code'));
                 }
 
                 break;
@@ -959,6 +865,12 @@ root.addEventListener('click', async (event) => {
     target.disabled = true;
 
     try {
+        if (action === 'login-restart') {
+            render(loginView(null, { phone: root.querySelector('[name=phone]')?.value ?? '' }));
+
+            return;
+        }
+
         if (action === 'refresh') {
             await loadMissions();
             await sync.flushAll();
@@ -1089,10 +1001,7 @@ setInterval(() => state.session && prepareOffline(), 10 * 60 * 1000);
         refreshView();
         prepareOffline();
     } else {
-        if (!location.hash.startsWith('#/oubli')) {
-            location.hash = '#/connexion';
-        }
-
+        location.hash = '#/connexion';
         route();
     }
 })();

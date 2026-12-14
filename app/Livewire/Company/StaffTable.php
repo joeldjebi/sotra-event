@@ -15,7 +15,6 @@ use App\Models\Staff;
 use App\Models\TechTeam;
 use App\Rules\ValidPhoneNumber;
 use App\Support\PhoneNumber;
-use App\Support\StaffPassword;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Livewire\Attributes\Url;
@@ -24,9 +23,9 @@ use Livewire\Component;
 /**
  * Espace compagnie · Exploitation · Chauffeurs & convoyeurs (et techniciens).
  *
- * Convoyeurs et techniciens se connectent à l'app pro avec leur téléphone et un mot de passe de 8 chiffres fixé
- * ici par la compagnie (saisi ou généré). Les accès leur sont envoyés par SMS ; le changer à la première connexion
- * leur est proposé, sans être imposé. Le mot de passe est masqué dans le journal des SMS.
+ * Convoyeurs et techniciens se connectent à l'app pro avec leur seul numéro de téléphone : un code leur est envoyé
+ * par SMS à chaque connexion, sans mot de passe. À l'enregistrement, ils reçoivent un SMS d'invitation (bouton
+ * « Renvoyer l'invitation » ensuite) ; désactivés, ils sont déconnectés et ne reçoivent plus de code.
  */
 class StaffTable extends Component
 {
@@ -49,15 +48,7 @@ class StaffTable extends Component
 
     public bool $is_active = true;
 
-    /** Mot de passe de l'app pro (8 chiffres) : obligatoire à la création, vide à la modification pour le garder. */
-    public string $password = '';
-
-    /** Feuille « Nouveau mot de passe » d'un membre existant. */
-    public bool $showPassword = false;
-
-    public ?int $passwordStaffId = null;
-
-    /** @var array{name: string, phone: string, password: string|null, sms_sent: bool}|null accès envoyés ; mot de passe affiché seulement si le SMS n'est pas parti */
+    /** @var array{name: string, phone: string, sms_sent: bool}|null dernière invitation envoyée (bandeau de confirmation) */
     public ?array $issuedCredentials = null;
 
     private SmsSender $sms;
@@ -108,7 +99,7 @@ class StaffTable extends Component
     public function create(): void
     {
         $this->authorizeManage();
-        $this->reset(['role', 'first_name', 'last_name', 'phone', 'employee_number', 'tech_team_id', 'is_active', 'editingId', 'password']);
+        $this->reset(['role', 'first_name', 'last_name', 'phone', 'employee_number', 'tech_team_id', 'is_active', 'editingId']);
         $this->resetValidation();
         $this->showForm = true;
     }
@@ -126,7 +117,6 @@ class StaffTable extends Component
         $this->employee_number = (string) $staff->employee_number;
         $this->tech_team_id = $staff->tech_team_id;
         $this->is_active = $staff->is_active;
-        $this->password = '';
         $this->showForm = true;
     }
 
@@ -143,8 +133,7 @@ class StaffTable extends Component
             'employee_number' => ['nullable', 'string', 'max:40', Rule::unique('staff', 'employee_number')->where('company_id', $companyId)->ignore($this->editingId)],
             'tech_team_id' => ['nullable', Rule::exists('tech_teams', 'id')->where('company_id', $companyId)],
             'is_active' => ['boolean'],
-            'password' => $this->passwordRules(),
-        ], attributes: ['role' => 'fonction', 'first_name' => 'prénom', 'last_name' => 'nom', 'employee_number' => 'matricule', 'tech_team_id' => 'équipe', 'password' => 'mot de passe']);
+        ], attributes: ['role' => 'fonction', 'first_name' => 'prénom', 'last_name' => 'nom', 'employee_number' => 'matricule', 'tech_team_id' => 'équipe']);
 
         $phone = PhoneNumber::parse($this->phone)->e164;
 
@@ -158,6 +147,8 @@ class StaffTable extends Component
 
             return;
         }
+
+        $previousPhone = $this->editingId !== null ? Staff::query()->find($this->editingId)?->phone : null;
 
         $staff = Staff::query()->updateOrCreate(['id' => $this->editingId], [
             'role' => $this->role,
@@ -173,50 +164,25 @@ class StaffTable extends Component
             $staff->tokens()->delete();
         }
 
-        if ($staff->canSignIn() && $this->password !== '') {
-            $this->issuePassword($staff, $this->password);
+        // Invitation : à la création d'un membre qui se connecte à l'app pro, ou quand son numéro change.
+        if ($staff->canSignIn() && ($staff->wasRecentlyCreated || $previousPhone !== $staff->phone)) {
+            $this->invite($staff);
         }
 
-        $this->password = '';
         $this->showForm = false;
         $this->notify($this->editingId ? "{$staff->fullName()} mis à jour." : "{$staff->fullName()} ajouté.");
     }
 
     /**
-     * Mot de passe proposé (8 chiffres), modifiable avant l'enregistrement.
+     * Renvoie le SMS d'invitation (nouveau téléphone, application à réinstaller, membre importé par Excel).
      */
-    public function generatePassword(): void
-    {
-        $this->password = StaffPassword::generate();
-        $this->resetValidation('password');
-    }
-
-    /**
-     * Nouveau mot de passe (oubli, import Excel, compte sans mot de passe) : saisi ou généré par la compagnie.
-     */
-    public function changePassword(int $staffId): void
+    public function resendInvitation(int $staffId): void
     {
         $this->authorizeManage();
         $staff = Staff::query()->findOrFail($staffId);
         abort_unless($staff->canSignIn(), 400);
 
-        $this->passwordStaffId = $staff->id;
-        $this->password = '';
-        $this->resetValidation();
-        $this->showPassword = true;
-    }
-
-    public function savePassword(): void
-    {
-        $this->authorizeManage();
-        $staff = Staff::query()->findOrFail($this->passwordStaffId);
-        abort_unless($staff->canSignIn(), 400);
-
-        $this->validate(['password' => ['required', 'string', ...StaffPassword::rules()]], attributes: ['password' => 'mot de passe']);
-
-        $this->issuePassword($staff, $this->password);
-        $this->reset(['showPassword', 'passwordStaffId', 'password']);
-        $this->notify("Nouveau mot de passe pour {$staff->fullName()} : ses appareils sont déconnectés.");
+        $this->invite($staff);
     }
 
     public function dismissCredentials(): void
@@ -225,45 +191,22 @@ class StaffTable extends Component
     }
 
     /**
-     * Obligatoire pour créer un convoyeur ou un technicien actif ; facultatif en modification (vide : inchangé ;
-     * un compte sans mot de passe en reçoit un par le bouton « Mot de passe »).
-     *
-     * @return list<mixed>
+     * SMS d'invitation : se connecter à l'app pro avec ce numéro, un code arrivera par SMS. Aucun mot de passe.
      */
-    private function passwordRules(): array
+    private function invite(Staff $staff): void
     {
-        $role = StaffRole::tryFrom($this->role);
-
-        if ($role === null || ! $role->canSignIn()) {
-            return ['nullable'];
-        }
-
-        return [$this->editingId === null && $this->is_active ? 'required' : 'nullable', 'string', ...StaffPassword::rules()];
-    }
-
-    /**
-     * Enregistre le mot de passe, déconnecte les appareils et envoie les accès par SMS (mot de passe ensuite masqué
-     * dans le journal des SMS). Si le SMS ne part pas, les accès s'affichent une fois à l'écran.
-     */
-    private function issuePassword(Staff $staff, string $password): void
-    {
-        $staff->tokens()->delete();
-        $staff->forceFill(['password' => $password, 'must_change_password' => false, 'password_change_suggested' => true])->save();
-        AuditLog::record('staff_password_issued', $staff);
-
         $sms = $this->sms->send(PhoneNumber::parse($staff->phone), sprintf(
-            'ACCES TRANS Pro : bonjour %s, votre accès %s est prêt. Identifiant : votre numéro %s. Mot de passe : %s. Vous pourrez le changer dans l\'application.',
+            'ACCES TRANS Pro : bonjour %s, vous êtes inscrit comme %s. Connectez-vous à l\'application ACCES TRANS Pro (ou sur %s/pro) avec votre numéro %s : un code vous sera envoyé par SMS.',
             $staff->first_name,
             mb_strtolower($staff->role->label()),
+            preg_replace('#^https?://#', '', rtrim((string) config('app.url'), '/')),
             preg_replace('/^\+225/', '', $staff->phone),
-            $password,
         ));
-        $sms->forceFill(['body' => str_replace($password, str_repeat('•', StaffPassword::LENGTH), $sms->body)])->save();
+        AuditLog::record('staff_invited', $staff);
 
         $this->issuedCredentials = [
             'name' => $staff->fullName(),
             'phone' => $staff->phone,
-            'password' => $sms->failed() ? $password : null,
             'sms_sent' => ! $sms->failed(),
         ];
     }

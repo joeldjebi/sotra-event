@@ -52,11 +52,10 @@ trait IssuesAccessTokens
             $staff->createToken($deviceName, [$ability->value])->plainTextToken,
             [$ability->value],
             new StaffResource($staff->load('company')),
-            mustChangePassword: $staff->must_change_password,
+            mustChangePassword: false,
             isNewAccount: false,
             profileCompleted: true,
-            nextStep: $staff->must_change_password ? 'change_password' : 'home',
-            passwordChangeSuggested: $staff->password_change_suggested,
+            nextStep: 'home',
         );
     }
 
@@ -84,7 +83,7 @@ trait IssuesAccessTokens
                 'is_new_account' => $isNewAccount,
                 'profile_completed' => $profileCompleted,
                 'must_change_password' => $mustChangePassword,
-                /** Personnel : mot de passe reçu par SMS de la compagnie ; proposer de le changer (facultatif, « Plus tard »). */
+                /** Toujours `false` : le personnel se connecte par code SMS, sans mot de passe (champ conservé pour compatibilité). */
                 'password_change_suggested' => $passwordChangeSuggested,
                 'user' => $user,
             ],

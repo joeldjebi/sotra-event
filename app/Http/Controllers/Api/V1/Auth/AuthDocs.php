@@ -8,7 +8,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
  */
 final class AuthDocs
 {
-    public const OTP = 'Register / login par OTP (spectateur)';
+    public const OTP = 'Register / login par OTP';
 
     /** Section affichée en premier (les autres sections de connexion ont le poids 1). */
     public const OTP_WEIGHT = 0;
@@ -25,18 +25,19 @@ final class AuthDocs
 2. `POST /auth/verify` : vérifier le code → `status: registration_required`, `registration_token` (aucun compte créé, pas encore connecté) → ouvrir l'écran « Mes informations ».
 3. `POST /auth/register/complete` avec `registration_token`, `first_name`, `last_name`, `email` (facultatif) et `device_name` → compte créé, `status: logged_in`, `token` → **connecté automatiquement**, ouvrir l'accueil.
 
+**Personnel de l'app pro (convoyeur, technicien)** : même parcours avec `audience: staff`, sans mot de passe : `POST /auth/otp` puis `POST /auth/verify` → `status: logged_in`, jeton de l'app pro.
+
 Après `POST /auth/verify`, l'application n'a qu'un champ à tester : `data.status`. Plus tard, les informations se modifient depuis le profil avec `PUT /me/profile` (section « Mon compte »).
 MD;
 
     public const PASSWORD = 'Connexion par mot de passe';
 
     public const PASSWORD_DESCRIPTION = <<<'MD'
-**Personnel (convoyeur, technicien) et spectateurs qui ont choisi un mot de passe.**
+**Spectateurs qui ont choisi un mot de passe.** Le personnel de l'app pro n'a pas de mot de passe : il se connecte par code SMS (403 `OTP_LOGIN_REQUIRED` sur ces appels).
 
-- **Login** : `POST /auth/login` avec `phone`, `audience` (`customer` ou `staff`), `password` et `device_name`.
-- **Register avec mot de passe** (spectateur) : `POST /auth/otp` puis `POST /auth/register`.
+- **Login** : `POST /auth/login` avec `phone`, `audience: customer`, `password` et `device_name`.
+- **Register avec mot de passe** : `POST /auth/otp` puis `POST /auth/register`.
 - **Mot de passe oublié** : `POST /auth/otp` puis `POST /auth/password/reset`.
-- **Personnel** : mot de passe de **exactement 8 chiffres**, fixé par la compagnie et reçu par SMS. Si `password_change_suggested` vaut `true`, proposer de le changer (`POST /auth/password`, 8 chiffres) avec un bouton « Plus tard » : c'est facultatif. Si `must_change_password` vaut `true` (anciens comptes), le changement est obligatoire : les autres appels répondent 403 `PASSWORD_CHANGE_REQUIRED`.
 MD;
 
     public const ACCOUNT = 'Mon compte';

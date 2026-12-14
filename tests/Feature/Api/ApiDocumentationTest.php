@@ -58,7 +58,8 @@ it('documente toutes les routes de l’API mobile, réparties entre l’app spec
 
     expect($documented)->toBe($routes)
         ->and($spectator)->toContain('POST /orders', 'GET /me/passes', 'POST /auth/login')->not->toContain('POST /scans', 'GET /me/missions', 'GET /tech/alerts')
-        ->and($pro)->toContain('POST /scans', 'GET /me/missions', 'GET /tech/alerts', 'POST /auth/login', 'POST /auth/password')->not->toContain('POST /orders', 'GET /me/passes', 'POST /auth/register');
+        // App pro : connexion par code SMS uniquement, pas de mot de passe.
+        ->and($pro)->toContain('POST /scans', 'GET /me/missions', 'GET /tech/alerts', 'POST /auth/otp', 'POST /auth/verify')->not->toContain('POST /orders', 'GET /me/passes', 'POST /auth/register', 'POST /auth/login', 'POST /auth/password');
 });
 
 it('donne à chaque opération un titre, son application, un groupe et une réponse 429', function () {
@@ -66,8 +67,8 @@ it('donne à chaque opération un titre, son application, un groupe et une répo
     $groups = collect($document['tags'])->pluck('name')->all();
     $proGroups = collect(openApiDocument(ApiDocumentationServiceProvider::PRO_API)['tags'])->pluck('name')->all();
 
-    expect($groups)->toBe(['Register / login par OTP (spectateur)', 'Connexion par mot de passe', 'Mon compte', 'Événements', 'Processus de paiement', 'Commandes', 'Pass', 'Avis et réclamations', 'Supervision'])
-        ->and($proGroups)->toBe(['Register / login par OTP (spectateur)', 'Connexion par mot de passe', 'Mon compte', 'Convoyeur', 'Service technique', 'Webhooks', 'Supervision']);
+    expect($groups)->toBe(['Register / login par OTP', 'Connexion par mot de passe', 'Mon compte', 'Événements', 'Processus de paiement', 'Commandes', 'Pass', 'Avis et réclamations', 'Supervision'])
+        ->and($proGroups)->toBe(['Register / login par OTP', 'Mon compte', 'Convoyeur', 'Service technique', 'Webhooks', 'Supervision']);
     $groups = [...$groups, ...$proGroups];
 
     foreach (allOpenApiOperations() as ['method' => $method, 'path' => $path, 'operation' => $operation]) {

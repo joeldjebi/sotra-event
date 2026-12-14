@@ -13,28 +13,30 @@ API REST d'**ACCES TRANS** pour l'**app pro** : **convoyeurs** (conduire la miss
 
 ## Connexion (login)
 
-La compagnie crée chaque convoyeur et technicien (nom, prénoms, téléphone) et fixe son mot de passe : **exactement 8 chiffres**. L'identifiant (son numéro) et le mot de passe lui sont **envoyés par SMS**. Les chauffeurs n'ont pas d'accès.
+La compagnie enregistre chaque convoyeur et technicien (nom, prénoms, téléphone) : il reçoit un **SMS d'invitation**. **Pas de mot de passe** : il se connecte avec son numéro, et un **code à usage unique** lui est envoyé par SMS à chaque connexion. Les chauffeurs n'ont pas d'accès.
 
 | Étape | Appel | À faire |
 |---|---|---|
-| Connexion | `POST /auth/login` avec `phone`, `audience: "staff"`, `password`, `device_name` | Clavier numérique. **401** `INVALID_CREDENTIALS` : numéro ou mot de passe faux (même réponse dans les deux cas). **403** `ACCOUNT_NOT_ALLOWED` : compte désactivé. |
-| Première connexion | Réponse avec `password_change_suggested: true` | Proposer « Changer mon mot de passe » avec un bouton **« Plus tard »** : facultatif, l'app est utilisable tout de suite. |
-| Changer son mot de passe | `POST /auth/password` avec `current_password`, `password`, `password_confirmation` | 8 chiffres, pas une suite évidente (12345678, 11111111) : sinon **422**. Les autres appareils sont déconnectés. |
-| Mot de passe oublié | `POST /auth/otp` (`audience: "staff"`) puis `POST /auth/password/reset` | Code SMS puis nouveau mot de passe de 8 chiffres. La compagnie peut aussi en fixer un nouveau, envoyé par SMS. |
+| 1. Recevoir le code | `POST /auth/otp` avec `phone`, `audience: "staff"` | Clavier téléphone. Réponse **202** identique que le numéro soit connu ou non (aucun code envoyé à un numéro inconnu ou désactivé). Bouton « Renvoyer » après `resend_in` secondes. |
+| 2. Se connecter | `POST /auth/verify` avec `phone`, `audience: "staff"`, `code`, `device_name` | Clavier numérique, remplissage automatique du code SMS si possible. **422** `OTP_INVALID` / `OTP_EXPIRED` : code faux ou expiré. **403** `ACCOUNT_NOT_ALLOWED` : compte inconnu ou désactivé. |
 | Déconnexion | `POST /auth/logout` | Révoque le jeton de l'appareil. |
 
 ```http
-POST /auth/login
-{"phone": "0700000001", "audience": "staff", "password": "40718263", "device_name": "PDA TC21-0042"}
+POST /auth/otp
+{"phone": "0700000001", "audience": "staff"}
+→ 202 {"message": "Si ce numéro est autorisé, un code vient d'être envoyé par SMS.", "data": {"expires_in": 300, "resend_in": 60}}
+
+POST /auth/verify
+{"phone": "0700000001", "audience": "staff", "code": "482913", "device_name": "PDA TC21-0042"}
 
 → 200
 {"data": {"status": "logged_in", "token": "312|Kp9…", "token_type": "Bearer", "abilities": ["conveyor"], "next_step": "home",
-  "must_change_password": false, "password_change_suggested": true,
+  "must_change_password": false, "password_change_suggested": false,
   "is_new_account": false, "profile_completed": true,
   "user": {"type": "staff", "id": 18, "role": "convoyeur", "first_name": "Moussa", "last_name": "Bamba", "short_name": "Moussa B.", "phone": "+2250700000001", "company": {"id": 1, "name": "SOTRA"}}}}
 ```
 
-Le jeton porte la **capacité** `conveyor` (convoyeur) ou `tech` (technicien) : il ne donne accès qu'aux appels de ce profil. À envoyer dans `Authorization: Bearer <jeton>`, avec les en-têtes du terminal (ci-dessous), sur chaque appel. Si `must_change_password` vaut `true` (anciens comptes), le changement est obligatoire : les autres appels répondent **403** `PASSWORD_CHANGE_REQUIRED`.
+Le jeton porte la **capacité** `conveyor` (convoyeur) ou `tech` (technicien) : il ne donne accès qu'aux appels de ce profil. À envoyer dans `Authorization: Bearer <jeton>`, avec les en-têtes du terminal (ci-dessous), sur chaque appel. Le jeton n'expire pas : le convoyeur ne refait la connexion par code qu'après une déconnexion ou sur un nouvel appareil. `POST /auth/login`, `POST /auth/password` et `POST /auth/password/reset` répondent **403** `OTP_LOGIN_REQUIRED` pour le personnel.
 
 **Affectation** : un bus, un convoyeur. La compagnie peut changer l'affectation dans la journée (le convoyeur du bus 40 peut passer sur le bus 90) : `GET /me/missions` renvoie toujours les missions **actuellement** affectées. Rafraîchir la liste à l'ouverture de l'app, au retour au premier plan et avant chaque mission. Une mission retirée répond **403** `MISSION_NOT_ASSIGNED`.
 
@@ -140,10 +142,7 @@ Une erreur a toujours un `message` lisible, à afficher tel quel.
 | `OTP_TOO_MANY_ATTEMPTS` | 429 | 5 essais ratés : en redemander un. |
 | `SMS_NOT_SENT` | 503 | L'opérateur SMS a refusé le message : réessayer. |
 | `ACCOUNT_NOT_ALLOWED` | 403 | Compte de personnel inactif ou sans accès mobile. |
-| `INVALID_CREDENTIALS` | 401 | Login : numéro ou mot de passe incorrect. Proposer « Mot de passe oublié ». |
-| `INVALID_CURRENT_PASSWORD` | 422 | Changement : le mot de passe actuel est faux. |
-| `PASSWORD_LOGIN_REQUIRED` | 403 | `POST /auth/verify` est réservé aux spectateurs : le personnel utilise `POST /auth/login`. |
-| `PASSWORD_CHANGE_REQUIRED` | 403 | Ancien compte : remplacer d'abord le mot de passe (`POST /auth/password`). |
+| `OTP_LOGIN_REQUIRED` | 403 | Le personnel n'a pas de mot de passe : se connecter par code SMS (`POST /auth/otp` puis `POST /auth/verify`, `audience: staff`). |
 | `DEVICE_BLOCKED` | 403 | Terminal bloqué par l'exploitation : déconnecter l'utilisateur. |
 | `MISSION_NOT_ASSIGNED` | 403 | Mission non affectée à ce convoyeur. |
 | `MISSION_STATUS_INVALID` | 409 | Action impossible dans le statut actuel de la mission. |
@@ -172,3 +171,4 @@ Au-delà, réponse **429** avec l'en-tête `Retry-After` (secondes). Limite gén
 | 01/12/2026 | **Notifications push réelles (Firebase)** : `POST /me/devices` (`token` FCM, `platform`) après chaque connexion, retiré par `POST /auth/logout` ; alertes de panne au technicien avec `type: breakdown_alert`, `alert_id`, `sound`. |
 | 02/12/2026 | **Manifeste** : nouveau champ `outbound_mission_id` dans chaque Pass (bus réservé à l'aller, `null` sans bus) : un Pass réservé dans un autre bus que celui-ci donne un scan **orange** `autre_bus`, comme en ligne. |
 | 02/12/2026 | **Missions à venir** : sans `date`, `GET /me/missions` renvoie les missions d'aujourd'hui **et des 30 prochains jours** (avant : seulement le jour même). Afficher « Aujourd'hui » puis les jours suivants ; ne télécharger le manifeste qu'à l'approche du départ. La compagnie règle un convoyeur habituel par bus : il est placé automatiquement sur les départs de ce bus. |
+| 14/12/2026 | **Connexion par code SMS uniquement** (convoyeurs et techniciens) : `POST /auth/otp` puis `POST /auth/verify` avec `audience: staff`. **Plus de mot de passe** : `POST /auth/login`, `POST /auth/password` et `POST /auth/password/reset` répondent 403 `OTP_LOGIN_REQUIRED` pour le personnel ; `PASSWORD_LOGIN_REQUIRED` et `PASSWORD_CHANGE_REQUIRED` n'existent plus. La compagnie invite chaque membre par SMS. |

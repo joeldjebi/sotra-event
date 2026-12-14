@@ -12,7 +12,6 @@ use App\Models\SmsMessage;
 use App\Models\Staff;
 use App\Models\TechTeam;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -27,7 +26,6 @@ it('ajoute un convoyeur avec un téléphone normalisé', function () {
         ->set('first_name', 'Moussa')
         ->set('last_name', 'Bamba')
         ->set('phone', '07 00 00 00 01')
-        ->set('password', '40718263')
         ->call('save')
         ->assertHasNoErrors();
 
@@ -44,7 +42,6 @@ it('refuse un téléphone déjà attribué, même dans une autre compagnie', fun
         ->set('first_name', 'A')
         ->set('last_name', 'B')
         ->set('phone', '0700000001')
-        ->set('password', '40718263')
         ->call('save')
         ->assertHasErrors('phone');
 });
@@ -119,7 +116,7 @@ it('bloque un terminal et déconnecte la personne qui l\'utilise', function () {
     expect($device->fresh()->status)->toBe(DeviceStatus::Active);
 });
 
-it('crée un convoyeur avec le mot de passe de 8 chiffres fixé par la compagnie et lui envoie ses accès par SMS', function () {
+it('crée un convoyeur sans mot de passe et lui envoie une invitation par SMS', function () {
     $component = Livewire::test(StaffTable::class)
         ->call('create')
         ->set('role', 'convoyeur')
@@ -127,37 +124,24 @@ it('crée un convoyeur avec le mot de passe de 8 chiffres fixé par la compagnie
         ->set('last_name', 'Bamba')
         ->set('phone', '0700000001')
         ->call('save')
-        ->assertHasErrors(['password' => 'required'])
-        ->set('password', '1234abcd')
-        ->call('save')
-        ->assertHasErrors('password')
-        ->set('password', '12345678')
-        ->call('save')
-        ->assertHasErrors('password')
-        ->set('password', '40718263')
-        ->call('save')
-        ->assertHasNoErrors();
+        ->assertHasNoErrors()
+        ->assertSee('Invitation à l\'app pro pour Moussa Bamba', false);
 
     $staff = Staff::query()->sole();
     $sms = SmsMessage::query()->where('to', '+2250700000001')->sole();
 
-    expect(Hash::check('40718263', $staff->password))->toBeTrue()
-        ->and($staff->must_change_password)->toBeFalse()
-        ->and($staff->password_change_suggested)->toBeTrue()
+    expect($staff->password)->toBeNull()
         ->and($component->get('issuedCredentials.sms_sent'))->toBeTrue()
-        ->and($component->get('issuedCredentials.password'))->toBeNull()
-        // Mot de passe masqué dans le journal des SMS.
-        ->and($sms->body)->toContain('ACCES TRANS Pro')->toContain('0700000001')->toContain('••••••••')->not->toContain('40718263');
+        ->and($sms->body)->toContain('ACCES TRANS Pro')->toContain('0700000001')->toContain('code vous sera envoyé par SMS');
 
-    // Modification sans mot de passe : inchangé, pas de nouveau SMS.
+    // Modification sans changement de numéro : pas de nouveau SMS ; nouveau numéro : nouvelle invitation.
     $component->call('edit', $staff->id)->set('first_name', 'Moussa K.')->call('save')->assertHasNoErrors();
-    expect(SmsMessage::query()->count())->toBe(1)->and(Hash::check('40718263', $staff->refresh()->password))->toBeTrue();
-
-    $component->call('generatePassword');
-    expect($component->get('password'))->toMatch('/^\d{8}$/');
+    expect(SmsMessage::query()->count())->toBe(1);
+    $component->call('edit', $staff->id)->set('phone', '0500000001')->call('save')->assertHasNoErrors();
+    expect(SmsMessage::query()->where('to', '+2250500000001')->exists())->toBeTrue();
 });
 
-it('ne donne pas de mot de passe à un chauffeur', function () {
+it('n\'invite pas un chauffeur (pas d\'accès à l\'app pro)', function () {
     Livewire::test(StaffTable::class)
         ->call('create')
         ->set('role', 'chauffeur')
@@ -168,32 +152,20 @@ it('ne donne pas de mot de passe à un chauffeur', function () {
         ->assertHasNoErrors()
         ->assertSet('issuedCredentials', null);
 
-    expect(Staff::query()->sole()->password)->toBeNull();
+    expect(SmsMessage::query()->count())->toBe(0);
 });
 
-it('change le mot de passe d\'un membre, l\'envoie par SMS et déconnecte ses appareils', function () {
-    $staff = Staff::factory()->for($this->company)->role(StaffRole::Technician)->create(['password' => 'Ancien2026']);
-    $staff->createToken('PDA', ['tech']);
+it('renvoie l\'invitation d\'un membre par SMS', function () {
+    $staff = Staff::factory()->for($this->company)->role(StaffRole::Technician)->create();
 
-    Livewire::test(StaffTable::class)
-        ->call('changePassword', $staff->id)
-        ->set('password', '123')
-        ->call('savePassword')
-        ->assertHasErrors('password')
-        ->set('password', '58201946')
-        ->call('savePassword')
-        ->assertHasNoErrors()
-        ->assertSet('showPassword', false);
+    Livewire::test(StaffTable::class)->call('resendInvitation', $staff->id)->assertSet('issuedCredentials.sms_sent', true);
 
-    expect(Hash::check('58201946', $staff->refresh()->password))->toBeTrue()
-        ->and($staff->password_change_suggested)->toBeTrue()
-        ->and($staff->tokens()->count())->toBe(0)
-        ->and(SmsMessage::query()->where('to', $staff->phone)->exists())->toBeTrue();
+    expect(SmsMessage::query()->where('to', $staff->phone)->exists())->toBeTrue();
 });
 
-it('interdit à la direction générale de générer un mot de passe', function () {
+it('interdit à la direction générale de renvoyer une invitation', function () {
     $staff = Staff::factory()->for($this->company)->create();
     $this->actingAs(userWithRole(Role::GeneralManagement, ['company_id' => $this->company->id]));
 
-    Livewire::test(StaffTable::class)->call('changePassword', $staff->id)->assertForbidden();
+    Livewire::test(StaffTable::class)->call('resendInvitation', $staff->id)->assertForbidden();
 });
