@@ -237,7 +237,9 @@ it('réunit capacité, départs et affectation sur une seule page, sous ses deux
         $this->get($path.'?evenement='.$this->event->id)
             ->assertOk()
             ->assertSee('Plan de transport et affectations')
-            ->assertSeeInOrder(['Capacité', 'Départs', 'Bus et convoyeurs', 'Départs aller']);
+            ->assertSeeInOrder(['Départs', 'Bus et convoyeurs', 'Départs aller'])
+            // La capacité de vente n'est plus sur cette page (éditeur d'événement ou lignes par défaut).
+            ->assertDontSee('Enregistrer la capacité');
     }
 
     Livewire::test(TransportPlan::class, ['eventId' => $this->event->id])

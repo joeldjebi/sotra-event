@@ -84,7 +84,7 @@
                     @endforeach
                 </div>
                 @can('operations.view')
-                    <p class="mt-2 px-1 text-[13px]"><a href="{{ route('company.assignments', ['evenement' => $event->id]) }}" class="{{ $link }}">Fixer les bus et places dans le Plan de transport</a></p>
+                    <p class="mt-2 px-1 text-[13px]"><a href="{{ route('company.assignments', ['evenement' => $event->id]) }}" class="{{ $link }}">Départs, bus et convoyeurs (Plan de transport et affectations)</a></p>
                 @endcan
             </section>
 

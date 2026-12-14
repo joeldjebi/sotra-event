@@ -38,7 +38,9 @@
             </div>
             @endunless
 
-            {{-- Étape 1 · Capacité --}}
+            {{-- Étape « Capacité » : masquée dans la page « Plan de transport et affectations » (réglée par ACCES TRANS
+                 dans l'éditeur d'événement ou par les lignes par défaut de la compagnie ; sans capacité, vente sans limite). --}}
+            @unless ($embedded)
             <form wire:submit="save({{ $event->id }})" class="border-b border-hairline px-6 py-5">
                 <div class="mb-3 flex items-center gap-2">
                     <span class="grid size-6 place-items-center rounded-full bg-brand text-[12px] font-semibold text-white">1</span>
@@ -88,12 +90,13 @@
                     <div class="mt-3 flex justify-end"><x-ui.button size="sm">Enregistrer la capacité</x-ui.button></div>
                 @endif
             </form>
+            @endunless
 
             {{-- Étape 2 · Départs --}}
             <div @class(['px-6 py-5', 'border-b border-hairline' => ! $embedded])>
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-2">
-                        <span @class(['grid size-6 place-items-center rounded-full text-[12px] font-semibold', 'bg-brand text-white' => $plannable, 'bg-fill text-ink-tertiary' => ! $plannable])>2</span>
+                        <span @class(['grid size-6 place-items-center rounded-full text-[12px] font-semibold', 'bg-brand text-white' => $plannable, 'bg-fill text-ink-tertiary' => ! $plannable])>{{ $embedded ? 1 : 2 }}</span>
                         <h3 class="text-[16px] font-semibold">Départs</h3>
                         <p class="text-[13px] text-ink-secondary">· bus nécessaires = Pass vendus ÷ places par bus, par point, offre et sens</p>
                     </div>

@@ -12,7 +12,7 @@
         <x-ui.card padding="p-0"><x-ui.empty-state icon="users" title="Aucun événement à préparer" description="Les événements acceptés ou en vente apparaîtront ici." /></x-ui.card>
     @elseif ($summary['outbound_total'] + $summary['return_total'] === 0)
         <x-ui.card padding="p-0">
-            <x-ui.empty-state icon="route" title="Aucun départ pour cet événement" description="Générez d'abord les départs (Plan de transport et affectations, étape 2) : ils dépendent des ventes.">
+            <x-ui.empty-state icon="route" title="Aucun départ pour cet événement" description="Générez d'abord les départs (Plan de transport et affectations, étape 1) : ils dépendent des ventes.">
                 <x-ui.button :href="route('company.assignments', ['evenement' => $event->id])">Générer les départs</x-ui.button>
             </x-ui.empty-state>
         </x-ui.card>
