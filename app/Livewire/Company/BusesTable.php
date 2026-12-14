@@ -220,7 +220,7 @@ class BusesTable extends Component
         $missions = $staffId === null ? 0 : $this->applyCrewToUpcomingMissions($bus, $field, $staffId, $previousStaffId, $assignment);
         $onMissions = $missions > 0
             ? " Ajouté à {$missions} départ(s) à venir de ce bus."
-            : ' Aucun départ à venir n\'utilise encore ce bus : il n\'a donc pas de mission pour l\'instant. Placez le bus sur des départs (« Plan de transport et affectations ») et il les suivra.';
+            : ' Aucun départ à venir n\'utilise encore ce bus : il n\'a donc pas de mission pour l\'instant. Créez ses départs dans « Départs ».';
 
         $this->notify(match (true) {
             $staff === null => "Bus {$bus->number} : équipage retiré.",

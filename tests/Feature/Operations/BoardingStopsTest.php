@@ -18,7 +18,6 @@ use App\Models\Order;
 use App\Models\OutboundMessage;
 use App\Models\SmsMessage;
 use App\Models\Staff;
-use App\Services\Operations\MissionPlanner;
 use App\Services\Sales\PassTokenService;
 use Clickbar\Magellan\Data\Geometries\Point;
 use Illuminate\Support\Collection;
@@ -109,7 +108,7 @@ it('laisse le détenteur choisir son arrêt après l\'achat, jusqu\'au départ d
     $gift = app(CreateOrder::class)->handle($pass->holder, $this->event, $this->point->id, Offer::Standard, PassType::RoundTrip, 1, SalesChannel::App, '0505050505');
     expect($gift->passes->first()->boarding_stop_id)->toBeNull();
 
-    app(MissionPlanner::class)->plan($this->event);
+    planDepartures($this->event);
     $mission = Mission::query()->where('direction', Direction::Outbound)->sole();
     $pass->update(['outbound_mission_id' => $mission->id]);
     $mission->update(['actual_departure_at' => now()]);
@@ -122,7 +121,7 @@ it('prévient les passagers d\'un arrêt avec l\'heure de passage, puis à l\'ap
     $atPoint = paidOrder($this->event, 1);
     $atStop = paidOrder($this->event, 1);
     $atStop->passes->first()->update(['boarding_stop_id' => $this->stop->id]);
-    app(MissionPlanner::class)->plan($this->event);
+    planDepartures($this->event);
 
     $mission = Mission::query()->where('direction', Direction::Outbound)->sole();
     $conveyor = Staff::factory()->role(StaffRole::Conveyor)->create(['company_id' => $this->event->company_id]);

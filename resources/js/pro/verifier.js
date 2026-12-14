@@ -209,8 +209,6 @@ export async function decide(input, manifest, usedCodes, scannedAt = Math.floor(
 
     if (pass.boarding_point_id !== mission.boarding_point.id) {
         decision = { result: 'orange', reason: 'autre_point', pass };
-    } else if (outbound && pass.outbound_mission_id != null && pass.outbound_mission_id !== mission.id) {
-        decision = { result: 'orange', reason: 'autre_bus', pass };
     }
 
     // QR fixe d'Apple Wallet ou code saisi : montée acceptée, en orange pour vérifier la pièce.

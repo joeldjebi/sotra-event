@@ -5,10 +5,12 @@ namespace App\Services\Promoter;
 use App\Contracts\PushSender;
 use App\Contracts\SmsSender;
 use App\Contracts\WhatsAppSender;
+use App\Enums\Direction;
 use App\Enums\MessageAudience;
 use App\Enums\MessageStatus;
 use App\Enums\Offer;
 use App\Enums\PassStatus;
+use App\Enums\PassType;
 use App\Models\BoardingPoint;
 use App\Models\Event;
 use App\Models\Mission;
@@ -118,6 +120,28 @@ class PromoterMessenger
     }
 
     /**
+     * Passagers d'un bus : montés dans ce bus, ou attendus à son point de montée pour son offre et son sens (pas encore
+     * montés ailleurs), puisque les Pass ne sont pas réservés dans un bus.
+     *
+     * @param  Builder<Pass>  $query
+     * @return Builder<Pass>
+     */
+    private function busPasses(Builder $query, int $missionId): Builder
+    {
+        $mission = Mission::query()->withoutGlobalScopes()->find($missionId);
+
+        if ($mission === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        $column = $mission->direction === Direction::Outbound ? 'outbound_mission_id' : 'return_mission_id';
+
+        return $query->where(fn ($inner) => $inner->where($column, $mission->id)->orWhere(fn ($waiting) => $waiting
+            ->whereNull($column)->where('boarding_point_id', $mission->boarding_point_id)->where('offer', $mission->offer)
+            ->whereIn('pass_type', $mission->direction === Direction::Outbound ? [PassType::RoundTrip, PassType::Outbound] : [PassType::RoundTrip, PassType::Return])));
+    }
+
+    /**
      * @return Builder<Pass>
      */
     private function passes(Event $event, MessageAudience $audience, ?string $value): Builder
@@ -127,7 +151,7 @@ class PromoterMessenger
         return match ($audience) {
             MessageAudience::All => $query,
             MessageAudience::Point => $query->where('boarding_point_id', (int) $value),
-            MessageAudience::Bus => $query->where(fn ($inner) => $inner->where('outbound_mission_id', (int) $value)->orWhere('return_mission_id', (int) $value)),
+            MessageAudience::Bus => $this->busPasses($query, (int) $value),
             MessageAudience::Offer => $query->where('offer', (string) $value),
         };
     }

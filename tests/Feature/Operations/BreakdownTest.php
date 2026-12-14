@@ -11,8 +11,8 @@ use App\Enums\Role;
 use App\Enums\StaffRole;
 use App\Enums\TechTeamStatus;
 use App\Http\Controllers\Api\V1\Webhooks\InboundSmsController;
-use App\Livewire\Company\Assignments;
 use App\Livewire\Company\BreakdownsTable;
+use App\Livewire\Company\Departures;
 use App\Livewire\Company\LiveOperations;
 use App\Models\BreakdownAlert;
 use App\Models\Bus;
@@ -24,7 +24,6 @@ use App\Models\SmsMessage;
 use App\Models\Staff;
 use App\Models\TechTeam;
 use App\Services\Operations\BreakdownService;
-use App\Services\Operations\MissionPlanner;
 use App\Services\Sales\PassTokenService;
 use Clickbar\Magellan\Data\Geometries\Point;
 use Illuminate\Http\UploadedFile;
@@ -39,7 +38,7 @@ beforeEach(function () {
     $this->event = eventOnSale(seats: 10);
     $this->event->offers()->update(['bus_count' => 5]);
     $this->order = paidOrder($this->event, 2);
-    app(MissionPlanner::class)->plan($this->event);
+    planDepartures($this->event);
     $company = $this->event->company_id;
 
     $this->bus = Bus::factory()->create(['company_id' => $company, 'number' => '27']);
@@ -222,7 +221,7 @@ it('mobilise une équipe sur l\'événement et réserve l\'écran Pannes à l\'e
     $this->actingAs(userWithRole(Role::Operations, ['company_id' => $this->event->company_id]));
     $team = TechTeam::factory()->create(['company_id' => $this->event->company_id, 'code' => 'T9']);
 
-    Livewire::test(Assignments::class, ['eventId' => $this->event->id, 'direction' => 'reserve'])
+    Livewire::test(Departures::class, ['eventId' => $this->event->id, 'direction' => 'reserve'])
         ->set('techTeamId', $team->id)->set('sector', 'Secteur Sud')->call('addTechTeam')->assertHasNoErrors()->assertSee('Équipe T9');
 
     $this->actingAs(userWithRole(Role::Commercial, ['company_id' => $this->event->company_id]))->get('/compagnie/pannes')->assertForbidden();

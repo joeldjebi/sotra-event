@@ -84,7 +84,7 @@
                     @endforeach
                 </div>
                 @can('operations.view')
-                    <p class="mt-2 px-1 text-[13px]"><a href="{{ route('company.assignments', ['evenement' => $event->id]) }}" class="{{ $link }}">Départs, bus et convoyeurs (Plan de transport et affectations)</a></p>
+                    <p class="mt-2 px-1 text-[13px]"><a href="{{ route('company.departures', ['evenement' => $event->id]) }}" class="{{ $link }}">Départs : convoyeur, chauffeur, bus et point de montée</a></p>
                 @endcan
             </section>
 
@@ -199,7 +199,7 @@
                         </div>
                     @endforeach
                     <div class="flex flex-wrap gap-x-4 gap-y-1 border-t border-hairline pt-3 text-[13px]">
-                        @can('fleet.view')<a href="{{ route('company.assignments', ['evenement' => $event->id]) }}" class="{{ $link }}">Plan de transport et affectations</a>@endcan
+                        @can('fleet.view')<a href="{{ route('company.departures', ['evenement' => $event->id]) }}" class="{{ $link }}">Départs</a>@endcan
                         @can('reports.view')<a href="{{ route('company.reports') }}" class="{{ $link }}">Rapports</a>@endcan
                     </div>
                 </div>

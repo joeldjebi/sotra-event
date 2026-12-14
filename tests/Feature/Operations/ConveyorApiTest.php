@@ -17,7 +17,6 @@ use App\Models\Pass;
 use App\Models\Scan;
 use App\Models\SmsMessage;
 use App\Models\Staff;
-use App\Services\Operations\MissionPlanner;
 use App\Services\Sales\PassTokenService;
 use Clickbar\Magellan\Data\Geometries\Point;
 use Illuminate\Support\Str;
@@ -29,7 +28,7 @@ beforeEach(function () {
     $this->event->offers()->update(['bus_count' => 5]);
     $this->event->dropZones()->create(['name' => 'Parking P3 · porte Nord', 'usage' => 'depose', 'location' => Point::makeGeodetic(5.4950, -4.0780), 'radius_m' => 200]);
     $this->order = paidOrder($this->event, 3);
-    app(MissionPlanner::class)->plan($this->event);
+    planDepartures($this->event);
 
     $this->mission = Mission::query()->where('direction', Direction::Outbound)->sole();
     $this->conveyor = Staff::factory()->role(StaffRole::Conveyor)->create(['company_id' => $this->event->company_id]);
@@ -84,7 +83,8 @@ it('fournit le manifeste pour le contrôle hors ligne', function () {
         ->assertJsonPath('data.public_key', app(PassTokenService::class)->publicKeyBase64())
         ->assertJsonCount(3, 'data.passes')
         ->assertJsonPath('data.passes.0.expected', true)
-        ->assertJsonPath('data.passes.0.outbound_mission_id', $this->mission->id)
+        // Pas encore monté : aucun bus retenu.
+        ->assertJsonPath('data.passes.0.outbound_mission_id', null)
         ->assertJsonPath('data.passes.0.token_version', 1);
 });
 
@@ -128,11 +128,12 @@ it('refuse un QR falsifié, un code inconnu et l\'ancien QR d\'un Pass offert', 
     scanInput(tokenOf($pass))->assertJsonPath('data.result', 'vert');
 });
 
-it('signale en orange un Pass prévu dans un autre bus du même point et l\'y réaffecte', function () {
+it('accepte un Pass dans n\'importe quel bus de son point et de son offre, et retient le bus pris', function () {
     $other = Mission::query()->create($this->mission->only(['event_id', 'company_id', 'boarding_point_id', 'offer', 'direction', 'seats', 'planned_departure_at', 'status']) + ['sequence' => 2, 'conveyor_id' => $this->conveyor->id]);
     $pass = $this->order->passes->first();
+    expect($pass->fresh()->outbound_mission_id)->toBeNull();
 
-    scanInput(tokenOf($pass), $other->id)->assertJsonPath('data.result', 'orange')->assertJsonPath('data.reason', 'autre_bus');
+    scanInput(tokenOf($pass), $other->id)->assertJsonPath('data.result', 'vert');
 
     expect($pass->fresh()->outbound_mission_id)->toBe($other->id);
 });

@@ -18,7 +18,6 @@ use App\Models\OutboundMessage;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\SmsMessage;
-use App\Services\Operations\MissionPlanner;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 
@@ -119,7 +118,7 @@ it('rembourse intégralement par geste commercial depuis Pass & ventes', functio
 });
 
 it('reporte l\'événement : horaires décalés, détenteurs prévenus, remboursement sans frais sur demande (RG-18)', function () {
-    app(MissionPlanner::class)->plan($this->event);
+    planDepartures($this->event);
     $mission = Mission::query()->where('event_id', $this->event->id)->where('direction', 'aller')->sole();
     $this->actingAs(userWithRole(Role::SuperAdmin));
 

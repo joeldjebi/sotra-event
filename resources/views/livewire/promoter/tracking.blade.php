@@ -48,7 +48,7 @@
                     </div>
                 </div>
                 @if ($flow['labels'] === [])
-                    <x-ui.empty-state icon="chart" title="Pas encore de flux" description="Le flux prévu apparaît dès que le plan de transport est généré." />
+                    <x-ui.empty-state icon="chart" title="Pas encore de flux" description="Le flux prévu apparaît dès que la compagnie a créé ses départs." />
                 @else
                     <x-ui.chart class="mt-4" :config="$flow" label="Flux d'arrivée prévu et réel par tranche de 15 minutes" />
                 @endif

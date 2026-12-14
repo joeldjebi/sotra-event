@@ -12,7 +12,7 @@
     <x-ui.alert tone="info">
         Définissez les lignes habituelles de la compagnie : dans chaque commune, un ou plusieurs lieux d'embarquement, chacun vers une destination
         (un lieu d'événement, ou tous les lieux) avec son nombre de bus par offre. Un événement dont le lieu est desservi par ces lignes
-        est <strong>accepté d'office</strong> : ses points d'embarquement et sa capacité (bus × places) sont repris de ces lignes. Vous pouvez ensuite ajuster la capacité d'un événement dans le plan de transport.
+        est <strong>accepté d'office</strong> : ses points d'embarquement et sa capacité (bus × places) sont repris de ces lignes. La capacité d'un événement se règle ensuite dans l'éditeur d'événement.
     </x-ui.alert>
 
     <x-ui.card>

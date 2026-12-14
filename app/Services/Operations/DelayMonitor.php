@@ -42,7 +42,12 @@ class DelayMonitor
 
         if (! $alreadyOpen) {
             $column = $mission->direction === Direction::Outbound ? 'outbound_mission_id' : 'return_mission_id';
-            $passes = Pass::query()->with('holder')->where($column, $mission->id)->whereIn('status', PassStatus::sold())->get();
+            // Montés dans ce bus, ou pas encore montés à ce point de montée et pour cette offre.
+            $passes = Pass::query()->with('holder')
+                ->where('event_id', $mission->event_id)
+                ->where(fn ($query) => $query->where($column, $mission->id)->orWhere(fn ($query) => $query
+                    ->whereNull($column)->where('boarding_point_id', $mission->boarding_point_id)->where('offer', $mission->offer)))
+                ->whereIn('status', PassStatus::sold())->get();
             $this->notifier->busDelayed($passes->all(), $mission, $delay);
         }
 

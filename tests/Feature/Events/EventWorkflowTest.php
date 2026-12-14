@@ -5,10 +5,10 @@ use App\Enums\EventStatus;
 use App\Enums\Offer;
 use App\Enums\PassType;
 use App\Enums\Role;
+use App\Livewire\Admin\Events\OfferCapacity;
 use App\Livewire\Admin\Events\StatusPanel;
 use App\Livewire\Company\EventDetail;
 use App\Livewire\Company\ProposedEvents;
-use App\Livewire\Company\TransportPlan;
 use App\Models\Company;
 use App\Models\Event;
 use App\Models\Promoter;
@@ -102,13 +102,13 @@ it('mène un événement de la proposition à l\'ouverture de la vente (P1)', fu
         ->and($capacityCheck['ok'])->toBeTrue()
         ->and($capacityCheck['notes'][0])->toContain('vente sans limite de places');
 
-    // 5. L'exploitation fixe bus et places par offre
-    $this->actingAs(userWithRole(Role::Operations, ['company_id' => $this->company->id]));
+    // 5. Bus et places par offre, fixés dans l'éditeur d'événement
+    $this->actingAs($this->admin);
     $offerId = $this->event->offers()->sole()->id;
-    Livewire::test(TransportPlan::class)
+    Livewire::test(OfferCapacity::class, ['event' => $this->event->fresh()])
         ->set("capacity.{$offerId}.bus_count", '60')
         ->set("capacity.{$offerId}.seats_per_bus", '50')
-        ->call('save', $this->event->id)
+        ->call('save')
         ->assertHasNoErrors();
     expect($this->event->offers()->sole()->capacity())->toBe(3000);
 

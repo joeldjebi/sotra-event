@@ -49,7 +49,7 @@ use App\Services\Finance\PayoutCalculator;
 use App\Services\Finance\RefundService;
 use App\Services\Operations\BreakdownService;
 use App\Services\Operations\DelayMonitor;
-use App\Services\Operations\MissionPlanner;
+use App\Services\Operations\DepartureScheduler;
 use App\Services\Operations\ScanValidator;
 use App\Services\Operations\TripTracker;
 use App\Services\Promoter\PromoterMessenger;
@@ -112,7 +112,7 @@ class DemoOperationsSeeder extends Seeder
 
     private ApplyPaymentResult $applyPaymentResult;
 
-    private MissionPlanner $planner;
+    private DepartureScheduler $departures;
 
     private ScanValidator $scans;
 
@@ -173,7 +173,7 @@ class DemoOperationsSeeder extends Seeder
         $this->createOrder = app(CreateOrder::class);
         $this->initiatePayment = app(InitiatePayment::class);
         $this->applyPaymentResult = app(ApplyPaymentResult::class);
-        $this->planner = app(MissionPlanner::class);
+        $this->departures = app(DepartureScheduler::class);
         $this->scans = app(ScanValidator::class);
         $this->tokens = app(PassTokenService::class);
         $this->tracker = app(TripTracker::class);
@@ -251,7 +251,7 @@ class DemoOperationsSeeder extends Seeder
 
         // Jour J : plan, équipages, réserve, équipes techniques.
         Carbon::setTestNow($day->copy()->setTime(9, 0));
-        $this->planner->plan($event);
+        $this->planDepartures($event);
         $this->staff($event);
         $reserve = $this->reserveBus($event, '140');
         $this->techTeams($event);
@@ -340,7 +340,7 @@ class DemoOperationsSeeder extends Seeder
         $this->sales($event, $realNow->copy()->subDays(18), $realNow->copy()->subHours(3), 170);
 
         Carbon::setTestNow($realNow->copy()->subHours(2));
-        $this->planner->plan($event);
+        $this->planDepartures($event);
         $this->staff($event);
         $this->reserveBus($event, '141');
         $this->techTeams($event);
@@ -542,7 +542,7 @@ class DemoOperationsSeeder extends Seeder
     }
 
     /**
-     * Montée : scans des Pass prévus dans le bus, quelques-uns depuis un autre bus du même point (orange).
+     * Montée : scans des Pass du point de montée et de l'offre, dans n'importe quel bus de ce point.
      */
     private function board(Mission $mission, Carbon $at, float $share, ?Carbon $notAfter = null, ?Mission $control = null): void
     {
@@ -553,7 +553,12 @@ class DemoOperationsSeeder extends Seeder
         $passes = match (true) {
             // Bus de remplacement : les passagers déjà montés dans le bus en panne (scan de contrôle).
             $control !== null => Pass::query()->whereIn('id', $control->scans()->where('result', 'vert')->pluck('pass_id'))->get(),
-            $mission->direction === Direction::Outbound => Pass::query()->where('outbound_mission_id', $mission->id)->where('status', PassStatus::Valid)->get(),
+            // Aller : Pass du point et de l'offre pas encore montés (aucun bus réservé), dans la limite des places.
+            $mission->direction === Direction::Outbound => Pass::query()->where('event_id', $mission->event_id)->where('boarding_point_id', $mission->boarding_point_id)
+                ->where('offer', $mission->offer)->whereNull('outbound_mission_id')
+                ->whereIn('status', [PassStatus::Valid, PassStatus::ReturnUsed])
+                ->whereIn('pass_type', [PassType::RoundTrip, PassType::Outbound])
+                ->limit($mission->seats)->get(),
             default => Pass::query()->where('event_id', $mission->event_id)->where('boarding_point_id', $mission->boarding_point_id)
                 ->where('offer', $mission->offer)->whereNull('return_mission_id')
                 ->whereIn('status', [PassStatus::Valid, PassStatus::OutboundUsed])
@@ -897,5 +902,29 @@ class DemoOperationsSeeder extends Seeder
         }
 
         return '+225071'.str_pad((string) $this->phone, 7, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Départs de la démo, comme les créerait la compagnie : par point, offre et sens, un départ par bus nécessaire.
+     */
+    private function planDepartures(Event $event): void
+    {
+        $event->load(['offers', 'boardingPoints', 'company']);
+
+        foreach ($event->boardingPoints as $point) {
+            foreach ($event->activeOffers() as $offer) {
+                $seats = $event->offers->first(fn ($candidate) => $candidate->offer === $offer)->seats_per_bus ?? $event->company->seatsPerBus($offer);
+
+                foreach (Direction::cases() as $direction) {
+                    $types = $direction === Direction::Outbound ? [PassType::RoundTrip, PassType::Outbound] : [PassType::RoundTrip, PassType::Return];
+                    $sold = Pass::query()->where('event_id', $event->id)->where('boarding_point_id', $point->id)->where('offer', $offer)
+                        ->whereIn('pass_type', $types)->whereIn('status', PassStatus::sold())->count();
+
+                    for ($bus = 0; $bus < (int) ceil($sold / $seats); $bus++) {
+                        $this->departures->create($event, $point, $offer, $direction, $direction === Direction::Outbound ? $point->departure_at : $point->return_departure_at, $seats);
+                    }
+                }
+            }
+        }
     }
 }

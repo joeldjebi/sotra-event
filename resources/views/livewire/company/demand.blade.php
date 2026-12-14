@@ -13,7 +13,7 @@
             <x-ui.kpi label="Pass vendus" :value="$number($demand['totals']['passes'])" :hint="$number($demand['totals']['outbound']).' aller · '.$number($demand['totals']['return']).' retour'" />
             <x-ui.kpi label="Recette" :value="$number($demand['totals']['revenue'])" hint="FCFA hors frais" />
             <x-ui.kpi label="Places prévues à l'aller" :value="$demand['totals']['seats'] > 0 ? $number($demand['totals']['seats']) : '—'"
-                      :hint="$demand['totals']['seats'] > 0 ? round($demand['totals']['outbound'] / $demand['totals']['seats'] * 100).' % de remplissage' : 'plan de transport à générer'" />
+                      :hint="$demand['totals']['seats'] > 0 ? round($demand['totals']['outbound'] / $demand['totals']['seats'] * 100).' % de remplissage' : 'départs à créer'" />
         </div>
 
         <x-ui.table class="mt-6">

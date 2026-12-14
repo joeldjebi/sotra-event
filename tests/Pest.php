@@ -7,6 +7,7 @@ use App\Enums\Direction;
 use App\Enums\DropZoneUsage;
 use App\Enums\EventStatus;
 use App\Enums\Offer;
+use App\Enums\PassStatus;
 use App\Enums\PassType;
 use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
@@ -22,7 +23,7 @@ use App\Models\Pass;
 use App\Models\Staff;
 use App\Models\User;
 use App\Models\Venue;
-use App\Services\Operations\MissionPlanner;
+use App\Services\Operations\DepartureScheduler;
 use App\Services\Sales\PassTokenService;
 use Clickbar\Magellan\Data\Geometries\Point;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -102,13 +103,40 @@ function paidOrder(Event $event, int $quantity, PassType $type = PassType::Round
 }
 
 /**
- * Plan de transport d'un événement avec un bus, un chauffeur et un convoyeur par mission aller et retour.
+ * Départs d'un événement d'après ses ventes (comme les saisirait la compagnie) : par point de montée, offre et sens,
+ * autant de départs que de bus nécessaires (⌈Pass vendus ÷ places par bus⌉), sans bus ni équipage.
+ */
+function planDepartures(Event $event): void
+{
+    $scheduler = app(DepartureScheduler::class);
+    $event->load(['offers', 'boardingPoints', 'company']);
+
+    foreach ($event->boardingPoints as $point) {
+        foreach ($event->activeOffers() as $offer) {
+            $eventOffer = $event->offers->first(fn ($candidate) => $candidate->offer === $offer);
+            $seats = $eventOffer?->seats_per_bus ?? $event->company->seatsPerBus($offer);
+
+            foreach (Direction::cases() as $direction) {
+                $types = $direction === Direction::Outbound ? [PassType::RoundTrip, PassType::Outbound] : [PassType::RoundTrip, PassType::Return];
+                $sold = Pass::query()->where('event_id', $event->id)->where('boarding_point_id', $point->id)->where('offer', $offer)
+                    ->whereIn('pass_type', $types)->whereIn('status', PassStatus::sold())->count();
+
+                for ($bus = 0; $bus < (int) ceil($sold / $seats); $bus++) {
+                    $scheduler->create($event, $point, $offer, $direction, $direction === Direction::Outbound ? $point->departure_at : $point->return_departure_at, $seats);
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Départs d'un événement avec un bus, un chauffeur et un convoyeur par mission aller et retour.
  *
  * @return list<Mission>
  */
 function staffedMissions(Event $event): array
 {
-    app(MissionPlanner::class)->plan($event);
+    planDepartures($event);
     $missions = Mission::query()->where('event_id', $event->id)->orderBy('direction')->orderBy('sequence')->get();
 
     foreach ($missions as $index => $mission) {

@@ -22,7 +22,7 @@
             <x-ui.card>
                 <h2 class="text-[17px] font-semibold tracking-tight">Flux d'arrivée</h2>
                 @if ($report['flow']['labels'] === [])
-                    <x-ui.empty-state icon="chart" title="Pas de données" description="Le flux apparaît dès que le plan de transport est généré." />
+                    <x-ui.empty-state icon="chart" title="Pas de données" description="Le flux apparaît dès que la compagnie a créé ses départs." />
                 @else
                     <x-ui.chart class="mt-4" :config="$report['flow']" label="Flux d'arrivée prévu et réel" />
                 @endif

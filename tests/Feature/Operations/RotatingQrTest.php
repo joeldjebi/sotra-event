@@ -5,7 +5,6 @@ use App\Enums\Direction;
 use App\Enums\StaffRole;
 use App\Models\Mission;
 use App\Models\Staff;
-use App\Services\Operations\MissionPlanner;
 use App\Services\Sales\PassTokenService;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -15,7 +14,7 @@ beforeEach(function () {
     $this->event = eventOnSale(seats: 10);
     $this->event->offers()->update(['bus_count' => 5]);
     $this->pass = paidOrder($this->event, 1)->passes->first()->fresh();
-    app(MissionPlanner::class)->plan($this->event);
+    planDepartures($this->event);
 
     $this->mission = Mission::query()->where('direction', Direction::Outbound)->sole();
     $this->conveyor = Staff::factory()->role(StaffRole::Conveyor)->create(['company_id' => $this->event->company_id]);

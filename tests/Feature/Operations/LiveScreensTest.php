@@ -7,14 +7,13 @@ use App\Livewire\Company\LiveOperations;
 use App\Livewire\Site\Trip;
 use App\Models\Bus;
 use App\Models\Mission;
-use App\Services\Operations\MissionPlanner;
 use Clickbar\Magellan\Data\Geometries\Point;
 use Livewire\Livewire;
 
 beforeEach(function () {
     $this->event = eventOnSale(seats: 10);
     $this->order = paidOrder($this->event, 2);
-    app(MissionPlanner::class)->plan($this->event);
+    planDepartures($this->event);
     $this->mission = Mission::query()->where('direction', Direction::Outbound)->sole();
     $this->mission->update([
         'status' => MissionStatus::OnRoute,

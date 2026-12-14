@@ -12,7 +12,6 @@ use App\Models\Position;
 use App\Models\SmsMessage;
 use App\Models\Staff;
 use App\Models\User;
-use App\Services\Operations\MissionPlanner;
 use App\Services\Sales\PassTokenService;
 use Clickbar\Magellan\Data\Geometries\Point;
 use Illuminate\Support\Facades\Cache;
@@ -68,7 +67,7 @@ it('exige l\'acceptation des CGV pour commander, pas pour un devis (NF-14)', fun
 it('ne conserve les positions GPS que pendant la mission (NF-12)', function () {
     $event = eventOnSale();
     paidOrder($event, 1);
-    app(MissionPlanner::class)->plan($event);
+    planDepartures($event);
     $conveyor = Staff::factory()->role(StaffRole::Conveyor)->create(['company_id' => $event->company_id]);
     $mission = Mission::query()->where('direction', 'aller')->sole();
     $mission->update(['conveyor_id' => $conveyor->id]);
@@ -88,7 +87,7 @@ it('ne conserve les positions GPS que pendant la mission (NF-12)', function () {
 it('purge les données personnelles au-delà des durées de conservation (NF-12)', function () {
     $event = eventOnSale();
     paidOrder($event, 1);
-    app(MissionPlanner::class)->plan($event);
+    planDepartures($event);
     $event->update(['starts_at' => now()->subDays(100), 'ends_at' => now()->subDays(100)->addHours(5)]);
     Mission::query()->where('direction', 'aller')->sole()->positions()->create(['recorded_at' => now()->subDays(100), 'location' => Point::makeGeodetic(5.4, -4.0)]);
     SmsMessage::query()->create(['to' => '+2250707070707', 'body' => 'ancien', 'driver' => 'log', 'status' => 'simulated', 'created_at' => now()->subDays(200)]);

@@ -97,10 +97,9 @@ class MissionController extends Controller
             'status' => $pass->status->value,
             'revoked' => in_array($pass->status, [PassStatus::Cancelled, PassStatus::Refunded], true),
             'segment_used' => in_array($pass->status, $usedSegment, true),
-            'expected' => $outbound
-                ? $pass->outbound_mission_id === $mission->id
-                : $pass->boarding_point_id === $mission->boarding_point_id,
-            // Bus réservé à l'aller (null : pas encore de bus) ; un autre bus que celui-ci donne un scan orange.
+            // Attendu dans ce bus : même point de montée (tout bus du point et de l'offre accepte le Pass).
+            'expected' => $pass->boarding_point_id === $mission->boarding_point_id,
+            // Bus réellement pris à l'aller (null : pas encore monté).
             'outbound_mission_id' => $pass->outbound_mission_id,
         ])->values();
 
@@ -132,8 +131,13 @@ class MissionController extends Controller
             ->whereIn('result', ['vert', 'orange'])->where('conflict', false)->orderBy('scanned_at')->get();
         $boardedIds = $boarded->pluck('pass_id')->filter()->all();
 
+        // Attendus à l'aller : Pass du point de montée et de l'offre pas encore montés (dans aucun bus).
         $expected = $mission->direction === Direction::Outbound
-            ? Pass::query()->with('holder')->where('outbound_mission_id', $mission->id)->whereIn('status', PassStatus::sold())->whereNotIn('id', $boardedIds)->get()
+            ? Pass::query()->with('holder')
+                ->where('event_id', $mission->event_id)->where('boarding_point_id', $mission->boarding_point_id)->where('offer', $mission->offer)
+                ->whereIn('pass_type', [PassType::RoundTrip, PassType::Outbound])
+                ->whereIn('status', [PassStatus::Valid, PassStatus::ReturnUsed])
+                ->whereNull('outbound_mission_id')->whereNotIn('id', $boardedIds)->get()
             : collect();
 
         return response()->json(['data' => [

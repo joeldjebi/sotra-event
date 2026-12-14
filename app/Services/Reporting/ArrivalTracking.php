@@ -74,6 +74,33 @@ class ArrivalTracking
     }
 
     /**
+     * Passagers prévus par départ aller : les Pass ne sont pas réservés dans un bus, donc les Pass vendus d'un point
+     * de montée et d'une offre remplissent ses départs dans l'ordre (places de chaque bus).
+     *
+     * @param  Collection<int, Mission>  $outbound
+     * @return array<int, int>
+     */
+    private function plannedPassengers(Collection $outbound): array
+    {
+        $sold = Pass::query()->where('event_id', $this->event->id)->whereIn('status', PassStatus::sold())
+            ->whereIn('pass_type', [PassType::RoundTrip, PassType::Outbound])
+            ->selectRaw('boarding_point_id, offer, count(*) as total')->groupBy('boarding_point_id', 'offer')->get()
+            ->mapWithKeys(fn (Pass $row) => [$row->boarding_point_id.'|'.$row->offer->value => (int) $row->getAttribute('total')]);
+        $passengers = [];
+
+        foreach ($outbound->sortBy('planned_departure_at')->groupBy(fn (Mission $mission) => $mission->boarding_point_id.'|'.$mission->offer->value) as $key => $missions) {
+            $remaining = (int) ($sold[$key] ?? 0);
+
+            foreach ($missions as $mission) {
+                $passengers[$mission->id] = min($remaining, $mission->capacity());
+                $remaining -= $passengers[$mission->id];
+            }
+        }
+
+        return $passengers;
+    }
+
+    /**
      * PR-03 : spectateurs arrivés par tranche de 15 minutes, prévu et réel, au format de <x-ui.chart>.
      *
      * @return array{labels: list<string>, series: list<array{name: string, values: list<int>, color: string}>, unit: string}
@@ -83,8 +110,7 @@ class ArrivalTracking
         $planned = [];
         $actual = [];
         $outbound = $this->outboundMissions();
-        $passengers = Pass::query()->whereIn('outbound_mission_id', $outbound->modelKeys())->whereIn('status', PassStatus::sold())
-            ->selectRaw('outbound_mission_id, count(*) as total')->groupBy('outbound_mission_id')->pluck('total', 'outbound_mission_id');
+        $passengers = $this->plannedPassengers($outbound);
 
         foreach ($outbound as $mission) {
             $minutes = $mission->boardingPoint->travel_minutes ?? $this->zones->estimatedTravelMinutes((float) $mission->boardingPoint->distance_km);

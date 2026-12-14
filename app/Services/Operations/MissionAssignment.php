@@ -4,11 +4,9 @@ namespace App\Services\Operations;
 
 use App\Enums\BusStatus;
 use App\Enums\DeviceStatus;
-use App\Enums\Direction;
 use App\Enums\StaffRole;
 use App\Models\Bus;
 use App\Models\Device;
-use App\Models\Event;
 use App\Models\Mission;
 use App\Models\MissionAssignmentChange;
 use App\Models\Staff;
@@ -105,58 +103,6 @@ class MissionAssignment
         });
 
         return $mission;
-    }
-
-    /**
-     * Affecte automatiquement un bus libre à chaque mission sans bus d'un événement, pour un sens : bus en service
-     * de la gamme de l'offre, assez grand pour les places prévues (le plus petit qui convient, sinon le plus grand
-     * pour les passagers déjà affectés), en préférant les bus dont le convoyeur habituel est libre.
-     * L'équipage habituel suit le bus. Renvoie le nombre de missions affectées.
-     */
-    public function autoAssign(Event $event, Direction $direction): int
-    {
-        $missions = Mission::query()->withoutGlobalScopes()->withCount('outboundPasses')
-            ->where('event_id', $event->id)->where('direction', $direction)->whereNull('bus_id')
-            ->orderBy('boarding_point_id')->orderBy('offer')->orderBy('sequence')->get();
-
-        if ($missions->isEmpty()) {
-            return 0;
-        }
-
-        $busy = Mission::query()->withoutGlobalScopes()->where('event_id', $event->id)->where('direction', $direction);
-        $usedBuses = (clone $busy)->whereNotNull('bus_id')->pluck('bus_id')->merge($event->reserveBuses()->pluck('bus_id'))->all();
-        $usedConveyors = (clone $busy)->whereNotNull('conveyor_id')->pluck('conveyor_id')->all();
-
-        $buses = Bus::query()->withoutGlobalScopes()->where('company_id', $event->company_id)
-            ->whereNotIn('status', [BusStatus::Broken, BusStatus::OutOfService])
-            ->whereNotIn('id', $usedBuses)
-            ->orderBy('capacity')->orderByRaw('length(number), number')
-            ->get();
-
-        $assigned = 0;
-
-        foreach ($missions as $mission) {
-            $candidates = $buses->filter(fn (Bus $bus): bool => $bus->category->value === $mission->offer->value && $bus->capacity >= $mission->outbound_passes_count);
-            $crewFree = $candidates->filter(fn (Bus $bus): bool => $bus->conveyor_id !== null && ! in_array($bus->conveyor_id, $usedConveyors, true));
-            $pool = $crewFree->isNotEmpty() ? $crewFree : $candidates;
-            $bus = $pool->first(fn (Bus $bus): bool => $bus->capacity >= $mission->seats) ?? $pool->sortByDesc('capacity')->first();
-
-            if ($bus === null) {
-                continue;
-            }
-
-            try {
-                $this->assign($mission, ['bus_id' => $bus->id]);
-            } catch (ValidationException) {
-                continue;
-            }
-
-            $buses = $buses->reject(fn (Bus $candidate): bool => $candidate->id === $bus->id);
-            $usedConveyors[] = $mission->conveyor_id;
-            $assigned++;
-        }
-
-        return $assigned;
     }
 
     /**

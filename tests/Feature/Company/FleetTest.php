@@ -10,7 +10,6 @@ use App\Enums\StaffRole;
 use App\Livewire\Admin\Events\OfferCapacity;
 use App\Livewire\Company\BusesTable;
 use App\Livewire\Company\DepotsTable;
-use App\Livewire\Company\TransportPlan;
 use App\Models\Bus;
 use App\Models\Company;
 use App\Models\Depot;
@@ -188,18 +187,13 @@ it('avertit quand les bus demandés dépassent la flotte de la compagnie, sans b
     $premium = $event->offers()->create(['offer' => Offer::Premium]);
     $gold = $event->offers()->create(['offer' => Offer::Gold]);
 
-    Livewire::test(TransportPlan::class)
+    $this->actingAs(userWithRole(Role::Operator));
+
+    Livewire::test(OfferCapacity::class, ['event' => $event])
         ->set("capacity.{$premium->id}", ['bus_count' => '3', 'seats_per_bus' => '50'])
         ->set("capacity.{$gold->id}", ['bus_count' => '1', 'seats_per_bus' => '30'])
-        ->assertSee("3 bus demandés, mais la flotte de {$this->company->name} n'en compte que 2 en Premium")
-        ->assertSee('50 places par bus, mais les bus Premium de la flotte en ont 40 au plus.')
-        ->assertSee('Aucun bus Gold en service ou en réserve')
-        ->call('save', $event->id)
-        ->assertHasNoErrors();
-
-    expect($premium->fresh()->capacity())->toBe(150);
-
-    $this->actingAs(userWithRole(Role::Operator));
+        ->assertSee('3 bus demandés')
+        ->assertSee('Aucun bus Gold');
 
     Livewire::test(OfferCapacity::class, ['event' => $event])
         ->set("capacity.{$premium->id}.bus_count", '2')
@@ -212,10 +206,6 @@ it('avertit quand les bus demandés dépassent la flotte de la compagnie, sans b
 it('signale une flotte pas encore saisie, avec un lien pour la renseigner', function () {
     $event = Event::factory()->create(['company_id' => $this->company->id, 'status' => EventStatus::Accepted]);
     $standard = $event->offers()->create(['offer' => Offer::Standard, 'bus_count' => 4, 'seats_per_bus' => 50]);
-
-    Livewire::test(TransportPlan::class)
-        ->assertSee("{$this->company->name} n'a pas encore saisi sa flotte : le nombre de bus ne peut pas être vérifié.")
-        ->assertSee(route('company.assignments.fleet'));
 
     $this->actingAs(userWithRole(Role::SuperAdmin));
 

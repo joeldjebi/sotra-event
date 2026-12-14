@@ -170,8 +170,8 @@ Route::middleware(['auth', 'active'])->group(function () {
                 'title' => Event::query()->whereIn('status', EventStatus::visibleToCompany())->findOrFail($eventId)->name,
                 'subtitle' => 'Événements',
             ]))->whereNumber('eventId')->middleware('can:'.Permission::ProposedEventsView->value)->name('events.show');
-            // Plan de transport et affectations : une seule page (capacité, départs, bus et convoyeurs), sous deux adresses.
-            LivewirePage::route('plan-de-transport', 'transport-plan', 'company.assignments', 'Plan de transport et affectations', Permission::OperationsView);
+            // Départs saisis à la main (convoyeur, chauffeur, bus, point de montée, heure) ; anciennes adresses redirigées.
+            LivewirePage::route('departs', 'departures', 'company.departures', 'Départs', Permission::FleetView);
             LivewirePage::route('lignes-par-defaut', 'lines', 'company.default-lines', 'Lignes par défaut', Permission::OperationsView);
             LivewirePage::route('exploitation-en-direct', 'live', 'company.live-operations', 'Exploitation en direct', Permission::OperationsView);
             LivewirePage::route('pannes', 'breakdowns', 'company.breakdowns-table', 'Pannes & interventions', Permission::BreakdownsView);
@@ -185,9 +185,7 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::get('reversements/{payout}/releve.pdf', [PayoutDocumentController::class, 'statement'])->name('payouts.statement');
                 Route::get('reversements/{payout}/justificatif', [PayoutDocumentController::class, 'proof'])->name('payouts.proof');
             });
-            LivewirePage::route('affectations', 'assignments', 'company.assignments', 'Plan de transport et affectations', Permission::FleetView);
-            LivewirePage::route('convoyeurs', 'conveyors', 'company.conveyor-assignments', 'Affecter les convoyeurs', Permission::FleetView);
-            LivewirePage::route('bus', 'assignments.fleet', 'company.buses-table', 'Flotte', Permission::FleetView);
+            LivewirePage::route('bus', 'assignments.fleet', 'company.buses-table', 'Flotte et équipages', Permission::FleetView);
             LivewirePage::route('depots', 'depots', 'company.depots-table', 'Dépôts', Permission::FleetView);
             LivewirePage::route('personnel', 'staff', 'company.staff-table', 'Chauffeurs & convoyeurs', Permission::StaffView);
             LivewirePage::route('equipes-techniques', 'tech-teams', 'company.tech-teams-table', 'Équipes service technique', Permission::TechTeamsView);
@@ -228,6 +226,11 @@ Route::middleware(['auth', 'active'])->group(function () {
         });
     });
 });
+
+// Anciennes pages de la compagnie (plan de transport, affectations, convoyeurs) : remplacées par « Départs ».
+foreach (['plan-de-transport', 'affectations', 'convoyeurs'] as $legacyCompanyPage) {
+    Route::redirect("compagnie/{$legacyCompanyPage}", '/compagnie/departs');
+}
 
 if (app()->isLocal()) {
     // Boîte d'envoi des SMS simulés (codes OTP), uniquement en local.

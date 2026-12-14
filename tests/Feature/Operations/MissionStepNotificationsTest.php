@@ -9,7 +9,6 @@ use App\Models\Mission;
 use App\Models\OutboundMessage;
 use App\Models\SmsMessage;
 use App\Models\Staff;
-use App\Services\Operations\MissionPlanner;
 use App\Services\Sales\PassTokenService;
 use Clickbar\Magellan\Data\Geometries\Point;
 use Illuminate\Support\Collection;
@@ -22,7 +21,7 @@ beforeEach(function () {
     $this->event->dropZones()->create(['name' => 'Parking P3 · porte Nord', 'usage' => 'depose', 'location' => Point::makeGeodetic(5.4950, -4.0780), 'radius_m' => 200]);
     $this->first = paidOrder($this->event, 2);
     $this->second = paidOrder($this->event, 1);
-    app(MissionPlanner::class)->plan($this->event);
+    planDepartures($this->event);
 
     $this->mission = Mission::query()->where('direction', Direction::Outbound)->sole();
     $this->conveyor = Staff::factory()->role(StaffRole::Conveyor)->create(['company_id' => $this->event->company_id]);

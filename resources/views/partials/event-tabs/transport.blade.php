@@ -28,6 +28,6 @@
             <td><x-ui.badge :tone="$row['status']->tone()">{{ $row['status']->label() }}</x-ui.badge></td>
         </tr>
     @empty
-        <tr><td colspan="8"><x-ui.empty-state icon="bus" title="Plan de transport à venir" description="La compagnie répartit les bus selon les ventes, avant le jour J." /></td></tr>
+        <tr><td colspan="8"><x-ui.empty-state icon="bus" title="Départs à venir" description="La compagnie crée ses départs (bus, convoyeur, point de montée) avant le jour J." /></td></tr>
     @endforelse
 </x-ui.table>

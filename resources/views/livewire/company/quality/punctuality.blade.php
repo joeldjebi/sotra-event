@@ -33,7 +33,7 @@
                 <td><x-ui.badge :tone="$row['on_time'] === null ? 'neutral' : ($row['on_time'] ? 'success' : 'warning')">{{ $row['gap_label'] }}</x-ui.badge></td>
             </tr>
         @empty
-            <tr><td colspan="6"><x-ui.empty-state icon="clock" title="Aucun départ" description="Les départs apparaissent quand le plan de transport est généré." /></td></tr>
+            <tr><td colspan="6"><x-ui.empty-state icon="clock" title="Aucun départ" description="Les départs apparaissent une fois créés (menu « Départs »)." /></td></tr>
         @endforelse
     </x-ui.table>
 

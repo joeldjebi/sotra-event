@@ -2,13 +2,12 @@
 
 use App\Enums\Role;
 use App\Livewire\Admin\CompaniesTable;
-use App\Livewire\Company\Assignments;
 use App\Livewire\Company\BusesTable;
+use App\Livewire\Company\Departures;
 use App\Livewire\Company\DevicesTable;
 use App\Livewire\Company\ProposedEvents;
 use App\Livewire\Company\StaffTable;
 use App\Livewire\Company\TeamTable;
-use App\Livewire\Company\TransportPlan;
 use App\Models\Bus;
 use App\Models\Company;
 use App\Models\User;
@@ -84,15 +83,15 @@ it('ouvre à chaque direction SOTRA ses seuls écrans', function (Role $role, ar
     }
 })->with([
     'direction générale' => [Role::GeneralManagement,
-        ['/compagnie', '/compagnie/ventes', '/compagnie/evenements-proposes', '/compagnie/reversements', '/compagnie/plan-de-transport', '/compagnie/exploitation-en-direct',
-            '/compagnie/affectations', '/compagnie/bus', '/compagnie/depots', '/compagnie/personnel', '/compagnie/pannes', '/compagnie/equipes-techniques',
+        ['/compagnie', '/compagnie/ventes', '/compagnie/evenements-proposes', '/compagnie/reversements', '/compagnie/departs', '/compagnie/exploitation-en-direct',
+            '/compagnie/bus', '/compagnie/depots', '/compagnie/personnel', '/compagnie/pannes', '/compagnie/equipes-techniques',
             '/compagnie/terminaux', '/compagnie/qualite', '/compagnie/qualite/reclamations'],
         ['/compagnie/equipe', '/admin']],
     'direction commerciale' => [Role::Commercial,
         ['/compagnie/ventes', '/compagnie/evenements-proposes', '/compagnie/reversements'],
-        ['/compagnie/plan-de-transport', '/compagnie/bus', '/compagnie/personnel', '/compagnie/qualite', '/compagnie/equipe']],
+        ['/compagnie/departs', '/compagnie/bus', '/compagnie/personnel', '/compagnie/qualite', '/compagnie/equipe']],
     'direction de l\'exploitation' => [Role::Operations,
-        ['/compagnie/plan-de-transport', '/compagnie/exploitation-en-direct', '/compagnie/affectations', '/compagnie/bus', '/compagnie/personnel',
+        ['/compagnie/departs', '/compagnie/exploitation-en-direct', '/compagnie/bus', '/compagnie/personnel',
             '/compagnie/pannes', '/compagnie/terminaux', '/compagnie/qualite', '/compagnie/qualite/reclamations'],
         ['/compagnie/ventes', '/compagnie/evenements-proposes', '/compagnie/reversements', '/compagnie/equipe']],
     'administrateur' => [Role::CompanyAdmin,
@@ -114,8 +113,8 @@ it('laisse la direction générale tout consulter sans rien modifier', function 
     Livewire::test(BusesTable::class)->call('openImport')->assertForbidden();
     Livewire::test(StaffTable::class)->call('create')->assertForbidden();
     Livewire::test(DevicesTable::class)->call('create')->assertForbidden();
-    Livewire::test(TransportPlan::class)->call('generate', 1)->assertForbidden();
-    Livewire::test(Assignments::class)->call('removeReserve', 1)->assertForbidden();
+    Livewire::test(Departures::class)->call('create')->assertForbidden();
+    Livewire::test(Departures::class)->call('removeReserve', 1)->assertForbidden();
     Livewire::test(ProposedEvents::class)->call('accept', 1)->assertForbidden();
 
     expect(Bus::query()->whereKey($bus->id)->exists())->toBeTrue();

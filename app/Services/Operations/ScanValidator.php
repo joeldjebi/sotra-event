@@ -209,10 +209,6 @@ class ScanValidator
             return [$pass, ScanResult::Orange, ScanReason::OtherPoint];
         }
 
-        if ($segment === Segment::Outbound && $pass->outbound_mission_id !== null && $pass->outbound_mission_id !== $mission->id) {
-            return [$pass, ScanResult::Orange, ScanReason::OtherBus];
-        }
-
         return [$pass, ScanResult::Green, null];
     }
 

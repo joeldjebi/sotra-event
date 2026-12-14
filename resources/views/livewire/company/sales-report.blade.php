@@ -21,7 +21,7 @@
             <x-ui.kpi label="Recette brute" :value="$money($report['gross'])" :hint="'FCFA, prix moyen '.number_format($report['average_price'], 0, ',', ' ')" />
             <x-ui.kpi :label="'Part compagnie ('.(100 - (float) $event->commission_rate).' %)'" :value="$money($report['company_share'])" hint="FCFA à reverser" />
             <x-ui.kpi label="Remplissage prévu" :value="$report['fill_rate'] !== null ? $report['fill_rate'].' %' : '—'"
-                      :hint="$report['buses_planned'] > 0 ? $report['buses_planned'].' bus · '.$report['seats_planned'].' places' : 'plan de transport à générer'" />
+                      :hint="$report['buses_planned'] > 0 ? $report['buses_planned'].' bus · '.$report['seats_planned'].' places' : 'départs à créer'" />
         </div>
 
         {{-- CO-05 : prochain reversement de l'événement. --}}

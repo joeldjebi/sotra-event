@@ -16,7 +16,6 @@ use App\Models\Customer;
 use App\Models\Mission;
 use App\Models\Pass;
 use App\Models\Staff;
-use App\Services\Operations\MissionPlanner;
 use App\Services\Sales\PassNotifier;
 use App\Services\Sales\PassTokenService;
 use Illuminate\Support\Str;
@@ -114,7 +113,7 @@ it('transféré : celui qui donne le garde dans son historique sans QR ; l\'anci
 
     // L'ancien lien public est mort ; l'ancien QR est refusé au bus, le nouveau accepté.
     $this->get($oldLink)->assertStatus(410);
-    app(MissionPlanner::class)->plan($this->event);
+    planDepartures($this->event);
     $mission = Mission::query()->where('direction', Direction::Outbound)->sole();
     $conveyor = Staff::factory()->role(StaffRole::Conveyor)->create(['company_id' => $this->event->company_id]);
     $mission->update(['conveyor_id' => $conveyor->id]);
