@@ -5833,7 +5833,7 @@
         "securitySchemes": {
             "sanctum": {
                 "type": "http",
-                "description": "Jeton obtenu par `POST /auth/login` (`audience: staff`, mot de passe de 8 chiffres reçu par SMS), à envoyer dans l’en-tête `Authorization: Bearer <jeton>` avec `X-Device-Serial` et `X-App-Version`. Un jeton par appareil, sans expiration, révoqué par `POST /auth/logout`.",
+                "description": "Jeton obtenu par `POST /auth/otp` puis `POST /auth/verify` (`audience: staff`, code reçu par SMS, sans mot de passe), à envoyer dans l’en-tête `Authorization: Bearer <jeton>` avec `X-Device-Serial` et `X-App-Version`. Un jeton par appareil, sans expiration, révoqué par `POST /auth/logout`.",
                 "scheme": "bearer",
                 "bearerFormat": "Sanctum"
             }
@@ -6272,13 +6272,12 @@
                     },
                     "audience": {
                         "type": "string",
-                        "description": "Population visée par un code OTP.\n",
+                        "description": "Toujours `staff` dans l’app pro (convoyeurs et techniciens).",
                         "enum": [
-                            "customer",
                             "staff"
                         ],
                         "examples": [
-                            "customer"
+                            "staff"
                         ]
                     }
                 },
@@ -6392,13 +6391,12 @@
                     },
                     "audience": {
                         "type": "string",
-                        "description": "Population visée par un code OTP.\n",
+                        "description": "Toujours `staff` dans l’app pro (convoyeurs et techniciens).",
                         "enum": [
-                            "customer",
                             "staff"
                         ],
                         "examples": [
-                            "customer"
+                            "staff"
                         ]
                     },
                     "code": {

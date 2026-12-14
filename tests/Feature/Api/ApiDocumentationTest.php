@@ -155,3 +155,17 @@ it('intègre le contenu des références dans le Swagger autonome, sans boucler 
         ->toBe(['type' => 'object', 'properties' => ['quantity' => ['type' => 'integer']]])
         ->and($inline['components']['schemas']['Node']['properties']['child']['properties']['child'])->toBe(['$ref' => '#/components/schemas/Node']);
 });
+
+it('montre audience « staff » seulement dans la documentation de l’app pro', function () {
+    $pro = openApiDocument(ApiDocumentationServiceProvider::PRO_API);
+    $spectator = openApiDocument();
+
+    $audience = fn (array $doc, string $schema) => collect($doc['components']['schemas'])->first(fn ($value, $key) => class_basename($key) === $schema)['properties']['audience'];
+
+    foreach (['RequestOtpRequest', 'VerifyOtpRequest'] as $schema) {
+        expect($audience($pro, $schema)['enum'])->toBe(['staff'])
+            ->and($audience($pro, $schema)['examples'])->toBe(['staff']);
+    }
+
+    expect($audience($spectator, 'RequestOtpRequest')['examples'])->toBe(['customer']);
+});

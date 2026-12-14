@@ -153,7 +153,20 @@ class ApiDocumentationServiceProvider extends ServiceProvider
                 $openApi->info->description = File::exists($guide) ? File::get($guide) : $openApi->info->description;
 
                 if (isset($openApi->components->securitySchemes['sanctum'])) {
-                    $openApi->components->securitySchemes['sanctum']->setDescription('Jeton obtenu par `POST /auth/login` (`audience: staff`, mot de passe de 8 chiffres reçu par SMS), à envoyer dans l’en-tête `Authorization: Bearer <jeton>` avec `X-Device-Serial` et `X-App-Version`. Un jeton par appareil, sans expiration, révoqué par `POST /auth/logout`.');
+                    $openApi->components->securitySchemes['sanctum']->setDescription('Jeton obtenu par `POST /auth/otp` puis `POST /auth/verify` (`audience: staff`, code reçu par SMS, sans mot de passe), à envoyer dans l’en-tête `Authorization: Bearer <jeton>` avec `X-Device-Serial` et `X-App-Version`. Un jeton par appareil, sans expiration, révoqué par `POST /auth/logout`.');
+                }
+
+                // App pro : seul le personnel s'y connecte, `audience` vaut toujours `staff`.
+                foreach ($openApi->components->schemas as $name => $schema) {
+                    if (! in_array(class_basename((string) $name), ['RequestOtpRequest', 'VerifyOtpRequest'], true)
+                        || ! $schema instanceof Schema || ! $schema->type instanceof ObjectType) {
+                        continue;
+                    }
+
+                    ($schema->type->properties['audience'] ?? null)?->enum(['staff'])
+                        ->example('staff')
+                        ->examples([])
+                        ->setDescription('Toujours `staff` dans l’app pro (convoyeurs et techniciens).');
                 }
             });
 
