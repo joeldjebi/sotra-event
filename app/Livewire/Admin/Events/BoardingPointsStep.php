@@ -10,6 +10,8 @@ use App\Models\CompanyLine;
 use App\Models\Event;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\PickupPoint;
+use App\Models\PickupPointStop;
 use App\Services\CompanyDefaultLines;
 use App\Services\ZoneResolver;
 use Clickbar\Magellan\Data\Geometries\Point;
@@ -37,6 +39,9 @@ class BoardingPointsStep extends Component
 
     /** Ligne par défaut de la compagnie dont le point est issu ('' : point saisi librement). */
     public string $company_line_id = '';
+
+    /** Point du catalogue de l'admin dont le point est issu ('' : aucun). */
+    public string $pickup_point_id = '';
 
     public string $commune_code = '';
 
@@ -85,7 +90,7 @@ class BoardingPointsStep extends Component
 
     public function create(): void
     {
-        $this->reset(['editingId', 'company_line_id', 'commune_code', 'place', 'latitude', 'longitude', 'departure_time', 'return_time', 'travel_minutes', 'zone_forced', 'forced_zone', 'zone_justification']);
+        $this->reset(['editingId', 'company_line_id', 'pickup_point_id', 'commune_code', 'place', 'latitude', 'longitude', 'departure_time', 'return_time', 'travel_minutes', 'zone_forced', 'forced_zone', 'zone_justification']);
         $this->resetValidation();
         $this->showForm = true;
     }
@@ -96,6 +101,7 @@ class BoardingPointsStep extends Component
         $this->resetValidation();
         $this->editingId = $point->id;
         $this->company_line_id = (string) $point->company_line_id;
+        $this->pickup_point_id = (string) $point->pickup_point_id;
         $this->commune_code = $point->commune_code;
         $this->place = $point->place;
         $this->latitude = (string) $point->location->getLatitude();
@@ -129,6 +135,68 @@ class BoardingPointsStep extends Component
     }
 
     /**
+     * Commune choisie pour un nouveau point : son point de ramassage principal du catalogue est repris d'office
+     * (sauf si un lieu habituel de la compagnie est déjà choisi).
+     */
+    public function updatedCommuneCode(string $code): void
+    {
+        $this->pickup_point_id = '';
+
+        if ($this->editingId !== null || $this->company_line_id !== '') {
+            return;
+        }
+
+        $point = $this->pickupPoints($code)->first();
+
+        if ($point !== null) {
+            $this->applyPickupPoint($point);
+        }
+    }
+
+    /**
+     * Point du catalogue choisi : nom, position, durée de trajet et horaires proposés (modifiables ensuite).
+     */
+    public function updatedPickupPointId(string $pointId): void
+    {
+        $point = $pointId === '' ? null : $this->pickupPoints($this->commune_code)->firstWhere('id', (int) $pointId);
+
+        if ($point === null) {
+            $this->pickup_point_id = '';
+
+            return;
+        }
+
+        $this->applyPickupPoint($point);
+    }
+
+    private function applyPickupPoint(PickupPoint $point): void
+    {
+        $zones = app(ZoneResolver::class);
+        $travelMinutes = $point->travel_minutes ?? $zones->estimatedTravelMinutes($zones->distanceKm($this->event->venue->location, $point->location));
+        [$departureAt, $returnAt] = app(CompanyDefaultLines::class)->suggestedSchedule($this->event, $travelMinutes);
+
+        $this->pickup_point_id = (string) $point->id;
+        $this->commune_code = $point->commune_code;
+        $this->place = $point->name;
+        $this->latitude = (string) $point->location->getLatitude();
+        $this->longitude = (string) $point->location->getLongitude();
+        $this->travel_minutes = (string) $travelMinutes;
+        $this->departure_time = $departureAt->format('H:i');
+        $this->return_time = $returnAt->format('H:i');
+    }
+
+    /**
+     * Points du catalogue d'une commune qui desservent le lieu de l'événement, le principal en premier.
+     *
+     * @return Collection<int, PickupPoint>
+     */
+    private function pickupPoints(string $communeCode): Collection
+    {
+        return $communeCode === '' ? new Collection
+            : PickupPoint::query()->withCount('stops')->where('commune_code', $communeCode)->serving($this->event->venue_id)->get();
+    }
+
+    /**
      * Crée les points des communes où la compagnie a une ligne par défaut et qui n'en ont pas encore.
      */
     public function importDefaultLines(CompanyDefaultLines $defaultLines): void
@@ -145,6 +213,7 @@ class BoardingPointsStep extends Component
 
         $this->validate([
             'company_line_id' => ['nullable', Rule::in($this->servingLines()->pluck('id')->map(fn (int $id) => (string) $id)->all())],
+            'pickup_point_id' => ['nullable', 'exists:pickup_points,id'],
             'commune_code' => ['required', Rule::in(array_keys((array) config('eventtrans.communes')))],
             'place' => ['required', 'string', 'max:120'],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
@@ -167,6 +236,7 @@ class BoardingPointsStep extends Component
 
         $point = BoardingPoint::query()->updateOrCreate(['id' => $this->editingId, 'event_id' => $this->event->id], [
             'company_line_id' => $this->company_line_id !== '' ? (int) $this->company_line_id : null,
+            'pickup_point_id' => $this->pickup_point_id !== '' ? (int) $this->pickup_point_id : null,
             'commune' => config('eventtrans.communes')[$this->commune_code],
             'commune_code' => $this->commune_code,
             'place' => $this->place,
@@ -182,10 +252,43 @@ class BoardingPointsStep extends Component
 
         // Point saisi librement près d'un lieu habituel de la compagnie : rattaché à cette ligne (bus repris).
         $defaultLines->linkBoardingPoints($this->event);
+        $copiedStops = $this->copyCatalogStops($point);
 
         $this->showForm = false;
         $this->dispatch('event-updated');
-        $this->notify("{$point->commune} · {$point->place} : zone {$point->zone} ({$point->distance_km} km).");
+        $this->notify("{$point->commune} · {$point->place} : zone {$point->zone} ({$point->distance_km} km)."
+            .($copiedStops > 0 ? " {$copiedStops} arrêt(s) repris du catalogue." : ''));
+    }
+
+    /**
+     * Point repris du catalogue et encore sans arrêt : ses arrêts y sont recopiés (ceux qui tiennent dans le trajet,
+     * sauf ceux dont la position importée reste à vérifier).
+     */
+    private function copyCatalogStops(BoardingPoint $point): int
+    {
+        if ($point->pickup_point_id === null || $point->stops()->exists()) {
+            return 0;
+        }
+
+        $copied = 0;
+
+        $catalogStops = PickupPointStop::query()->where('pickup_point_id', $point->pickup_point_id)->where('needs_review', false)
+            ->orderBy('minutes_after_departure')->orderBy('position')->get();
+
+        foreach ($catalogStops as $stop) {
+            if ($stop->minutes_after_departure > (int) $point->travel_minutes) {
+                continue;
+            }
+
+            $point->stops()->create([
+                'name' => $stop->name,
+                'location' => $stop->location,
+                'minutes_after_departure' => $stop->minutes_after_departure,
+                'position' => ++$copied,
+            ]);
+        }
+
+        return $copied;
     }
 
     public function delete(int $pointId): void
@@ -325,6 +428,7 @@ class BoardingPointsStep extends Component
             'communes' => collect((array) config('eventtrans.communes'))->mapWithKeys(fn ($name, $code) => [$code => "{$name} ({$code})"])->all(),
             'zoneOptions' => collect(ZoneResolver::zones())->mapWithKeys(fn (int $zone) => [(string) $zone => "Zone {$zone} · ".ZoneResolver::zoneLabel($zone)])->all(),
             'hasOrders' => $this->event->hasOrders(),
+            'pickupOptions' => $this->pickupPoints($this->commune_code)->mapWithKeys(fn (PickupPoint $point) => [(string) $point->id => $point->name.($point->is_main ? ' (principal)' : '').($point->needs_review ? ' · position à vérifier' : '').($point->stops_count > 0 ? " · {$point->stops_count} arrêt(s)" : '')])->all(),
             'servingLines' => $this->servingLines()->mapWithKeys(fn (CompanyLine $line) => [(string) $line->id => $line->label()])->all(),
             'leadMinutes' => (int) config('eventtrans.events.boarding_lead_minutes'),
         ]);

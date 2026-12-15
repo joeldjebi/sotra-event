@@ -26,6 +26,7 @@ final class Navigation
                     ['Tableau de bord', 'home', 'admin.dashboard', Permission::PlatformDashboard],
                     ['Événements', 'calendar', 'admin.events', Permission::EventsView],
                     ['Lieux', 'map-pin', 'admin.venues', Permission::EventsManage],
+                    ['Points de ramassage', 'route', 'admin.pickup-points', Permission::EventsManage],
                     ['Catégories', 'tag', 'admin.categories', Permission::EventsManage],
                     ['Offres', 'sparkles', 'admin.offers', Permission::EventsManage],
                     ['Compagnies', 'building', 'admin.companies', Permission::CompaniesManage],

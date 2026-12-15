@@ -157,7 +157,7 @@ class CompanyDefaultLines
 
             $distance = $this->zones->distanceKm($event->venue->location, $line->location);
             $travelMinutes = $this->zones->estimatedTravelMinutes($distance);
-            $departureAt = $this->roundDownToQuarter($event->starts_at->copy()->subMinutes($travelMinutes + self::ARRIVAL_MARGIN_MINUTES));
+            [$departureAt, $returnAt] = $this->suggestedSchedule($event, $travelMinutes);
 
             BoardingPoint::query()->create([
                 'event_id' => $event->id,
@@ -170,7 +170,7 @@ class CompanyDefaultLines
                 'zone' => $this->zones->zoneFor($distance),
                 'zone_forced' => false,
                 'departure_at' => $departureAt,
-                'return_departure_at' => $event->ends_at->copy()->addMinutes(self::RETURN_DELAY_MINUTES),
+                'return_departure_at' => $returnAt,
                 'travel_minutes' => $travelMinutes,
                 'position' => ++$position,
             ]);
@@ -178,6 +178,20 @@ class CompanyDefaultLines
         }
 
         return $created;
+    }
+
+    /**
+     * Horaires proposés pour un point à $travelMinutes du lieu : départ aller pour arriver 30 min avant le début
+     * (arrondi au quart d'heure inférieur), départ retour 30 min après la fin prévue.
+     *
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    public function suggestedSchedule(Event $event, int $travelMinutes): array
+    {
+        return [
+            $this->roundDownToQuarter($event->starts_at->copy()->subMinutes($travelMinutes + self::ARRIVAL_MARGIN_MINUTES)),
+            $event->ends_at->copy()->addMinutes(self::RETURN_DELAY_MINUTES),
+        ];
     }
 
     private function roundDownToQuarter(Carbon $time): Carbon

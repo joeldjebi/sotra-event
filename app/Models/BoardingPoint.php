@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $event_id
  * @property int|null $company_line_id ligne par défaut de la compagnie dont le point est issu
+ * @property int|null $pickup_point_id point du catalogue de l'admin dont le point est issu
  * @property string $commune
  * @property string $commune_code
  * @property string $place
@@ -36,7 +37,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, BoardingStop> $stops
  */
 #[Fillable([
-    'event_id', 'company_line_id', 'commune', 'commune_code', 'place', 'location', 'distance_km', 'zone', 'zone_forced',
+    'event_id', 'company_line_id', 'pickup_point_id', 'commune', 'commune_code', 'place', 'location', 'distance_km', 'zone', 'zone_forced',
     'zone_justification', 'departure_at', 'return_departure_at', 'travel_minutes', 'position', 'cancelled_at', 'cancellation_reason',
 ])]
 class BoardingPoint extends Model

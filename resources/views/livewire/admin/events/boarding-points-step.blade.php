@@ -63,7 +63,11 @@
             @if ($servingLines !== [])
                 <x-ui.select label="Lieu habituel de {{ $event->company->name }}" name="company_line_id" wire:model.live="company_line_id" :options="$servingLines" placeholder="Aucun : saisir un autre lieu" />
             @endif
-            <x-ui.select label="Commune" name="commune_code" wire:model="commune_code" :options="$communes" placeholder="Choisir" />
+            <x-ui.select label="Commune" name="commune_code" wire:model.live="commune_code" :options="$communes" placeholder="Choisir" />
+            @if ($pickupOptions !== [] && $company_line_id === '')
+                <x-ui.select label="Point de ramassage" name="pickup_point_id" wire:model.live="pickup_point_id" :options="$pickupOptions" placeholder="Aucun : saisir un autre lieu"
+                             hint="Repris du catalogue : position, trajet, horaires et arrêts (modifiables)." />
+            @endif
             <x-ui.input label="Lieu de montée" name="place" wire:model="place" placeholder="Gare Siporex" />
             <x-ui.location-picker lat="latitude" lng="longitude" place="place" />
             <div class="grid gap-4 sm:grid-cols-2">

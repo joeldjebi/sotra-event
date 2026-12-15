@@ -146,6 +146,7 @@ Route::middleware(['auth', 'active'])->group(function () {
                 Route::get('reversements/{payout}/justificatif', [PayoutDocumentController::class, 'proof'])->name('payouts.proof');
             });
             LivewirePage::route('lieux', 'venues', 'admin.venues-table', 'Lieux', Permission::EventsManage);
+            LivewirePage::route('points-de-ramassage', 'pickup-points', 'admin.pickup-points-table', 'Points de ramassage', Permission::EventsManage);
             LivewirePage::route('categories', 'categories', 'admin.event-categories-table', 'Catégories d\'événements', Permission::EventsManage);
             LivewirePage::route('offres', 'offers', 'admin.offers-table', 'Offres', Permission::EventsManage);
             LivewirePage::route('utilisateurs', 'users', 'admin.users-table', 'Utilisateurs & rôles', Permission::UsersManage);

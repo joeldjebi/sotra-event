@@ -11,7 +11,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        $this->call(RolesAndPermissionsSeeder::class);
+        $this->call([RolesAndPermissionsSeeder::class, AbidjanPickupPointsSeeder::class]);
 
         if (app()->environment(['local', 'staging', 'testing'])) {
             $this->call([DemoSeeder::class, DemoEventsSeeder::class]);

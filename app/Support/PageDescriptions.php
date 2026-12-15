@@ -29,6 +29,7 @@ final class PageDescriptions
         'admin.payments' => 'Historique des paiements : chaque tentative (PAY-…, transaction FineoPay, commande, spectateur, montant, statut, motif d\'échec), notifications reçues de FineoPay et vérification à la demande ; transactions du compte FineoPay lues en direct et rapprochées.',
         'admin.refunds' => 'Suivi des remboursements et de leurs délais. Relancez un remboursement automatique ou traitez-le à la main en saisissant la référence de l\'opération.',
         'admin.payouts' => 'Relevés de reversement par événement et par compagnie : recalcul tant qu\'ils ne sont pas validés, validation, paiement et justificatif.',
+        'admin.pickup-points' => 'Points de ramassage habituels de chaque commune, avec leurs arrêts. À l\'étape 2 d\'un événement, choisir une commune les reprend : position, durée de trajet et arrêts.',
         'admin.venues' => 'Stades, salles et autres lieux d\'événements. Leur position GPS sert à calculer la zone tarifaire de chaque point d\'embarquement.',
         'admin.categories' => 'Catégories d\'événements (concert, football…). Chaque événement en a une ; les applications s\'en servent comme filtre. Une catégorie utilisée se désactive au lieu d\'être supprimée.',
         'admin.offers' => 'Les trois offres de Pass (Standard, Premium, Gold) : nom affiché, description, ordre et activation. Une offre désactivée n\'est plus proposée pour un nouvel événement ; ceux qui l\'ont déjà la gardent.',
