@@ -41,3 +41,15 @@ it('refuse sans code passe-partout configuré ou sans compagnie désignée', fun
 
     expect(Customer::query()->count())->toBe(0);
 });
+
+it('laisse plusieurs testeurs demander un code pour le numéro de test, sans délai ni limite par numéro', function () {
+    foreach (range(1, 5) as $attempt) {
+        $this->postJson('/api/v1/auth/otp', ['phone' => '0700000001', 'audience' => 'customer'])->assertStatus(202);
+    }
+
+    // Un numéro ordinaire garde son délai de renvoi et sa limite.
+    $this->postJson('/api/v1/auth/otp', ['phone' => '0707080839', 'audience' => 'customer'])->assertStatus(202);
+    $this->postJson('/api/v1/auth/otp', ['phone' => '0707080839', 'audience' => 'customer'])
+        ->assertStatus(429)
+        ->assertJsonPath('code', 'OTP_RESEND_TOO_SOON');
+});

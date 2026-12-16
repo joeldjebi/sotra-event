@@ -15,6 +15,7 @@ use App\Integrations\Payment\FineoPayAggregator;
 use App\Integrations\Sms\LogSmsSender;
 use App\Integrations\Sms\MtargetSmsSender;
 use App\Models\User;
+use App\Services\OtpService;
 use App\Support\PhoneNumber;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -90,8 +91,13 @@ class AppServiceProvider extends ServiceProvider
                 ? PhoneNumber::parse((string) $request->input('phone'))->e164
                 : (string) $request->input('phone');
 
+            // Numéro de test des stores (code passe-partout, aucun SMS) : partagé par plusieurs testeurs, il n'a pas
+            // de limite par numéro ; la limite par adresse IP reste.
+            $isTestPhone = PhoneNumber::isValid((string) $request->input('phone'))
+                && app(OtpService::class)->isMasterPhone(PhoneNumber::parse((string) $request->input('phone')));
+
             return [
-                Limit::perMinutes(10, 3)->by('otp-send-phone:'.$phone),
+                $isTestPhone ? Limit::none() : Limit::perMinutes(10, 3)->by('otp-send-phone:'.$phone),
                 Limit::perHour(20)->by('otp-send-ip:'.$request->ip()),
             ];
         });

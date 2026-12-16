@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Log;
  * Code à 6 chiffres, valable 5 min, 5 essais, haché en base, renvoi limité (config eventtrans.otp).
  *
  * Code passe-partout (OTP_MASTER_CODE) : accepté uniquement pour les numéros de test listés dans OTP_MASTER_PHONES ;
- * pour ces numéros, aucun SMS n'est envoyé. Chaque connexion par ce code est tracée (journal et audit).
+ * pour ces numéros, aucun SMS n'est envoyé ni délai de renvoi imposé. Chaque connexion par ce code est tracée (journal et audit).
  */
 class OtpService
 {
@@ -25,10 +25,12 @@ class OtpService
 
     public function send(PhoneNumber $phone, OtpAudience $audience, ?string $ipAddress = null): void
     {
+        $master = $this->isMasterPhone($phone);
         $latest = $this->latest($phone, $audience);
         $cooldown = (int) config('eventtrans.otp.resend_cooldown_seconds');
 
-        if ($latest !== null && $latest->consumed_at === null && $latest->created_at->diffInSeconds(now()) < $cooldown) {
+        // Numéro de test partagé par plusieurs testeurs : pas de délai entre deux demandes.
+        if (! $master && $latest !== null && $latest->consumed_at === null && $latest->created_at->diffInSeconds(now()) < $cooldown) {
             $remaining = $this->secondsBeforeResend($phone, $audience);
 
             throw new ApiException(
@@ -39,7 +41,6 @@ class OtpService
             );
         }
 
-        $master = $this->isMasterPhone($phone);
         $code = $master ? (string) config('eventtrans.otp.master_code') : $this->generateCode();
 
         DB::transaction(function () use ($phone, $audience, $code, $ipAddress): void {
